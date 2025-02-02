@@ -7,8 +7,12 @@ import { useRef, useState } from "react";
 
 const faqList = [
   {
-    question: "What do I get exactly?",
-    answer: <div className="space-y-2 leading-relaxed">Loreum Ipseum</div>,
+    question: "What is Peace?",
+    answer: <div className="space-y-2 leading-relaxed">Peace is dedicated to making mental health support accessible and affordable for everyone. Our 100% online platform connects individuals with professional therapists, ensuring help is always within reach. Whether you need guidance through life’s challenges or just someone to talk to, Peace bridges the gap between those seeking support and those ready to provide it.</div>,
+  },
+  {
+    question: "Who will be helping me ?",
+    answer: <div className="space-y-2 leading-relaxed">After you sign up, we will match you to an available therapist who fits your objectives, preferences, and the type of issues you are dealing with.</div>,
   },
   {
     question: "Can I get a refund?",
@@ -20,11 +24,26 @@ const faqList = [
     ),
   },
   {
-    question: "I have another question",
+    question: "I signed up. How long until I'm matched with a therapist?",
     answer: (
-      <div className="space-y-2 leading-relaxed">Cool, contact us by email</div>
+      <div className="space-y-2 leading-relaxed">The matching process can take a few hours or a few days, depending on therapist availability.</div>
     ),
   },
+  {
+    question: "How will I communicate with my therapist?",
+    answer: (
+      <div className="space-y-2 leading-relaxed">
+        <p>You can get therapy in four ways:</p>
+        <ul className="list-disc list-inside space-y-1">
+          <li><strong>Exchanging messages:</strong> Chat privately with your therapist through text.</li>
+          <li><strong>Chatting live:</strong> Have real-time conversations via chat.</li>
+          <li><strong>Speaking over the phone:</strong> Connect with your therapist through voice calls.</li>
+          <li><strong>Video conferencing:</strong> Have face-to-face therapy sessions over video.</li>
+        </ul>
+        <p>You can use different ways at different times as you wish, based on your needs, availability, and convenience.</p>
+      </div>
+    ),
+  },  
 ];
 
 const Item = ({ item }) => {

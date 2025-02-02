@@ -2,10 +2,10 @@ import themes from "daisyui/src/theming/themes";
 
 const config = {
   // REQUIRED
-  appName: "ShipFast",
+  appName: "Peace",
   // REQUIRED: a short description of your app for SEO tags (can be overwritten)
   appDescription:
-    "The NextJS boilerplate with all you need to build your SaaS, AI tool, or any other web app.",
+    "Our app is designed to help you find peace in your life. We offer a variety of tools to help you relax, meditate, and find your inner peace.",
   // REQUIRED (no https://, not trialing slash at the end, just the naked domain)
   domainName: "shipfa.st",
   crisp: {
@@ -24,20 +24,19 @@ const config = {
             ? "price_1Niyy5AxyNprDp7iZIqEyD2h"
             : "price_456",
         //  REQUIRED - Name of the plan, displayed on the pricing page
-        name: "Starter",
+        name: "Starter Care",
         // A friendly description of the plan, displayed on the pricing page. Tip: explain why this plan and not others
-        description: "Perfect for small projects",
+        description: "Perfect for quick talks with a therapist",
         // The price you want to display, the one user will be charged on Stripe.
-        price: 79,
+        price: 350,
         // If you have an anchor price (i.e. $29) that you want to display crossed out, put it here. Otherwise, leave it empty
-        priceAnchor: 99,
+        priceAnchor: 500,
         features: [
           {
-            name: "NextJS boilerplate",
+            name: "1 session (40 min)",
           },
-          { name: "User oauth" },
-          { name: "Database" },
-          { name: "Emails" },
+          { name: "Email follow-up tips" },
+          { name: "Free mental health guide" },
         ],
       },
       {
@@ -47,19 +46,18 @@ const config = {
           process.env.NODE_ENV === "development"
             ? "price_1O5KtcAxyNprDp7iftKnrrpw"
             : "price_456",
-        name: "Advanced",
-        description: "You need more power",
-        price: 99,
-        priceAnchor: 149,
+        name: "Advanced Care",
+        description: "Best for regular therapy sessions and deeper support",
+        price: 2000,
+        priceAnchor: 2500,
         features: [
           {
-            name: "NextJS boilerplate",
+            name: "4 sessions/month",
           },
-          { name: "User oauth" },
-          { name: "Database" },
-          { name: "Emails" },
-          { name: "1 year of updates" },
-          { name: "24/7 support" },
+          { name: "Personalized Wellness Plan" },
+          { name: "Unlimited Chat Support" },
+          { name: "2 Emergency Check-Ins" },
+          { name: "Monthly progress report" },
         ],
       },
     ],

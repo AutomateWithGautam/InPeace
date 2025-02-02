@@ -1,9 +1,6 @@
 import config from "@/config";
-import ButtonCheckout from "./ButtonCheckout";
-
-// <Pricing/> displays the pricing plans for your app
-// It's your Stripe config in config.js.stripe.plans[] that will be used to display the plans
-// <ButtonCheckout /> renders a button that will redirect the user to Stripe checkout called the /api/stripe/create-checkout API endpoint with the correct priceId
+import ButtonCashfreeCheckout from "./ButtonCashfreeCheckout";
+import ButtonLead from "@/components/ButtonLead";
 
 const Pricing = () => {
   return (
@@ -12,7 +9,7 @@ const Pricing = () => {
         <div className="flex flex-col text-center w-full mb-20">
           <p className="font-medium text-primary mb-8">Pricing</p>
           <h2 className="font-bold text-3xl lg:text-5xl tracking-tight">
-            Save hours of repetitive code and ship faster!
+            Affordable Therapy Plans for a Healthier You
           </h2>
         </div>
 
@@ -52,17 +49,17 @@ const Pricing = () => {
                       <p className="relative">
                         <span className="absolute bg-base-content h-[1.5px] inset-x-0 top-[53%]"></span>
                         <span className="text-base-content/80">
-                          ${plan.priceAnchor}
+                          ₹{plan.priceAnchor}
                         </span>
                       </p>
                     </div>
                   )}
                   <p className={`text-5xl tracking-tight font-extrabold`}>
-                    ${plan.price}
+                    ₹{plan.price}
                   </p>
                   <div className="flex flex-col justify-end mb-[4px]">
                     <p className="text-xs text-base-content/60 uppercase font-semibold">
-                      USD
+                      INR
                     </p>
                   </div>
                 </div>
@@ -89,10 +86,11 @@ const Pricing = () => {
                   </ul>
                 )}
                 <div className="space-y-2">
-                  <ButtonCheckout priceId={plan.priceId} />
-
+                  <ButtonCashfreeCheckout priceId={plan.priceId} /> 
+  
+                  {/* Conditionally display text for different plans */}
                   <p className="flex items-center justify-center gap-2 text-sm text-center text-base-content/80 font-medium relative">
-                    Pay once. Access forever.
+                    {plan.name === "Advanced Care" ? "Subscription or one-time payment" : "One-time payment"}
                   </p>
                 </div>
               </div>

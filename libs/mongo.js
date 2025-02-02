@@ -1,14 +1,6 @@
 import { MongoClient } from "mongodb";
 
-// This lib is use just to connect to the database in next-auth.
-// We don't use it anywhere else in the API routes—we use mongoose.js instead (to be able to use models)
-// See /libs/nextauth.js file.
-
 const uri = process.env.MONGODB_URI;
-const options = {};
-
-let client;
-let clientPromise;
 
 if (!uri) {
   console.group("⚠️ MONGODB_URI missing from .env");
@@ -19,14 +11,25 @@ if (!uri) {
     "If you don't need it, remove the code from /libs/next-auth.js (see connectMongo())"
   );
   console.groupEnd();
-} else if (process.env.NODE_ENV === "development") {
+}
+
+let client;
+let clientPromise;
+
+if (!process.env.MONGODB_URI) {
+  throw new Error("Please add your MongoDB URI to .env.local");
+}
+
+if (process.env.NODE_ENV === "development") {
+  // In development mode, use a global variable to preserve the MongoDB client across module reloads.
   if (!global._mongoClientPromise) {
-    client = new MongoClient(uri, options);
+    client = new MongoClient(uri); // Remove deprecated options
     global._mongoClientPromise = client.connect();
   }
   clientPromise = global._mongoClientPromise;
 } else {
-  client = new MongoClient(uri, options);
+  // In production mode, create a new MongoDB client.
+  client = new MongoClient(uri); // Remove deprecated options
   clientPromise = client.connect();
 }
 
