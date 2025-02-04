@@ -35,7 +35,7 @@ const Hero = () => {
       </div>
       <div className="lg:w-full">
         <Image
-          src="https://plus.unsplash.com/premium_vector-1729252566432-f498060ce597?q=80&w=2842&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+          src="https://img.freepik.com/free-vector/tiny-people-beautiful-flower-garden-inside-female-head-isolated-flat-illustration_74855-11098.jpg?t=st=1738587609~exp=1738591209~hmac=6d458445510500cf3164fdf5588dc8618809de34344e64cf5f969a8f2775e7c8&w=1800"
           alt="Product Demo"
           className="w-full"
           priority={true}

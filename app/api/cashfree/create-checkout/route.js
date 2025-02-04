@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import axios from "axios";
+import config from "@/config";
 
 export async function POST(req) {
   const body = await req.json();
@@ -40,7 +41,7 @@ export async function POST(req) {
         order_currency: "INR",
         order_note: plan.name,
         customer_details: {
-          customer_id: userInfo.email, // Use email as customer ID
+          customer_id: userInfo.customer_id, // Use as customer ID
           customer_email: userInfo.email,
           customer_phone: userInfo.phone,
         },

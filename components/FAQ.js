@@ -2,31 +2,33 @@
 
 import { useRef, useState } from "react";
 
-// <FAQ> component is a lsit of <Item> component
-// Just import the FAQ & add your FAQ content to the const faqList
-
 const faqList = [
   {
     question: "What is Peace?",
-    answer: <div className="space-y-2 leading-relaxed">Peace is dedicated to making mental health support accessible and affordable for everyone. Our 100% online platform connects individuals with professional therapists, ensuring help is always within reach. Whether you need guidance through life’s challenges or just someone to talk to, Peace bridges the gap between those seeking support and those ready to provide it.</div>,
+    answer: (
+      <div className="space-y-2 leading-relaxed">
+        Peace is dedicated to making mental health support accessible and affordable for everyone. Our 100% online platform connects individuals with professional therapists, ensuring help is always within reach. Whether you need guidance through life’s challenges or just someone to talk to, Peace bridges the gap between those seeking support and those ready to provide it.
+      </div>
+    ),
   },
   {
     question: "Who will be helping me ?",
-    answer: <div className="space-y-2 leading-relaxed">After you sign up, we will match you to an available therapist who fits your objectives, preferences, and the type of issues you are dealing with.</div>,
+    answer: (
+      <div className="space-y-2 leading-relaxed">
+        After you sign up, we will match you to an available therapist who fits your objectives, preferences, and the type of issues you are dealing with.
+      </div>
+    ),
   },
   {
     question: "Can I get a refund?",
-    answer: (
-      <p>
-        Yes! You can request a refund within 7 days of your purchase. Reach out
-        by email.
-      </p>
-    ),
+    answer: <p>Yes! You can request a refund within 7 days of your purchase. Reach out by email.</p>,
   },
   {
     question: "I signed up. How long until I'm matched with a therapist?",
     answer: (
-      <div className="space-y-2 leading-relaxed">The matching process can take a few hours or a few days, depending on therapist availability.</div>
+      <div className="space-y-2 leading-relaxed">
+        The matching process can take a few hours or a few days, depending on therapist availability.
+      </div>
     ),
   },
   {
@@ -35,15 +37,23 @@ const faqList = [
       <div className="space-y-2 leading-relaxed">
         <p>You can get therapy in four ways:</p>
         <ul className="list-disc list-inside space-y-1">
-          <li><strong>Exchanging messages:</strong> Chat privately with your therapist through text.</li>
-          <li><strong>Chatting live:</strong> Have real-time conversations via chat.</li>
-          <li><strong>Speaking over the phone:</strong> Connect with your therapist through voice calls.</li>
-          <li><strong>Video conferencing:</strong> Have face-to-face therapy sessions over video.</li>
+          <li>
+            <strong>Exchanging messages:</strong> Chat privately with your therapist through text.
+          </li>
+          <li>
+            <strong>Chatting live:</strong> Have real-time conversations via chat.
+          </li>
+          <li>
+            <strong>Speaking over the phone:</strong> Connect with your therapist through voice calls.
+          </li>
+          <li>
+            <strong>Video conferencing:</strong> Have face-to-face therapy sessions over video.
+          </li>
         </ul>
         <p>You can use different ways at different times as you wish, based on your needs, availability, and convenience.</p>
       </div>
     ),
-  },  
+  },
 ];
 
 const Item = ({ item }) => {
@@ -60,11 +70,7 @@ const Item = ({ item }) => {
         }}
         aria-expanded={isOpen}
       >
-        <span
-          className={`flex-1 text-base-content ${isOpen ? "text-primary" : ""}`}
-        >
-          {item?.question}
-        </span>
+        <span className={`flex-1 text-base-content ${isOpen ? "text-primary" : ""}`}>{item?.question}</span>
         <svg
           className={`flex-shrink-0 w-4 h-4 ml-auto fill-current`}
           viewBox="0 0 16 16"
@@ -75,18 +81,14 @@ const Item = ({ item }) => {
             width="16"
             height="2"
             rx="1"
-            className={`transform origin-center transition duration-200 ease-out ${
-              isOpen && "rotate-180"
-            }`}
+            className={`transform origin-center transition duration-200 ease-out ${isOpen && "rotate-180"}`}
           />
           <rect
             y="7"
             width="16"
             height="2"
             rx="1"
-            className={`transform origin-center rotate-90 transition duration-200 ease-out ${
-              isOpen && "rotate-180 hidden"
-            }`}
+            className={`transform origin-center rotate-90 transition duration-200 ease-out ${isOpen && "rotate-180 hidden"}`}
           />
         </svg>
       </button>
@@ -94,11 +96,7 @@ const Item = ({ item }) => {
       <div
         ref={accordion}
         className={`transition-all duration-300 ease-in-out opacity-80 overflow-hidden`}
-        style={
-          isOpen
-            ? { maxHeight: accordion?.current?.scrollHeight, opacity: 1 }
-            : { maxHeight: 0, opacity: 0 }
-        }
+        style={isOpen ? { maxHeight: accordion?.current?.scrollHeight, opacity: 1 } : { maxHeight: 0, opacity: 0 }}
       >
         <div className="pb-5 leading-relaxed">{item?.answer}</div>
       </div>
@@ -112,9 +110,7 @@ const FAQ = () => {
       <div className="py-24 px-8 max-w-7xl mx-auto flex flex-col md:flex-row gap-12">
         <div className="flex flex-col text-left basis-1/2">
           <p className="inline-block font-semibold text-primary mb-4">FAQ</p>
-          <p className="sm:text-4xl text-3xl font-extrabold text-base-content">
-            Frequently Asked Questions
-          </p>
+          <p className="sm:text-4xl text-3xl font-extrabold text-base-content">Frequently Asked Questions</p>
         </div>
 
         <ul className="basis-1/2">

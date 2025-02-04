@@ -8,7 +8,12 @@ const nextConfig = {
       "plus.unsplash.com",
       "images.unsplash.com",
       "logos-world.net",
-      "alphahormones.com"
+      "img.freepik.com",
+      "alphahormones.com",
+      "media.istockphoto.com",
+      "cdn.myportfolio.com",
+      "img.freepik.com/",
+      "media2.giphy.com"
     ],
   },
 };

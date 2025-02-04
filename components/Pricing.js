@@ -1,6 +1,5 @@
 import config from "@/config";
 import ButtonCashfreeCheckout from "./ButtonCashfreeCheckout";
-import ButtonLead from "@/components/ButtonLead";
 
 const Pricing = () => {
   return (
