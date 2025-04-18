@@ -1,29 +1,13 @@
-import GoogleProvider from "next-auth/providers/google";
 import EmailProvider from "next-auth/providers/email";
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
+import NextAuth from "next-auth";
 import config from "@/config";
-import clientPromise from "./mongo"; // Import the MongoDB client instance
+import clientPromise from "@/libs/mongo";
+import User from "@/models/User";
 
 export const authOptions = {
-  // Set any random key in .env.local
   secret: process.env.NEXTAUTH_SECRET,
   providers: [
-    GoogleProvider({
-      // Follow the "Login with Google" tutorial to get your credentials
-      clientId: process.env.GOOGLE_ID,
-      clientSecret: process.env.GOOGLE_SECRET,
-      async profile(profile) {
-        return {
-          id: profile.sub,
-          name: profile.given_name ? profile.given_name : profile.name,
-          email: profile.email,
-          image: profile.picture,
-          createdAt: new Date(),
-        };
-      },
-    }),
-    // Follow the "Login with Email" tutorial to set up your email server
-    // Requires a MongoDB database. Set MONOGODB_URI env variable.
     EmailProvider({
       server: {
         host: "smtp.resend.com",
@@ -36,26 +20,29 @@ export const authOptions = {
       from: config.resend.fromNoReply,
     }),
   ],
-  // New users will be saved in Database (MongoDB Atlas). Each user (model) has some fields like name, email, image, etc..
-  // Requires a MongoDB database. Set MONOGODB_URI env variable.
-  // Learn more about the model type: https://next-auth.js.org/v3/adapters/models
-  adapter: MongoDBAdapter(clientPromise), // Pass the MongoDB client instance
-
+  adapter: MongoDBAdapter(clientPromise),
   callbacks: {
-    session: async ({ session, token }) => {
-      if (session?.user) {
-        session.user.id = token.sub;
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user._id.toString();
+        token.email = user.email;
+        token.hasAccess = user.hasAccess ?? false;
       }
+      return token;
+    },
+    async session({ session, token }) {
+      session.user = {
+        id: token.id,
+        email: token.email,
+        hasAccess: token.hasAccess ?? false,
+      };
       return session;
     },
   },
-  session: {
-    strategy: "jwt",
-  },
+  session: { strategy: "jwt" },
+  debug: true,
   theme: {
     brandColor: config.colors.main,
-    // Add you own logo below. Recommended size is rectangle (i.e. 200x50px) and show your logo + name.
-    // It will be used in the login flow to display your logo. If you don't add it, it will look faded.
     logo: `https://${config.domainName}/logoAndName.png`,
   },
 };

@@ -1,24 +1,51 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/libs/next-auth";
-import connectMongo from "@/libs/mongoose";
-import User from "@/models/User";
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signIn, useSession } from "next-auth/react";
 
-export default async function Dashboard() {
-  await connectMongo();
-  const session = await getServerSession(authOptions);
-  const user = await User.findById(session.user.id);
+export default function Dashboard() {
+  const { data: session, status, update } = useSession();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const emailFromQuery = searchParams.get("email");
+  const [loading, setLoading] = useState(true);
 
-  return (
-    <>
-      <main className="min-h-screen p-8 pb-24">
-        <section className="max-w-xl mx-auto space-y-8">
-          <h1 className="text-3xl md:text-4xl font-extrabold">
-            User Dashboard
-          </h1>
-          <p>Welcome {user.name} 👋</p>
-          <p>Your email is {user.email}</p>
-        </section>
-      </main>
-    </>
-  );
+  useEffect(() => {
+    const checkUserSession = async () => {
+      if (session?.user?.hasAccess) {
+        setLoading(false);
+        return;
+      }
+
+      if (emailFromQuery) {
+        const res = await fetch(`/api/auth/session?email=${emailFromQuery}`);
+        const data = await res.json();
+
+        if (data.user) {
+          await update({
+            user: {
+              id: data.user.id,
+              email: data.user.email,
+              hasAccess: data.user.hasAccess,
+            },
+          });
+          router.replace("/dashboard"); // Remove email query param
+        } else {
+          signIn(); // Redirect to sign-in if no valid session
+        }
+      } else {
+        signIn();
+      }
+    };
+
+    checkUserSession();
+  }, [session, emailFromQuery, update, router]);
+
+  if (loading || status === "loading") return <p>Loading...</p>;
+
+  if (!session?.user?.hasAccess) {
+    return <div>User not authenticated</div>;
+  }
+
+  return <div>Welcome {session.user.email}!</div>;
 }

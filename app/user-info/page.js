@@ -1,4 +1,3 @@
-// user-info.js
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -21,9 +20,41 @@ export default function UserInfo() {
   const [phoneError, setPhoneError] = useState(false);
 
   const handleSubmit = async () => {
-    // ... (Your existing form validation logic - no changes needed)
+    if (userInfo.email !== userInfo.confirmEmail) {
+      setEmailError(true);
+      return;
+    }
+    if (userInfo.password.length < 6) {
+      setPasswordError(true);
+      return;
+    }
 
-    // ... (Your existing API call logic - no changes needed)
+    sessionStorage.setItem("userInfo", JSON.stringify(userInfo));
+
+    const selectedPriceId = sessionStorage.getItem("selectedPriceId");
+    const questionnaireAnswers = JSON.parse(
+      sessionStorage.getItem("questionnaireAnswers")
+    );
+
+    const response = await fetch("/api/cashfree/create-checkout", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        priceId: selectedPriceId,
+        userInfo,
+        questionnaireAnswers,
+        successUrl: `${window.location.origin}/dashboard`,
+        cancelUrl: `${window.location.origin}/cancel`,
+      }),
+    });
+
+    const { url } = await response.json();
+
+    if (url) {
+      window.location.href = url;
+    }
   };
 
   return (

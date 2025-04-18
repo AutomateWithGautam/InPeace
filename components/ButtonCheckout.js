@@ -9,7 +9,7 @@ const ButtonCheckout = ({ priceId }) => {
       },
       body: JSON.stringify({
         priceId,
-        successUrl: `${window.location.origin}/success`,
+        successUrl: `${window.location.origin}/dashboard`,
         cancelUrl: `${window.location.origin}/cancel`,
       }),
     });
