@@ -12,6 +12,16 @@ const faqList = [
     ),
   },
   {
+    question: "What does community chat support mean?",
+    answer: (
+      <div className="space-y-2 leading-relaxed">
+        Community chat support gives you access to a safe, moderated space where you can talk openly about mental health with others who may be going through similar experiences. Conversations are peer-led, and coaches are present to guide discussions, share general advice, and ensure the space remains supportive and respectful.
+        <br /><br />
+        This chat is meant for support and connection. It is not a replacement for professional therapy or crisis care.
+      </div>
+    ),
+  },  
+  {
     question: "Who will be helping me ?",
     answer: (
       <div className="space-y-2 leading-relaxed">

@@ -18,6 +18,20 @@ const config = {
     // Create multiple plans in your Stripe dashboard, then add them here. You can add as many plans as you want, just make sure to add the priceId
     plans: [
       {
+        priceId:
+          process.env.NODE_ENV === "development"
+            ? "price_community_dev"
+            : "price_community_prod",
+        name: "Community Care",
+        description: "Join a supportive mental health community",
+        price: 100,
+        features: [
+          { name: "Private, anonymous, moderated community" },
+          { name: "Topic-based support channels" },
+          { name: "Book 1:1 sessions anytime" },
+        ],
+      },
+      {
         // REQUIRED — we use this to find the plan in the webhook (for instance if you want to update the user's credits based on the plan)
         priceId:
           process.env.NODE_ENV === "development"
@@ -28,15 +42,16 @@ const config = {
         // A friendly description of the plan, displayed on the pricing page. Tip: explain why this plan and not others
         description: "Perfect for quick talks with a therapist",
         // The price you want to display, the one user will be charged on Stripe.
-        price: 350,
+        price: 1200,
         // If you have an anchor price (i.e. $29) that you want to display crossed out, put it here. Otherwise, leave it empty
-        priceAnchor: 500,
+        priceAnchor: 2000,
         features: [
           {
             name: "1 session (40 min)",
           },
-          { name: "Email follow-up tips" },
+          { name: "Post-session email with tips & next steps" },
           { name: "Free mental health guide" },
+          { name: "No ongoing chat access" },
         ],
       },
       {
@@ -48,15 +63,16 @@ const config = {
             : "price_456",
         name: "Advanced Care",
         description: "Best for regular therapy sessions and deeper support",
-        price: 2000,
-        priceAnchor: 2500,
+        price: 4000,
+        priceAnchor: 5000,
         features: [
           {
-            name: "4 sessions/month",
+            name: "3 sessions/month",
           },
           { name: "Personalized Wellness Plan" },
-          { name: "Unlimited Chat Support" },
-          { name: "2 Emergency Check-Ins" },
+          { name: "Coach-moderated chat (non-crisis, async)" },
+          { name: "Extra support sessions (scheduled)" },
+          { name: "Access to private support community" },
           { name: "Monthly progress report" },
         ],
       },

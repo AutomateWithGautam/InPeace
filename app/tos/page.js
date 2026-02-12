@@ -2,29 +2,6 @@ import Link from "next/link";
 import { getSEOTags } from "@/libs/seo";
 import config from "@/config";
 
-// CHATGPT PROMPT TO GENERATE YOUR TERMS & SERVICES — replace with your own data 👇
-
-// 1. Go to https://chat.openai.com/
-// 2. Copy paste bellow
-// 3. Replace the data with your own (if needed)
-// 4. Paste the answer from ChatGPT directly in the <pre> tag below
-
-// You are an excellent lawyer.
-
-// I need your help to write a simple Terms & Services for my website. Here is some context:
-// - Website: https://shipfa.st
-// - Name: ShipFast
-// - Contact information: marc@shipfa.st
-// - Description: A JavaScript code boilerplate to help entrepreneurs launch their startups faster
-// - Ownership: when buying a package, users can download code to create apps. They own the code but they do not have the right to resell it. They can ask for a full refund within 7 day after the purchase.
-// - User data collected: name, email and payment information
-// - Non-personal data collection: web cookies
-// - Link to privacy-policy: https://shipfa.st/privacy-policy
-// - Governing Law: France
-// - Updates to the Terms: users will be updated by email
-
-// Please write a simple Terms & Services for my site. Add the current date. Do not add or explain your reasoning. Answer:
-
 export const metadata = getSEOTags({
   title: `Terms and Conditions | ${config.appName}`,
   canonicalUrlRelative: "/tos",
@@ -49,48 +26,114 @@ const TOS = () => {
           </svg>
           Back
         </Link>
+
         <h1 className="text-3xl font-extrabold pb-6">
           Terms and Conditions for {config.appName}
         </h1>
 
-        <pre
-          className="leading-relaxed whitespace-pre-wrap"
-          style={{ fontFamily: "sans-serif" }}
-        >
-          {`Last Updated: September 26, 2023
+        <div className="leading-relaxed space-y-6">
+          <p className="text-sm text-base-content/60">Last Updated: February 2026</p>
+          
+          <p>Welcome to {config.appName}.</p>
+          
+          <p>These Terms of Service (&quot;Terms&quot;) govern your use of our website, platform, and services. By accessing or using {config.appName}, you agree to these Terms.</p>
 
-Welcome to ShipFast!
+          <div>
+            <h2 className="font-bold text-lg mb-2">1. About Our Services</h2>
+            <p>{config.appName} provides online mental health support services, which may include:</p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Access to a moderated mental health community</li>
+              <li>General guidance from coaches</li>
+              <li>Optional 1:1 sessions with therapists or coaches</li>
+            </ul>
+            <p className="mt-2">Our services are intended for emotional support and guidance only.</p>
+          </div>
 
-These Terms of Service ("Terms") govern your use of the ShipFast website at https://shipfa.st ("Website") and the services provided by ShipFast. By using our Website and services, you agree to these Terms.
+          <div>
+            <h2 className="font-bold text-lg mb-2">2. Not Medical or Emergency Care</h2>
+            <p>{config.appName} does NOT provide medical advice, diagnosis, or emergency mental health services.</p>
+            <p className="mt-2">If you are experiencing a mental health emergency or are in immediate danger, please contact your local emergency services or a crisis helpline immediately.</p>
+          </div>
 
-1. Description of ShipFast
+          <div>
+            <h2 className="font-bold text-lg mb-2">3. Community Use & Anonymous Participation</h2>
+            <p>Users may participate anonymously in community spaces. You agree to:</p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Treat others with respect</li>
+              <li>Avoid harassment, hate speech, or harmful content</li>
+              <li>Not encourage self-harm or violence</li>
+            </ul>
+            <p className="mt-2">We reserve the right to moderate content and suspend or terminate accounts that violate these rules.</p>
+          </div>
 
-ShipFast is a platform that offers a JavaScript code boilerplate to assist entrepreneurs in launching their startups more efficiently.
+          <div>
+            <h2 className="font-bold text-lg mb-2">4. Coaches & Therapists</h2>
+            <ul className="list-disc list-inside">
+              <li>Coaches provide general guidance and support, not therapy.</li>
+              <li>Therapists provide professional services only through scheduled 1:1 sessions.</li>
+              <li>Any advice shared in community chats is general in nature and not personalized therapy.</li>
+            </ul>
+          </div>
 
-2. Ownership and Usage Rights
+          <div>
+            <h2 className="font-bold text-lg mb-2">5. Payments, Subscriptions & Refunds</h2>
+            <p>Some services require payment and may be offered as one-time purchases or subscriptions.</p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Subscriptions renew automatically unless canceled.</li>
+              <li>Payments are processed through third-party payment providers.</li>
+              <li>Completed sessions are non-refundable.</li>
+              <li>Failed payments may result in loss of access.</li>
+            </ul>
+          </div>
 
-When you purchase a package from ShipFast, you gain the right to download and use the code provided for creating applications. You own the code you create but do not have the right to resell it. We offer a full refund within 7 days of purchase, as specified in our refund policy.
+          <div>
+            <h2 className="font-bold text-lg mb-2">6. Session Booking & Cancellations</h2>
+            <ul className="list-disc list-inside">
+              <li>Sessions are subject to availability.</li>
+              <li>Missed sessions or late cancellations may not be refunded.</li>
+              <li>Rescheduling policies are communicated at the time of booking.</li>
+            </ul>
+          </div>
 
-3. User Data and Privacy
+          <div>
+            <h2 className="font-bold text-lg mb-2">7. User Responsibility</h2>
+            <p>You are responsible for:</p>
+            <ul className="list-disc list-inside mt-2">
+              <li>The information you share on the platform</li>
+              <li>Your interactions with other users and professionals</li>
+              <li>Understanding that outcomes vary and no results are guaranteed</li>
+            </ul>
+          </div>
 
-We collect and store user data, including name, email, and payment information, as necessary to provide our services. For details on how we handle your data, please refer to our Privacy Policy at https://shipfa.st/privacy-policy.
+          <div>
+            <h2 className="font-bold text-lg mb-2">8. Account Suspension or Termination</h2>
+            <p>We may suspend or terminate access if:</p>
+            <ul className="list-disc list-inside mt-2">
+              <li>These Terms are violated</li>
+              <li>Payments fail</li>
+              <li>The platform is misused</li>
+            </ul>
+            <p className="mt-2">No refunds will be issued in such cases.</p>
+          </div>
 
-4. Non-Personal Data Collection
+          <div>
+            <h2 className="font-bold text-lg mb-2">9. Privacy</h2>
+            <p>Your privacy is important to us. We do not sell personal data. Community conversations may be moderated for safety. Please refer to our Privacy Policy for more details.</p>
+          </div>
 
-We use web cookies to collect non-personal data for the purpose of improving our services and user experience.
+          <div>
+            <h2 className="font-bold text-lg mb-2">10. Changes to These Terms</h2>
+            <p>We may update these Terms from time to time. Continued use of the platform means you accept the updated Terms.</p>
+          </div>
 
-5. Governing Law
+          <div>
+            <h2 className="font-bold text-lg mb-2">11. Contact</h2>
+            <p>If you have questions about these Terms, contact us at:</p>
+            <p className="mt-1">gautamkhattri07@gmail.com</p>
+          </div>
 
-These Terms are governed by the laws of France.
-
-6. Updates to the Terms
-
-We may update these Terms from time to time. Users will be notified of any changes via email.
-
-For any questions or concerns regarding these Terms of Service, please contact us at marc@shipfa.st.
-
-Thank you for using ShipFast!`}
-        </pre>
+          <p className="mt-4">Thank you for using {config.appName}.</p>
+        </div>
       </div>
     </main>
   );

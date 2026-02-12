@@ -89,7 +89,11 @@ const Pricing = () => {
   
                   {/* Conditionally display text for different plans */}
                   <p className="flex items-center justify-center gap-2 text-sm text-center text-base-content/80 font-medium relative">
-                    {plan.name === "Advanced Care" ? "Subscription or one-time payment" : "One-time payment"}
+                    {plan.name === "Community Care" 
+                      ? "Subscription" 
+                      : plan.name === "Advanced Care" 
+                        ? "Subscription or one-time payment" 
+                        : "One-time payment"}
                   </p>
                 </div>
               </div>
