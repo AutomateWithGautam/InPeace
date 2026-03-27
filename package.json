@@ -28,14 +28,14 @@
     "next-auth": "^4.24.11",
     "next-sitemap": "^4.2.3",
     "nextjs-toploader": "^1.6.11",
-    "nodemailer": "^6.9.13",
+    "nodemailer": "^8.0.4",
     "razorpay": "^2.9.5",
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "react-hot-toast": "^2.4.1",
     "react-syntax-highlighter": "^15.5.0",
     "react-tooltip": "^5.26.3",
-    "resend": "^4.0.1",
+    "resend": "^6.9.4",
     "stripe": "^13.11.0"
   },
   "devDependencies": {

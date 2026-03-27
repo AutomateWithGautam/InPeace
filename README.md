@@ -1,38 +1,43 @@
-# ShipFast — Javascript
+# Reliefy
 
-Hey maker 👋 it's Marc from [ShipFast](https://shipfa.st/docs). Let's get your startup off the ground, FAST ⚡️
+Accessible and affordable mental health support — 100% online.
 
-<sub>**Watch/Star the repo to be notified when updates are pushed**</sub>
+[https://reliefy.life](https://reliefy.life)
 
-## Get Started
+## About
 
-1. Follow the [Get Started Tutorial](https://shipfa.st/docs) to clone the repo and run your local server 💻
+Reliefy connects individuals with professional therapists, coaches, and a supportive peer community. The platform offers three plans:
 
-<sub>**Looking for the /pages router version?** Use this [documentation](https://shipfa.st/docs-old) instead</sub>
+- **Community Care** — Monthly subscription for access to a private, moderated Discord community with peer support channels and topic-based mental health discussions.
+- **Starter Care** — One-time session (40 min) with a therapist, including a post-session summary and mental health guide.
+- **Advanced Care** — 3 sessions/month with a personalized wellness plan, coach-moderated chat, and monthly progress reports.
 
-2. Follow the [Ship In 5 Minutes Tutorial](https://shipfa.st/docs/tutorials/ship-in-5-minutes) to learn the foundation and ship your app quickly ⚡️
+## Tech Stack
 
-## Links
+- **Framework:** Next.js (App Router)
+- **Database:** MongoDB Atlas + Mongoose
+- **Payments:** Cashfree (one-time + subscriptions)
+- **Auth:** NextAuth.js (magic links)
+- **Email:** Resend
+- **Styling:** Tailwind CSS + DaisyUI
+- **Community:** Discord
 
--   [📚 Documentation](https://shipfa.st/docs)
--   [📣 Updates](https://shipfast.beehiiv.com/)
--   [🧑‍💻 Discord](https://shipfa.st/dashboard)
--   [🥇 Leaderboard](https://shipfa.st/leaderboard)
+## Getting Started
+
+1. Clone the repo and install dependencies:
+
+```bash
+npm install
+```
+
+2. Create a `.env.local` file with the required environment variables (see `.env.local.example` or ask the team).
+
+3. Start the dev server:
+
+```bash
+npm run dev
+```
 
 ## Support
 
-Reach out at hello@shipfa.st
-
-Let's ship it, FAST ⚡️
-
-\_
-
-**📈 Grow your startup with [DataFast](https://datafa.st?ref=shipfast_readme)**
-
--   Analyze your traffic
--   Get insights on your customers
--   Make data-driven decisions
-
-ShipFast members get 30% OFF on all plans! 🎁
-
-![datafast](https://github.com/user-attachments/assets/085453a6-8a66-45be-b7ea-a7a08e856ed8)
+Reach out at [support@reliefy.life](mailto:support@reliefy.life)
