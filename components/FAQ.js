@@ -4,10 +4,10 @@ import { useRef, useState } from "react";
 
 const faqList = [
   {
-    question: "What is Peace?",
+    question: "What is Reliefy?",
     answer: (
       <div className="space-y-2 leading-relaxed">
-        Peace is dedicated to making mental health support accessible and affordable for everyone. Our 100% online platform connects individuals with professional therapists, ensuring help is always within reach. Whether you need guidance through life’s challenges or just someone to talk to, Peace bridges the gap between those seeking support and those ready to provide it.
+        Reliefy is dedicated to making mental health support accessible and affordable for everyone. Our 100% online platform connects individuals with professional therapists, ensuring help is always within reach. Whether you need guidance through life’s challenges or just someone to talk to, Reliefy bridges the gap between those seeking support and those ready to provide it.
       </div>
     ),
   },

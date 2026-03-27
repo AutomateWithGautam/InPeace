@@ -1,3 +1,4 @@
+// This is used to connect to the MongoDB database for the Next.js application.
 import { MongoClient } from "mongodb";
 
 const uri = process.env.MONGODB_URI;

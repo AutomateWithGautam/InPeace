@@ -1,3 +1,4 @@
+// This is used to authenticate the users using email and password.
 import EmailProvider from "next-auth/providers/email";
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
 import NextAuth from "next-auth";

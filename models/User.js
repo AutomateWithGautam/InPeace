@@ -14,8 +14,28 @@ const userSchema = mongoose.Schema(
       lowercase: true,
       private: true,
     },
+    phone: {
+      type: String,
+      trim: true,
+    },
     image: {
       type: String,
+    },
+    questionnaireAnswers: {
+      type: mongoose.Schema.Types.Mixed,
+    },
+    planName: {
+      type: String,
+    },
+    subscriptionId: {
+      type: String,
+    },
+    subscriptionStatus: {
+      type: String,
+    },
+    onboardingEmailSent: {
+      type: Boolean,
+      default: false,
     },
     // Used in the Stripe webhook to identify the user in Stripe and later create Customer Portal or prefill user credit card details
     customerId: {

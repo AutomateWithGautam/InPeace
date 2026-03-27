@@ -106,16 +106,18 @@ export default function TherapistSignup() {
     }
 
     switch (id) {
-      case "email":
+      case "email": {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(value))
           return "Please enter a valid email address.";
         break;
-      case "phone":
-        const phoneRegex = /^\d{10}$/; // Basic phone validation (10 digits)
+      }
+      case "phone": {
+        const phoneRegex = /^\d{10}$/;
         if (!phoneRegex.test(value))
           return "Please enter a valid phone number.";
         break;
+      }
       case "yearsOfExperience":
         if (isNaN(value) || value < 0)
           return "Please enter a valid number of years.";
@@ -410,7 +412,7 @@ export default function TherapistSignup() {
           </h2>
           <ul className="list-disc pl-6 text-gray-600 mb-6">
             <li>
-              Bachelor's degree or higher in Psychology, Counseling, or a
+              Bachelor&apos;s degree or higher in Psychology, Counseling, or a
               related field.
             </li>
             <li>

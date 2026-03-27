@@ -1,12 +1,10 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Head from "next/head";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 
 export default function UserInfo() {
-  const router = useRouter();
   const [userInfo, setUserInfo] = useState({
     nickname: "",
     email: "",
@@ -17,7 +15,7 @@ export default function UserInfo() {
   const [emailError, setEmailError] = useState(false);
   const [passwordError, setPasswordError] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
-  const [phoneError, setPhoneError] = useState(false);
+  const [phoneError] = useState(false);
 
   const handleSubmit = async () => {
     if (userInfo.email !== userInfo.confirmEmail) {
@@ -69,7 +67,7 @@ export default function UserInfo() {
 
         <div className="text-center w-full mb-8">
           <h1 className="text-4xl md:text-5xl font-semibold text-gray-800 leading-tight mb-4">
-            You've completed the questionnaire!
+            You&apos;ve completed the questionnaire!
           </h1>
           <p className="text-gray-600 text-lg md:text-xl">
             Almost done! Just a few more details.

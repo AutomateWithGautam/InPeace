@@ -2,29 +2,6 @@ import Link from "next/link";
 import { getSEOTags } from "@/libs/seo";
 import config from "@/config";
 
-// CHATGPT PROMPT TO GENERATE YOUR PRIVACY POLICY — replace with your own data 👇
-
-// 1. Go to https://chat.openai.com/
-// 2. Copy paste bellow
-// 3. Replace the data with your own (if needed)
-// 4. Paste the answer from ChatGPT directly in the <pre> tag below
-
-// You are an excellent lawyer.
-
-// I need your help to write a simple privacy policy for my website. Here is some context:
-// - Website: https://shipfa.st
-// - Name: ShipFast
-// - Description: A JavaScript code boilerplate to help entrepreneurs launch their startups faster
-// - User data collected: name, email and payment information
-// - Non-personal data collection: web cookies
-// - Purpose of Data Collection: Order processing
-// - Data sharing: we do not share the data with any other parties
-// - Children's Privacy: we do not collect any data from children
-// - Updates to the Privacy Policy: users will be updated by email
-// - Contact information: marc@shipfa.st
-
-// Please write a simple privacy policy for my site. Add the current date.  Do not add or explain your reasoning. Answer:
-
 export const metadata = getSEOTags({
   title: `Privacy Policy | ${config.appName}`,
   canonicalUrlRelative: "/privacy-policy",
@@ -46,63 +23,292 @@ const PrivacyPolicy = () => {
               d="M15 10a.75.75 0 01-.75.75H7.612l2.158 1.96a.75.75 0 11-1.04 1.08l-3.5-3.25a.75.75 0 010-1.08l3.5-3.25a.75.75 0 111.04 1.08L7.612 9.25h6.638A.75.75 0 0115 10z"
               clipRule="evenodd"
             />
-          </svg>{" "}
+          </svg>
           Back
         </Link>
-        <h1 className="text-3xl font-extrabold pb-6">
-          Privacy Policy for {config.appName}
-        </h1>
 
-        <pre
-          className="leading-relaxed whitespace-pre-wrap"
-          style={{ fontFamily: "sans-serif" }}
-        >
-          {`Last Updated: 2023-08-25
+        <h1 className="text-3xl font-extrabold pb-6">Privacy Policy</h1>
 
-Thank you for visiting ShipFast ("we," "us," or "our"). This Privacy Policy outlines how we collect, use, and protect your personal and non-personal information when you use our website located at https://shipfa.st (the "Website").
+        <div className="leading-relaxed space-y-6">
+          <p className="text-sm text-base-content/60">
+            Last Updated: March 6, 2026
+          </p>
 
-By accessing or using the Website, you agree to the terms of this Privacy Policy. If you do not agree with the practices described in this policy, please do not use the Website.
+          <p>Welcome to {config.appName}.</p>
+          <p>
+            {config.appName} is committed to protecting your privacy and
+            maintaining a safe environment for individuals seeking mental
+            wellness support.
+          </p>
+          <p>
+            This Privacy Policy explains how we collect, use, store, and protect
+            your information when you use our website, services, and community
+            platforms.
+          </p>
+          <p>
+            By accessing or using {config.appName}, you agree to the practices
+            described in this policy.
+          </p>
 
-1. Information We Collect
+          <div>
+            <h2 className="font-bold text-lg mb-2">
+              1. Information We Collect
+            </h2>
 
-1.1 Personal Data
+            <h3 className="font-semibold mt-3 mb-1">Personal Information</h3>
+            <p>
+              When you register, purchase a plan, or interact with our services,
+              we may collect:
+            </p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Name</li>
+              <li>Email address</li>
+              <li>Country or region</li>
+              <li>Age group</li>
+              <li>Gender (optional)</li>
+              <li>Therapy preferences and intake responses</li>
+              <li>Communication preferences</li>
+            </ul>
+            <p className="mt-2">
+              This information helps us personalize your experience and connect
+              you with appropriate support.
+            </p>
 
-We collect the following personal information from you:
+            <h3 className="font-semibold mt-3 mb-1">Payment Information</h3>
+            <p>
+              Payments are processed by secure third-party payment providers.
+            </p>
+            <p className="mt-2">
+              {config.appName} does not store credit card, debit card, or
+              banking information on its servers. Payment providers may store and
+              process this data according to their own privacy policies.
+            </p>
 
-Name: We collect your name to personalize your experience and communicate with you effectively.
-Email: We collect your email address to send you important information regarding your orders, updates, and communication.
-Payment Information: We collect payment details to process your orders securely. However, we do not store your payment information on our servers. Payments are processed by trusted third-party payment processors.
+            <h3 className="font-semibold mt-3 mb-1">Community Content</h3>
+            <p>
+              If you participate in community features (such as chat rooms,
+              discussion groups, or forums), the information you share may be
+              visible to other users.
+            </p>
+            <ul className="list-disc list-inside mt-2">
+              <li>
+                You may choose to participate using anonymous usernames or
+                aliases.
+              </li>
+              <li>
+                Please avoid sharing sensitive personal information in public
+                community spaces.
+              </li>
+            </ul>
 
-1.2 Non-Personal Data
+            <h3 className="font-semibold mt-3 mb-1">Usage Information</h3>
+            <p>
+              We may automatically collect certain information when you visit our
+              website, including:
+            </p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Device type</li>
+              <li>Browser type</li>
+              <li>IP address</li>
+              <li>Pages visited</li>
+              <li>Time spent on the platform</li>
+              <li>Referral sources</li>
+            </ul>
+            <p className="mt-2">
+              This information helps us improve our platform and user
+              experience.
+            </p>
+          </div>
 
-We may use web cookies and similar technologies to collect non-personal information such as your IP address, browser type, device information, and browsing patterns. This information helps us to enhance your browsing experience, analyze trends, and improve our services.
+          <div>
+            <h2 className="font-bold text-lg mb-2">
+              2. How We Use Your Information
+            </h2>
+            <p>We may use the information we collect to:</p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Provide and operate the {config.appName} platform</li>
+              <li>Match users with therapists or coaches</li>
+              <li>Process subscriptions and payments</li>
+              <li>Provide customer support</li>
+              <li>Improve our services and user experience</li>
+              <li>Send important service-related updates</li>
+              <li>
+                Maintain safety and moderation within the community
+              </li>
+              <li>Prevent fraud, abuse, or misuse of the platform</li>
+            </ul>
+            <p className="mt-2 font-semibold">
+              We do not sell personal user data to third parties.
+            </p>
+          </div>
 
-2. Purpose of Data Collection
+          <div>
+            <h2 className="font-bold text-lg mb-2">
+              3. Cookies and Tracking Technologies
+            </h2>
+            <p>
+              {config.appName} may use cookies and similar technologies to
+              improve website performance and understand how users interact with
+              our platform.
+            </p>
+            <p className="mt-2">Cookies may help us:</p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Remember user preferences</li>
+              <li>Maintain login sessions</li>
+              <li>Analyze website traffic</li>
+              <li>Improve service performance</li>
+            </ul>
+            <p className="mt-2">
+              Users can control cookie preferences through their browser
+              settings.
+            </p>
+          </div>
 
-We collect and use your personal data for the sole purpose of order processing. This includes processing your orders, sending order confirmations, providing customer support, and keeping you updated about the status of your orders.
+          <div>
+            <h2 className="font-bold text-lg mb-2">
+              4. Third-Party Services
+            </h2>
+            <p>
+              {config.appName} may rely on trusted third-party services to
+              operate parts of the platform, including:
+            </p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Payment processors</li>
+              <li>Email communication providers</li>
+              <li>Analytics services</li>
+              <li>Community platforms</li>
+            </ul>
+            <p className="mt-2">
+              These providers may process limited data necessary to perform
+              their services but are required to protect user data.
+            </p>
+          </div>
 
-3. Data Sharing
+          <div>
+            <h2 className="font-bold text-lg mb-2">5. Data Security</h2>
+            <p>
+              {config.appName} implements reasonable administrative, technical,
+              and organizational measures to protect user information from
+              unauthorized access, loss, misuse, or disclosure.
+            </p>
+            <p className="mt-2">
+              However, no internet-based service can guarantee complete
+              security.
+            </p>
+            <p className="mt-2">
+              Users are responsible for maintaining the confidentiality of their
+              accounts and login credentials.
+            </p>
+          </div>
 
-We do not share your personal data with any third parties except as required for order processing (e.g., sharing your information with payment processors). We do not sell, trade, or rent your personal information to others.
+          <div>
+            <h2 className="font-bold text-lg mb-2">6. Data Retention</h2>
+            <p>
+              We retain user information only for as long as necessary to:
+            </p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Provide services</li>
+              <li>Comply with legal obligations</li>
+              <li>Resolve disputes</li>
+              <li>Enforce our policies</li>
+            </ul>
+            <p className="mt-2">
+              Users may request deletion of their data at any time.
+            </p>
+          </div>
 
-4. Children's Privacy
+          <div>
+            <h2 className="font-bold text-lg mb-2">7. Your Rights</h2>
+            <p>
+              Depending on your location, you may have the right to:
+            </p>
+            <ul className="list-disc list-inside mt-2">
+              <li>Access personal data we hold about you</li>
+              <li>Request corrections to inaccurate data</li>
+              <li>Request deletion of your personal data</li>
+              <li>Withdraw consent for certain data processing</li>
+            </ul>
+            <p className="mt-2">
+              To exercise these rights, please contact us using the information
+              below.
+            </p>
+          </div>
 
-ShipFast is not intended for children under the age of 13. We do not knowingly collect personal information from children. If you are a parent or guardian and believe that your child has provided us with personal information, please contact us at the email address provided below.
+          <div>
+            <h2 className="font-bold text-lg mb-2">
+              8. Children&apos;s Privacy
+            </h2>
+            <p>
+              {config.appName} services are intended for individuals 18 years of
+              age or older.
+            </p>
+            <p className="mt-2">
+              We do not knowingly collect personal information from individuals
+              under 18.
+            </p>
+            <p className="mt-2">
+              If we discover that such information has been collected, it will be
+              removed promptly.
+            </p>
+          </div>
 
-5. Updates to the Privacy Policy
+          <div>
+            <h2 className="font-bold text-lg mb-2">
+              9. International Users
+            </h2>
+            <p>
+              {config.appName} may be accessed by users from different
+              countries. By using our services, you acknowledge that your
+              information may be processed and stored in countries where data
+              protection laws may differ from those in your jurisdiction.
+            </p>
+          </div>
 
-We may update this Privacy Policy from time to time to reflect changes in our practices or for other operational, legal, or regulatory reasons. Any updates will be posted on this page, and we may notify you via email about significant changes.
+          <div>
+            <h2 className="font-bold text-lg mb-2">
+              10. Changes to This Privacy Policy
+            </h2>
+            <p>
+              We may update this Privacy Policy from time to time to reflect
+              changes in our services, legal requirements, or business
+              practices.
+            </p>
+            <p className="mt-2">
+              Users will be notified of significant updates via email or through
+              notices on the website.
+            </p>
+          </div>
 
-6. Contact Information
-
-If you have any questions, concerns, or requests related to this Privacy Policy, you can contact us at:
-
-Email: marc@shipfa.st
-
-For all other inquiries, please visit our Contact Us page on the Website.
-
-By using ShipFast, you consent to the terms of this Privacy Policy.`}
-        </pre>
+          <div>
+            <h2 className="font-bold text-lg mb-2">
+              11. Contact Information
+            </h2>
+            <p>
+              If you have any questions about this Privacy Policy or how your
+              data is handled, please contact us:
+            </p>
+            <p className="mt-2">
+              Email:{" "}
+              <a
+                href="mailto:support@reliefy.life"
+                className="text-blue-500 hover:underline"
+              >
+                support@reliefy.life
+              </a>
+            </p>
+            <p>
+              Website:{" "}
+              <a
+                href="https://reliefy.life"
+                className="text-blue-500 hover:underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                https://reliefy.life
+              </a>
+            </p>
+          </div>
+        </div>
       </div>
     </main>
   );

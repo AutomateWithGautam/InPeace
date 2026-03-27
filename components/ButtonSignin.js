@@ -4,8 +4,6 @@
 import { useSession, signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import config from "@/config";
-
 // A simple button to sign in with our providers (Magic Links, Email).
 // It redirects user to /dashboard after login.
 // If the user is already logged in, it will show their profile picture & redirect them to /dashboard immediately.

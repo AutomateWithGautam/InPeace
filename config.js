@@ -2,12 +2,12 @@ import themes from "daisyui/src/theming/themes";
 
 const config = {
   // REQUIRED
-  appName: "Peace",
+  appName: "Reliefy",
   // REQUIRED: a short description of your app for SEO tags (can be overwritten)
   appDescription:
-    "Our app is designed to help you find peace in your life. We offer a variety of tools to help you relax, meditate, and find your inner peace.",
+    "Reliefy makes mental health support accessible and affordable. Connect with professional therapists and coaches — 100% online.",
   // REQUIRED (no https://, not trialing slash at the end, just the naked domain)
-  domainName: "shipfa.st",
+  domainName: "reliefy.life",
   crisp: {
     // Crisp website ID. IF YOU DON'T USE CRISP: just remove this => Then add a support email in this config file (resend.supportEmail) otherwise customer support won't work.
     id: "",
@@ -25,6 +25,8 @@ const config = {
         name: "Community Care",
         description: "Join a supportive mental health community",
         price: 100,
+        isSubscription: true,
+        subscriptionInterval: "MONTH",
         features: [
           { name: "Private, anonymous, moderated community" },
           { name: "Topic-based support channels" },
@@ -86,11 +88,11 @@ const config = {
   },
   resend: {
     // REQUIRED — Email 'From' field to be used when sending magic login links
-    fromNoReply: `ShipFast <noreply@resend.shipfa.st>`,
+    fromNoReply: `Reliefy <noreply@reliefy.life>`,
     // REQUIRED — Email 'From' field to be used when sending other emails, like abandoned carts, updates etc..
-    fromAdmin: `Marc at ShipFast <marc@resend.shipfa.st>`,
+    fromAdmin: `admin at Reliefy <admin@reliefy.life>`,
     // Email shown to customer if need support. Leave empty if not needed => if empty, set up Crisp above, otherwise you won't be able to offer customer support."
-    supportEmail: "marc.louvion@gmail.com",
+    supportEmail: "support@reliefy.life",
   },
   colors: {
     // REQUIRED — The DaisyUI theme to use (added to the main layout.js). Leave blank for default (light & dark mode). If you any other theme than light/dark, you need to add it in config.tailwind.js in daisyui.themes.

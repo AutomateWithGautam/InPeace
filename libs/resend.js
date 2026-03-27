@@ -1,3 +1,4 @@
+// This is used to send emails using the Resend API.
 import { Resend } from "resend";
 import config from "@/config";
 

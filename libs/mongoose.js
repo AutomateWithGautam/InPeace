@@ -1,3 +1,4 @@
+// This is used by cashfree webhook to connect to the MongoDB database.
 import mongoose from "mongoose";
 
 const connectMongo = async () => {

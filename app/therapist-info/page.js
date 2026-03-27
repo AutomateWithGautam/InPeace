@@ -119,7 +119,7 @@ export default function UserInfo() {
             Create your account
           </h1>
           <p className="text-gray-700 text-lg md:text-xl">
-          We're excited you're interested in joining us. Create your therapist account to get started.
+          We&apos;re excited you&apos;re interested in joining us. Create your therapist account to get started.
           </p>
         </div>
 

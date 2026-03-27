@@ -47,25 +47,22 @@ const Footer = () => {
               </div>
 
               <div className="flex flex-col justify-center items-center md:items-start gap-2 mb-10 text-sm">
-                {config.resend.supportEmail && (
-                  <a
-                    href={`mailto:${config.resend.supportEmail}`}
-                    target="_blank"
-                    className="link link-hover"
-                    aria-label="Contact Support"
-                  >
-                    Support
-                  </a>
-                )}
-                <Link href="/#pricing" className="link link-hover">
-                  Pricing
+                <Link href="/contact" className="link link-hover">
+                  Contact Us
+                </Link>
+                <Link href="/Medical-Disclaimer" className="link link-hover">
+                  Medical Disclaimer
                 </Link>
                 <Link href="/tos" className="link link-hover">
                   Terms of services
                 </Link>
+                <Link href="/Refund-Policy" className="link link-hover">
+                  Refund Policy
+                </Link>
                 <Link href="/privacy-policy" className="link link-hover">
                   Privacy policy
                 </Link>
+                
               </div>
             </div>
           </div>

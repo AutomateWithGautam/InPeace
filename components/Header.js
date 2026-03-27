@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -176,4 +176,10 @@ const Header = () => {
   );
 };
 
-export default Header;
+const SuspendedHeader = () => (
+  <Suspense fallback={<header className="bg-base-200" />}>
+    <Header />
+  </Suspense>
+);
+
+export default SuspendedHeader;

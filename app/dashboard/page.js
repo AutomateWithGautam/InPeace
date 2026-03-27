@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
 
-export default function Dashboard() {
+function DashboardContent() {
   const { data: session, status, update } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -48,4 +48,12 @@ export default function Dashboard() {
   }
 
   return <div>Welcome {session.user.email}!</div>;
+}
+
+export default function Dashboard() {
+  return (
+    <Suspense fallback={<p>Loading...</p>}>
+      <DashboardContent />
+    </Suspense>
+  );
 }

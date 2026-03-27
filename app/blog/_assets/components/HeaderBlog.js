@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { Popover, Transition } from "@headlessui/react";
 import Link from "next/link";
@@ -287,4 +287,10 @@ const HeaderBlog = () => {
   );
 };
 
-export default HeaderBlog;
+const SuspendedHeaderBlog = () => (
+  <Suspense fallback={<header className="bg-base-200" />}>
+    <HeaderBlog />
+  </Suspense>
+);
+
+export default SuspendedHeaderBlog;

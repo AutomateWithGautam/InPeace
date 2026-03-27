@@ -1,9 +1,32 @@
 "use client";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { load } from "@cashfreepayments/cashfree-js";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import config from "@/config";
+
+const COUNTRY_CODES = [
+  { code: "+91", label: "IN +91" },
+  { code: "+1", label: "US +1" },
+  { code: "+44", label: "UK +44" },
+  { code: "+61", label: "AU +61" },
+  { code: "+86", label: "CN +86" },
+  { code: "+81", label: "JP +81" },
+  { code: "+82", label: "KR +82" },
+  { code: "+66", label: "TH +66" },
+  { code: "+84", label: "VN +84" },
+  { code: "+60", label: "MY +60" },
+  { code: "+62", label: "ID +62" },
+  { code: "+94", label: "LK +94" },
+  { code: "+65", label: "SG +65" },
+  { code: "+852", label: "HK +852" },
+  { code: "+886", label: "TW +886" },
+  { code: "+63", label: "PH +63" },
+  { code: "+971", label: "AE +971" },
+  { code: "+49", label: "DE +49" },
+  { code: "+33", label: "FR +33" },
+  { code: "+39", label: "IT +39" },
+];
 
 const buildQuestions = (countries, ageGroups) => {
   const countryQ = {
@@ -18,6 +41,10 @@ const buildQuestions = (countries, ageGroups) => {
     type: "select",
     options: ageGroups,
   };
+  const contactQuestions = [
+    { id: "email", question: "What's your email address?", type: "email" },
+    { id: "phone", question: "What's your phone number?", type: "tel" },
+  ];
 
   return {
     "Community Care": [
@@ -47,6 +74,7 @@ const buildQuestions = (countries, ageGroups) => {
         options: ["Yes", "Maybe", "Not right now"],
         optional: true,
       },
+      ...contactQuestions,
     ],
 
     "Starter Care": [
@@ -94,6 +122,7 @@ const buildQuestions = (countries, ageGroups) => {
         options: ["No Preference", "Male", "Female", "Non-binary"],
         optional: true,
       },
+      ...contactQuestions,
     ],
 
     "Advanced Care": [
@@ -171,17 +200,19 @@ const buildQuestions = (countries, ageGroups) => {
           "If therapy was helpful, what would feel different in your life after 1–2 months?",
         type: "text",
       },
+      ...contactQuestions,
     ],
   };
 };
 
 export default function Questionnaire() {
-  const router = useRouter();
   const [answers, setAnswers] = useState({});
   const [step, setStep] = useState(0);
   const [countries, setCountries] = useState();
   const [ageGroups, setAgeGroups] = useState();
   const [planName, setPlanName] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [phoneCode, setPhoneCode] = useState("+91");
 
   useEffect(() => {
     const priceId = sessionStorage.getItem("selectedPriceId");
@@ -196,7 +227,7 @@ export default function Questionnaire() {
         setCountries(countryNames);
       } catch (error) {
         console.error("Error fetching countries:", error);
-        setCountries(["United States", "Canada", "United Kingdom", "Australia" , "India", "China", "Japan", "Korea", "Thailand", "Vietnam", "Malaysia", "Indonesia", "Philippines", "Singapore", "Hong Kong", "Taiwan", "Macau", "Srilanka", "Other"]);
+        setCountries(["India", "Canada", "United Kingdom", "Australia" , "United States", "China", "Japan", "Korea", "Thailand", "Vietnam", "Malaysia", "Indonesia", "Srilanka", "Singapore", "Hong Kong", "Taiwan","Philippines", "Other"]);
       }
     };
 
@@ -224,12 +255,48 @@ export default function Questionnaire() {
     setAnswers((prev) => ({ ...prev, [id]: value }));
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step < questions.length - 1) {
       setStep(step + 1);
-    } else {
-      sessionStorage.setItem("questionnaireAnswers", JSON.stringify(answers));
-      router.push("/user-info");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { email, phone, ...questionnaireAnswers } = answers;
+      const priceId = sessionStorage.getItem("selectedPriceId");
+      const fullPhone = `${phoneCode}${phone}`;
+
+      const response = await fetch("/api/cashfree/create-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          priceId,
+          userInfo: { email, phone: fullPhone },
+          questionnaireAnswers,
+          successUrl: `${window.location.origin}/dashboard`,
+          cancelUrl: `${window.location.origin}/cancel`,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.type === "subscription") {
+        const cashfreeEnv =
+          process.env.NEXT_PUBLIC_CASHFREE_ENVIRONMENT === "PRODUCTION"
+            ? "production"
+            : "sandbox";
+        const cashfree = await load({ mode: cashfreeEnv });
+        await cashfree.subscriptionsCheckout({
+          subsSessionId: data.subscriptionSessionId,
+          redirectTarget: "_self",
+        });
+      } else if (data.url) {
+        window.location.href = data.url;
+      }
+    } catch (error) {
+      console.error("Payment error:", error);
+      setLoading(false);
     }
   };
 
@@ -286,14 +353,44 @@ export default function Questionnaire() {
 
           {/* Input Fields */}
           <div>
-            {current.type === "text" && (
+            {(current.type === "text" || current.type === "email") && (
               <input
-                type="text"
+                type={current.type}
                 className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Enter your answer"
+                placeholder={
+                  current.type === "email"
+                    ? "you@example.com"
+                    : "Enter your answer"
+                }
                 value={answers[current.id] || ""}
                 onChange={(e) => handleAnswer(current.id, e.target.value)}
               />
+            )}
+
+            {current.type === "tel" && (
+              <div className="flex gap-2">
+                <select
+                  className="w-28 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  value={phoneCode}
+                  onChange={(e) => setPhoneCode(e.target.value)}
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="tel"
+                  className="flex-1 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="Enter your phone number"
+                  value={answers[current.id] || ""}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/[^\d]/g, "");
+                    handleAnswer(current.id, digits);
+                  }}
+                />
+              </div>
             )}
 
             {current.type === "select" && current.options && (
@@ -390,17 +487,19 @@ export default function Questionnaire() {
               className={`${
                 step > 0 ? "w-1/2" : "w-full"
               } py-3 rounded-lg text-white font-semibold transition-all duration-300 ${
-                canProceed
+                canProceed && !loading
                   ? "bg-blue-500 hover:bg-blue-600 shadow-md"
                   : "bg-gray-400 cursor-not-allowed"
               }`}
-              disabled={!canProceed}
+              disabled={!canProceed || loading}
             >
-              {step < questions.length - 1
+              {loading
+                ? "Processing..."
+                : step < questions.length - 1
                 ? current.optional && !hasAnswer
                   ? "Skip"
                   : "Next"
-                : "Submit"}
+                : "Continue to Payment"}
             </button>
           </div>
         </div>
