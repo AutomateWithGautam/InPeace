@@ -1,11 +1,44 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
 import { sendPaymentFailureEmail, sendOnboardingEmail } from "@/libs/emails";
 
+function verifyWebhookSignature(rawBody, timestamp, receivedSignature) {
+  const secret = process.env.CASHFREE_WEBHOOK_SECRET;
+  if (!secret) {
+    console.error("CASHFREE_WEBHOOK_SECRET is not configured");
+    return false;
+  }
+
+  const payload = timestamp + rawBody;
+  const expectedSignature = crypto
+    .createHmac("sha256", secret)
+    .update(payload)
+    .digest("base64");
+
+  return crypto.timingSafeEqual(
+    Buffer.from(receivedSignature),
+    Buffer.from(expectedSignature)
+  );
+}
+
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const rawBody = await req.text();
+    const signature = req.headers.get("x-webhook-signature");
+    const timestamp = req.headers.get("x-webhook-timestamp");
+
+    if (!signature || !timestamp) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!verifyWebhookSignature(rawBody, timestamp, signature)) {
+      console.error("Webhook signature verification failed");
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = JSON.parse(rawBody);
     const { type, data } = body;
 
     console.log("Cashfree webhook received:", type);
@@ -20,7 +53,7 @@ export async function POST(req) {
         return NextResponse.json({ received: true });
       }
 
-      const user = await User.findOne({ subscriptionId });
+      const user = await User.findOne({ subscriptionId: String(subscriptionId) });
       if (!user) {
         console.error("Webhook: user not found for subscription", subscriptionId);
         return NextResponse.json({ received: true });
@@ -60,7 +93,7 @@ export async function POST(req) {
     if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
       const subscriptionId = data?.subscription?.subscription_id;
       if (subscriptionId) {
-        const user = await User.findOne({ subscriptionId });
+        const user = await User.findOne({ subscriptionId: String(subscriptionId) });
         if (user) {
           user.hasAccess = true;
           user.subscriptionStatus = "ACTIVE";
@@ -73,7 +106,7 @@ export async function POST(req) {
     if (type === "SUBSCRIPTION_PAYMENT_FAILURE") {
       const subscriptionId = data?.subscription?.subscription_id;
       if (subscriptionId) {
-        const user = await User.findOne({ subscriptionId });
+        const user = await User.findOne({ subscriptionId: String(subscriptionId) });
         if (user) {
           user.hasAccess = false;
           user.subscriptionStatus = "PAYMENT_FAILED";
@@ -95,6 +128,6 @@ export async function POST(req) {
     return NextResponse.json({ received: true });
   } catch (e) {
     console.error("Webhook error:", e.message);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

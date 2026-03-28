@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense } from "react";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import Problem from "@/components/Problem";
@@ -13,17 +13,17 @@ export default function Home() {
       <Suspense>
         <Header />
       </Suspense>
-      <main>
+      <main className="min-h-screen">
         <Hero />
         <Problem />
         <FeaturesAccordion />
         <Pricing />
         <FAQ />
       </main>
-      <div className="bg-gray-100 text-center py-3 px-4 text-sm text-gray-600">
-        Reliefy is not a crisis service. If you are in immediate danger or
-        experiencing suicidal thoughts, please contact your local emergency
-        services.
+      <div className="border-y border-amber-200/40 bg-gradient-to-r from-amber-50/95 via-amber-100/50 to-amber-50/95 px-4 py-3 text-center text-sm leading-relaxed text-amber-950/85">
+        <strong className="font-semibold">Not a crisis service.</strong> If you are in
+        immediate danger or experiencing suicidal thoughts, please contact your local
+        emergency services or a crisis helpline.
       </div>
       <Footer />
     </>

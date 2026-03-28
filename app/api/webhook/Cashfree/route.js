@@ -1,72 +1,69 @@
 import { NextResponse } from "next/server";
-import { headers } from "next/headers";
 import crypto from "crypto";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
-import { getSession } from "next-auth/react"; // Import getSession to update the session
 
 export async function POST(req) {
   await connectMongo();
 
-  const body = await req.json();
-  const signature = headers().get("x-cf-signature");
+  const rawBody = await req.text();
+  const signature = req.headers.get("x-webhook-signature");
+  const timestamp = req.headers.get("x-webhook-timestamp");
 
-  const { orderId, orderAmount, referenceId, txStatus, paymentMode, txMsg, txTime } = body;
+  if (!signature || !timestamp) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
+  const secret = process.env.CASHFREE_WEBHOOK_SECRET;
+  if (!secret) {
+    console.error("CASHFREE_WEBHOOK_SECRET is not configured");
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const payload = timestamp + rawBody;
   const expectedSignature = crypto
-    .createHash("sha256")
-    .update(
-      orderId +
-      orderAmount +
-      referenceId +
-      txStatus +
-      paymentMode +
-      txMsg +
-      txTime +
-      process.env.CASHFREE_SECRET_KEY
-    )
+    .createHmac("sha256", secret)
+    .update(payload)
     .digest("base64");
 
-  if (signature !== expectedSignature) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  try {
+    const isValid = crypto.timingSafeEqual(
+      Buffer.from(signature),
+      Buffer.from(expectedSignature)
+    );
+    if (!isValid) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  } catch {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const user = await User.findById(body.customer_details.customer_id); // Use MongoDB _id
+    const body = JSON.parse(rawBody);
+    const { txStatus } = body;
+    const customerId = body?.customer_details?.customer_id;
 
+    if (!customerId) {
+      return NextResponse.json({ error: "Missing customer" }, { status: 400 });
+    }
+
+    const user = await User.findById(customerId);
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     if (txStatus === "SUCCESS") {
       user.hasAccess = true;
-      user.paymentDetails = {
-        orderId,
-        orderAmount,
-        referenceId,
-        paymentMode,
-        txMsg,
-        txTime,
-      };
       await user.save();
-
-      // Forcefully update the session
-      const session = await getSession({ req });
-      if (session) {
-        session.user.hasAccess = true; // Update the session
-        await session.save(); // Save the updated session
-      }
-
-      // Return a success response with a redirect URL
-      return NextResponse.json({ success: true, redirectUrl: "/dashboard" });
+      return NextResponse.json({ success: true });
     } else if (txStatus === "FAILED") {
       user.hasAccess = false;
       await user.save();
     }
 
-    return NextResponse.json({});
+    return NextResponse.json({ received: true });
   } catch (e) {
-    console.error(e);
-    return NextResponse.json({ error: e?.message }, { status: 500 });
+    console.error("Webhook error:", e.message);
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

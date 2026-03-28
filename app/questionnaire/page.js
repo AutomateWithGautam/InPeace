@@ -1,9 +1,16 @@
 "use client";
 import { useState, useEffect } from "react";
 import { load } from "@cashfreepayments/cashfree-js";
+import { motion, AnimatePresence } from "framer-motion";
+import { Fraunces } from "next/font/google";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import config from "@/config";
+
+const display = Fraunces({
+  subsets: ["latin"],
+  display: "swap",
+});
 
 const COUNTRY_CODES = [
   { code: "+91", label: "IN +91" },
@@ -304,204 +311,317 @@ export default function Questionnaire() {
     if (step > 0) setStep(step - 1);
   };
 
-  if (!planName) return null;
-
   const hasAnswer =
     answers[current.id] &&
     (current.type !== "checkbox" || answers[current.id].length > 0);
   const canProceed = current.optional || hasAnswer;
 
+  const progressPct = ((step + 1) / questions.length) * 100;
+
+  const inputClass =
+    "w-full rounded-2xl border border-emerald-900/12 bg-white/90 px-4 py-3.5 text-[#1e2d2a] shadow-sm shadow-emerald-900/5 outline-none transition placeholder:text-[#5c6e6a]/45 focus:border-emerald-600/40 focus:ring-2 focus:ring-emerald-500/25";
+
+  const choiceShell = (active, disabled) =>
+    `flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3.5 text-left transition-all duration-200 ${
+      disabled
+        ? "cursor-not-allowed border-emerald-900/8 bg-emerald-50/20 opacity-45"
+        : active
+          ? "border-emerald-600/70 bg-gradient-to-br from-emerald-50/95 to-teal-50/50 shadow-[0_12px_32px_-12px_rgba(30,90,70,0.28)] ring-1 ring-emerald-600/15"
+          : "border-emerald-900/10 bg-white/70 hover:border-emerald-600/35 hover:bg-emerald-50/40"
+    }`;
+
+  if (!planName) {
+    return (
+      <main className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(165deg,#f7faf8_0%,#f2f7f5_45%,#eef4f8_100%)]">
+        <div
+          className="pointer-events-none absolute -right-20 top-0 h-[28rem] w-[28rem] rounded-full bg-emerald-200/35 blur-3xl sm:right-0"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute -left-16 top-1/3 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl"
+          aria-hidden
+        />
+        <Header />
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-20">
+          <div
+            className="h-12 w-12 animate-spin rounded-full border-2 border-emerald-600/40 border-t-emerald-700"
+            aria-hidden
+          />
+          <p className="mt-6 text-sm font-medium text-[#5c6e6a]/90">
+            Preparing your experience…
+          </p>
+        </div>
+        <Footer />
+      </main>
+    );
+  }
+
   return (
-    <main className="min-h-screen flex flex-col bg-gradient-to-br from-[#FBE9D0] to-[#F8D4C2] font-inter">
+    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(165deg,#f7faf8_0%,#f2f7f5_45%,#eef4f8_100%)]">
+      <div
+        className="pointer-events-none absolute -right-20 top-0 h-[28rem] w-[28rem] rounded-full bg-emerald-200/35 blur-3xl sm:right-0"
+        aria-hidden
+      />
+      <div
+        className="pointer-events-none absolute -left-16 top-1/3 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl"
+        aria-hidden
+      />
+      <div
+        className="pointer-events-none absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-teal-100/50 blur-3xl"
+        aria-hidden
+      />
+
       <Header />
-      <div className="container mx-auto px-4 py-16 relative z-10">
-        <div className="bg-white shadow-lg rounded-xl p-8 w-full max-w-md mx-auto relative z-10">
-          {/* Progress */}
-          <div className="mb-6">
-            <div className="flex justify-between text-sm text-gray-500 mb-1">
+
+      <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-12 lg:py-16">
+        <div className="mb-6 text-center sm:mb-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-900/50">
+            A few gentle questions
+          </p>
+          <h1
+            className={`${display.className} mt-2 text-2xl font-medium leading-[1.2] text-[#1e2d2a] sm:text-3xl`}
+          >
+            Tell us what you need — we&apos;ll take it from here.
+          </h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#3d4f4c]/80">
+            There&apos;s no rush. Your answers help us match you with the right
+            support. You can go back anytime.
+          </p>
+        </div>
+
+        <div className="rounded-[1.75rem] border border-emerald-900/8 bg-white/80 p-6 shadow-[0_25px_60px_-20px_rgba(30,60,50,0.18)] ring-1 ring-emerald-900/5 backdrop-blur-md sm:p-8">
+          <div className="mb-8">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#5c6e6a]/90">
               <span>
-                Question {step + 1} of {questions.length}
+                Step {step + 1} of {questions.length}
               </span>
-              <span>{planName}</span>
+              <span className="rounded-full bg-emerald-100/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-900/75">
+                {planName}
+              </span>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div
-                className="bg-blue-500 h-2 rounded-full transition-all duration-300"
-                style={{
-                  width: `${((step + 1) / questions.length) * 100}%`,
-                }}
+            <div
+              className="h-2 w-full overflow-hidden rounded-full bg-emerald-900/10"
+              role="progressbar"
+              aria-valuenow={Math.round(progressPct)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500"
+                initial={false}
+                animate={{ width: `${progressPct}%` }}
+                transition={{ type: "spring", stiffness: 120, damping: 22 }}
               />
             </div>
           </div>
 
-          {/* Disclaimer (shown above question if present) */}
-          {current.disclaimer && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-sm text-blue-700">
-              {current.disclaimer}
-            </div>
-          )}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={step}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {current.disclaimer && (
+                <div className="mb-6 rounded-2xl border border-emerald-900/12 bg-emerald-50/90 px-4 py-3 text-sm leading-relaxed text-emerald-950/85">
+                  {current.disclaimer}
+                </div>
+              )}
 
-          {/* Question */}
-          <h2 className="text-2xl font-semibold mb-6 text-gray-800 text-center">
-            {current.question}
-            {current.optional && (
-              <span className="text-sm font-normal text-gray-400 ml-2">
-                (Optional)
-              </span>
-            )}
-          </h2>
-
-          {/* Input Fields */}
-          <div>
-            {(current.type === "text" || current.type === "email") && (
-              <input
-                type={current.type}
-                className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder={
-                  current.type === "email"
-                    ? "you@example.com"
-                    : "Enter your answer"
-                }
-                value={answers[current.id] || ""}
-                onChange={(e) => handleAnswer(current.id, e.target.value)}
-              />
-            )}
-
-            {current.type === "tel" && (
-              <div className="flex gap-2">
-                <select
-                  className="w-28 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                  value={phoneCode}
-                  onChange={(e) => setPhoneCode(e.target.value)}
-                >
-                  {COUNTRY_CODES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="tel"
-                  className="flex-1 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Enter your phone number"
-                  value={answers[current.id] || ""}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/[^\d]/g, "");
-                    handleAnswer(current.id, digits);
-                  }}
-                />
-              </div>
-            )}
-
-            {current.type === "select" && current.options && (
-              <select
-                className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={answers[current.id] || ""}
-                onChange={(e) => handleAnswer(current.id, e.target.value)}
+              <h2
+                className={`${display.className} mb-6 text-center text-xl font-medium leading-snug text-[#1e2d2a] sm:text-2xl`}
               >
-                <option value="">Select an option</option>
-                {current.options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            )}
+                {current.question}
+                {current.optional && (
+                  <span className="mt-2 block font-sans text-sm font-normal text-[#5c6e6a]/70">
+                    Optional — skip if you prefer
+                  </span>
+                )}
+              </h2>
 
-            {current.type === "checkbox" && (
-              <div className="flex flex-col space-y-4">
-                {current.options.map((option) => {
-                  const selected = answers[current.id] || [];
-                  const isChecked = selected.includes(option);
-                  const atMax =
-                    current.maxSelect && selected.length >= current.maxSelect;
+              <div className="space-y-4">
+                {(current.type === "text" || current.type === "email") && (
+                  <input
+                    type={current.type}
+                    className={inputClass}
+                    placeholder={
+                      current.type === "email"
+                        ? "you@example.com"
+                        : "Type your answer here"
+                    }
+                    value={answers[current.id] || ""}
+                    onChange={(e) => handleAnswer(current.id, e.target.value)}
+                  />
+                )}
 
-                  return (
-                    <label
-                      key={option}
-                      className={`flex items-center cursor-pointer ${
-                        !isChecked && atMax ? "opacity-50" : ""
-                      }`}
+                {current.type === "tel" && (
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <select
+                      className={`${inputClass} sm:w-36 shrink-0 text-sm`}
+                      value={phoneCode}
+                      onChange={(e) => setPhoneCode(e.target.value)}
                     >
-                      <input
-                        type="checkbox"
-                        value={option}
-                        className="mr-3 accent-blue-500"
-                        checked={isChecked}
-                        disabled={!isChecked && atMax}
-                        onChange={(e) => {
-                          const updatedAnswers = e.target.checked
-                            ? [...selected, option]
-                            : selected.filter((ans) => ans !== option);
-                          handleAnswer(current.id, updatedAnswers);
-                        }}
-                      />
-                      <span className="text-gray-800">{option}</span>
-                    </label>
-                  );
-                })}
-                {current.maxSelect && (
-                  <p className="text-xs text-gray-400">
-                    Select up to {current.maxSelect}
-                  </p>
+                      {COUNTRY_CODES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="tel"
+                      className={inputClass}
+                      placeholder="Phone number (digits only)"
+                      value={answers[current.id] || ""}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/[^\d]/g, "");
+                        handleAnswer(current.id, digits);
+                      }}
+                    />
+                  </div>
+                )}
+
+                {current.type === "select" && current.options && (
+                  <div className="relative">
+                    <select
+                      className={`${inputClass} appearance-none pr-10`}
+                      value={answers[current.id] || ""}
+                      onChange={(e) => handleAnswer(current.id, e.target.value)}
+                    >
+                      <option value="">Choose one option</option>
+                      {current.options.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                    <span
+                      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-emerald-800/50"
+                      aria-hidden
+                    >
+                      ▾
+                    </span>
+                  </div>
+                )}
+
+                {current.type === "checkbox" && (
+                  <div className="flex flex-col gap-3">
+                    {current.options.map((option) => {
+                      const selected = answers[current.id] || [];
+                      const isChecked = selected.includes(option);
+                      const atMax =
+                        current.maxSelect &&
+                        selected.length >= current.maxSelect;
+
+                      return (
+                        <label
+                          key={option}
+                          className={choiceShell(isChecked, !isChecked && atMax)}
+                        >
+                          <input
+                            type="checkbox"
+                            value={option}
+                            className="mt-1 h-4 w-4 shrink-0 rounded border-emerald-900/25 text-emerald-700 focus:ring-emerald-500/40"
+                            checked={isChecked}
+                            disabled={!isChecked && atMax}
+                            onChange={(e) => {
+                              const updatedAnswers = e.target.checked
+                                ? [...selected, option]
+                                : selected.filter((ans) => ans !== option);
+                              handleAnswer(current.id, updatedAnswers);
+                            }}
+                          />
+                          <span className="text-[15px] leading-snug text-[#1e2d2a]">
+                            {option}
+                          </span>
+                        </label>
+                      );
+                    })}
+                    {current.maxSelect && (
+                      <p className="text-center text-xs text-[#5c6e6a]/75">
+                        Select up to {current.maxSelect}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {current.type === "radio" && (
+                  <div className="flex flex-col gap-3">
+                    {current.options.map((option) => {
+                      const selected = answers[current.id] === option;
+                      return (
+                        <label
+                          key={option}
+                          className={choiceShell(selected, false)}
+                        >
+                          <input
+                            type="radio"
+                            name={current.id}
+                            value={option}
+                            className="mt-1 h-4 w-4 shrink-0 border-emerald-900/25 text-emerald-700 focus:ring-emerald-500/40"
+                            checked={selected}
+                            onChange={(e) =>
+                              handleAnswer(current.id, e.target.value)
+                            }
+                          />
+                          <span className="text-[15px] leading-snug text-[#1e2d2a]">
+                            {option}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-            )}
+            </motion.div>
+          </AnimatePresence>
 
-            {current.type === "radio" && (
-              <div className="flex flex-col space-y-4">
-                {current.options.map((option) => (
-                  <label
-                    key={option}
-                    className="flex items-center cursor-pointer"
-                  >
-                    <input
-                      type="radio"
-                      name={current.id}
-                      value={option}
-                      className="mr-3 accent-blue-500"
-                      checked={answers[current.id] === option}
-                      onChange={(e) =>
-                        handleAnswer(current.id, e.target.value)
-                      }
-                    />
-                    <span className="text-gray-800">{option}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Buttons */}
-          <div className="flex gap-4 mt-8">
+          <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
             {step > 0 && (
               <button
+                type="button"
                 onClick={handleBack}
-                className="w-1/2 py-3 rounded-lg text-gray-700 bg-gray-200 hover:bg-gray-300 transition-all"
+                className="order-2 w-full rounded-full border-2 border-emerald-900/15 bg-white/70 py-3.5 text-sm font-semibold text-[#3d4f4c] transition hover:border-emerald-700/35 hover:bg-emerald-50/50 sm:order-1 sm:w-1/2"
               >
                 Back
               </button>
             )}
             <button
+              type="button"
               onClick={handleNext}
-              className={`${
-                step > 0 ? "w-1/2" : "w-full"
-              } py-3 rounded-lg text-white font-semibold transition-all duration-300 ${
+              className={`order-1 rounded-full py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/15 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                step > 0 ? "w-full sm:w-1/2 sm:order-2" : "w-full"
+              } ${
                 canProceed && !loading
-                  ? "bg-blue-500 hover:bg-blue-600 shadow-md"
-                  : "bg-gray-400 cursor-not-allowed"
+                  ? "bg-gradient-to-r from-emerald-700/95 to-teal-700/90 hover:from-emerald-700 hover:to-teal-700"
+                  : "cursor-not-allowed bg-[#5c6e6a]/35"
               }`}
               disabled={!canProceed || loading}
             >
-              {loading
-                ? "Processing..."
-                : step < questions.length - 1
-                ? current.optional && !hasAnswer
-                  ? "Skip"
-                  : "Next"
-                : "Continue to Payment"}
+              {loading ? (
+                <span className="inline-flex items-center justify-center gap-2">
+                  <span
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                    aria-hidden
+                  />
+                  Preparing checkout…
+                </span>
+              ) : step < questions.length - 1 ? (
+                current.optional && !hasAnswer ? (
+                  "Skip for now"
+                ) : (
+                  "Continue"
+                )
+              ) : (
+                "Continue to payment"
+              )}
             </button>
           </div>
+
+          <p className="mt-8 text-center text-xs leading-relaxed text-[#5c6e6a]/75">
+            Your responses are used only to personalize your care — we treat
+            them with respect and confidentiality.
+          </p>
         </div>
       </div>
 

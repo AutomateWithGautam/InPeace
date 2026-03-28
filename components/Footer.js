@@ -1,70 +1,77 @@
 import Link from "next/link";
 import Image from "next/image";
 import config from "@/config";
-import logo from "@/app/icon.png";
 
-// Add the Footer to the bottom of your landing page and more.
-// The support link is connected to the config.js file. If there's no config.resend.supportEmail, the link won't be displayed.
+const LOGO_SRC = "/icon.png";
 
 const Footer = () => {
   return (
-    <footer className="bg-base-200 border-t border-base-content/10">
-      <div className="max-w-7xl mx-auto px-8 py-24">
-        <div className=" flex lg:items-start md:flex-row md:flex-nowrap flex-wrap flex-col">
-          <div className="w-64 flex-shrink-0 md:mx-0 mx-auto text-center md:text-left">
+    <footer className="relative border-t border-emerald-900/8 bg-[#1a2624] text-emerald-50/95">
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(52,120,90,0.25),transparent)]"
+        aria-hidden
+      />
+      <div className="relative mx-auto max-w-7xl px-6 py-16 sm:px-8 lg:py-20">
+        <div className="flex flex-col gap-12 md:flex-row md:items-start md:justify-between">
+          <div className="max-w-sm text-center md:text-left">
             <Link
-              href="/#"
-              aria-current="page"
-              className="flex gap-2 justify-center md:justify-start items-center"
+              href="/"
+              className="inline-flex items-center justify-center gap-2 md:justify-start"
             >
               <Image
-                src={logo}
+                src={LOGO_SRC}
                 alt={`${config.appName} logo`}
-                priority={true}
-                className="w-6 h-6"
-                width={24}
-                height={24}
+                priority
+                className="h-8 w-8"
+                width={32}
+                height={32}
               />
-              <strong className="font-extrabold tracking-tight text-base md:text-lg">
+              <span className="text-lg font-semibold tracking-tight text-white">
                 {config.appName}
-              </strong>
+              </span>
             </Link>
-
-            <p className="mt-3 text-sm text-base-content/80">
+            <p className="mt-4 text-sm leading-relaxed text-emerald-100/75">
               {config.appDescription}
             </p>
-            <p className="mt-3 text-sm text-base-content/60">
-              Copyright © {new Date().getFullYear()} - All rights reserved
+            <p className="mt-6 text-xs text-emerald-200/50">
+              © {new Date().getFullYear()} {config.appName}. All rights reserved.
             </p>
-            <p className="mt-3 text-sm text-base-content/60">
-              Built with ❤️ by Gautam
-            </p>
+            <p className="mt-2 text-xs text-emerald-200/45">Built with ❤️ by Gautam</p>
           </div>
-          <div className="flex-grow flex flex-wrap justify-center -mb-10 md:mt-0 mt-10 text-center">
-            <div className="lg:w-1/3 md:w-1/2 w-full px-4">
-              <div className="footer-title font-semibold text-base-content tracking-widest text-sm md:text-left mb-3">
-                LINKS
-              </div>
 
-              <div className="flex flex-col justify-center items-center md:items-start gap-2 mb-10 text-sm">
-                <Link href="/contact" className="link link-hover">
-                  Contact Us
-                </Link>
-                <Link href="/Medical-Disclaimer" className="link link-hover">
-                  Medical Disclaimer
-                </Link>
-                <Link href="/tos" className="link link-hover">
-                  Terms of services
-                </Link>
-                <Link href="/Refund-Policy" className="link link-hover">
-                  Refund Policy
-                </Link>
-                <Link href="/privacy-policy" className="link link-hover">
-                  Privacy policy
-                </Link>
-                
-              </div>
-            </div>
+          <div className="flex flex-col items-center gap-4 md:items-end">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400/70">
+              Links
+            </p>
+            <nav className="flex flex-col items-center gap-3 text-sm md:items-end">
+              <Link
+                href="/contact"
+                className="text-emerald-100/85 transition hover:text-white"
+              >
+                Contact us
+              </Link>
+              <Link
+                href="/Medical-Disclaimer"
+                className="text-emerald-100/85 transition hover:text-white"
+              >
+                Medical disclaimer
+              </Link>
+              <Link href="/tos" className="text-emerald-100/85 transition hover:text-white">
+                Terms of service
+              </Link>
+              <Link
+                href="/Refund-Policy"
+                className="text-emerald-100/85 transition hover:text-white"
+              >
+                Refund policy
+              </Link>
+              <Link
+                href="/privacy-policy"
+                className="text-emerald-100/85 transition hover:text-white"
+              >
+                Privacy policy
+              </Link>
+            </nav>
           </div>
         </div>
       </div>
