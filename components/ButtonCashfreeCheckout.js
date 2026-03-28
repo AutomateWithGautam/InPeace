@@ -12,8 +12,12 @@ const ButtonCashfreeCheckout = ({ priceId }) => {
   };
 
   return (
-    <button onClick={handleBuyNow} className="btn btn-primary w-full">
-      Buy Now
+    <button
+      type="button"
+      onClick={handleBuyNow}
+      className="btn btn-primary w-full rounded-full border-0 shadow-md shadow-primary/20"
+    >
+      Buy now
     </button>
   );
 };

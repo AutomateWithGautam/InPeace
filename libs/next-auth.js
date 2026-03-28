@@ -41,7 +41,7 @@ export const authOptions = {
     },
   },
   session: { strategy: "jwt" },
-  debug: true,
+  debug: process.env.NODE_ENV === "development",
   theme: {
     brandColor: config.colors.main,
     logo: `https://${config.domainName}/logoAndName.png`,

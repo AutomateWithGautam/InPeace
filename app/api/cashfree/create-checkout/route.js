@@ -4,19 +4,56 @@ import config from "@/config";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
 
+function validateInput(body) {
+  const { priceId, userInfo } = body;
+
+  if (!priceId || typeof priceId !== "string") {
+    return "Invalid priceId";
+  }
+  if (!userInfo || typeof userInfo !== "object") {
+    return "Missing userInfo";
+  }
+  if (!userInfo.email || typeof userInfo.email !== "string") {
+    return "Invalid email";
+  }
+  if (!userInfo.phone || typeof userInfo.phone !== "string") {
+    return "Invalid phone";
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(userInfo.email)) {
+    return "Invalid email format";
+  }
+
+  const phoneRegex = /^\+?\d{7,15}$/;
+  if (!phoneRegex.test(userInfo.phone)) {
+    return "Invalid phone format";
+  }
+
+  return null;
+}
+
 export async function POST(req) {
   const body = await req.json();
 
+  const validationError = validateInput(body);
+  if (validationError) {
+    return NextResponse.json({ error: validationError }, { status: 400 });
+  }
+
   try {
     const { priceId, userInfo, questionnaireAnswers } = body;
+    const email = String(userInfo.email).toLowerCase().trim();
+    const phone = String(userInfo.phone);
 
     await connectMongo();
 
-    let user = await User.findOne({ email: userInfo.email });
+    let user = await User.findOne({ email });
 
     if (!user) {
       user = new User({
-        ...userInfo,
+        email,
+        phone,
         questionnaireAnswers,
         hasAccess: false,
       });
@@ -58,9 +95,9 @@ export async function POST(req) {
         {
           subscription_id: subscriptionId,
           customer_details: {
-            customer_name: userInfo.name || userInfo.email.split("@")[0],
-            customer_email: userInfo.email,
-            customer_phone: userInfo.phone.replace("+", ""),
+            customer_name: email.split("@")[0],
+            customer_email: email,
+            customer_phone: phone.replace("+", ""),
           },
           plan_details: {
             plan_name: plan.name,
@@ -107,20 +144,22 @@ export async function POST(req) {
       });
     }
 
+    const orderId = `order_${user._id}_${Date.now()}`;
+
     const cashfreeResponse = await axios.post(
       `${CASHFREE_API_URL}/orders`,
       {
-        order_id: `order_${Date.now()}`,
+        order_id: orderId,
         order_amount: plan.price,
         order_currency: "INR",
         order_note: plan.name,
         customer_details: {
           customer_id: user._id.toString(),
-          customer_email: userInfo.email,
-          customer_phone: userInfo.phone,
+          customer_email: email,
+          customer_phone: phone,
         },
         order_meta: {
-          return_url: `${process.env.NEXTAUTH_URL}/dashboard?email=${userInfo.email}`,
+          return_url: `${process.env.NEXTAUTH_URL}/dashboard?order_id=${orderId}`,
         },
       },
       {
@@ -131,7 +170,6 @@ export async function POST(req) {
       }
     );
 
-    user.hasAccess = true;
     user.planName = plan.name;
     await user.save();
 
@@ -140,7 +178,10 @@ export async function POST(req) {
       url: cashfreeResponse.data.payment_link,
     });
   } catch (e) {
-    console.error(e);
-    return NextResponse.json({ error: e?.message }, { status: 500 });
+    console.error("Checkout error:", e.message);
+    return NextResponse.json(
+      { error: "Failed to create checkout" },
+      { status: 500 }
+    );
   }
 }

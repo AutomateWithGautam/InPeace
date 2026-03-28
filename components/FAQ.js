@@ -20,7 +20,7 @@ const faqList = [
         This chat is meant for support and connection. It is not a replacement for professional therapy or crisis care.
       </div>
     ),
-  },  
+  },
   {
     question: "Who will be helping me ?",
     answer: (
@@ -71,44 +71,47 @@ const Item = ({ item }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <li>
+    <li className="rounded-2xl border border-emerald-900/8 bg-white/70 shadow-sm transition hover:border-emerald-700/15">
       <button
-        className="relative flex gap-2 items-center w-full py-5 text-base font-semibold text-left border-t md:text-lg border-base-content/10"
+        type="button"
+        className="flex w-full items-start gap-3 rounded-2xl px-5 py-5 text-left md:px-6"
         onClick={(e) => {
           e.preventDefault();
           setIsOpen(!isOpen);
         }}
         aria-expanded={isOpen}
       >
-        <span className={`flex-1 text-base-content ${isOpen ? "text-primary" : ""}`}>{item?.question}</span>
-        <svg
-          className={`flex-shrink-0 w-4 h-4 ml-auto fill-current`}
-          viewBox="0 0 16 16"
-          xmlns="http://www.w3.org/2000/svg"
+        <span
+          className={`flex-1 text-base font-medium leading-snug md:text-lg ${
+            isOpen ? "text-emerald-800" : "text-[#1e2d2a]"
+          }`}
         >
-          <rect
-            y="7"
-            width="16"
-            height="2"
-            rx="1"
-            className={`transform origin-center transition duration-200 ease-out ${isOpen && "rotate-180"}`}
-          />
-          <rect
-            y="7"
-            width="16"
-            height="2"
-            rx="1"
-            className={`transform origin-center rotate-90 transition duration-200 ease-out ${isOpen && "rotate-180 hidden"}`}
-          />
-        </svg>
+          {item?.question}
+        </span>
+        <span
+          className={`mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-900/10 bg-emerald-50/80 text-emerald-800 transition ${
+            isOpen ? "rotate-180" : ""
+          }`}
+          aria-hidden
+        >
+          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </span>
       </button>
 
       <div
         ref={accordion}
-        className={`transition-all duration-300 ease-in-out opacity-80 overflow-hidden`}
-        style={isOpen ? { maxHeight: accordion?.current?.scrollHeight, opacity: 1 } : { maxHeight: 0, opacity: 0 }}
+        className="overflow-hidden transition-all duration-300 ease-out"
+        style={
+          isOpen
+            ? { maxHeight: accordion?.current?.scrollHeight ?? 2000, opacity: 1 }
+            : { maxHeight: 0, opacity: 0 }
+        }
       >
-        <div className="pb-5 leading-relaxed">{item?.answer}</div>
+        <div className="border-t border-emerald-900/6 px-5 pb-5 pt-0 leading-relaxed text-[#3d4f4c]/90 md:px-6">
+          {item?.answer}
+        </div>
       </div>
     </li>
   );
@@ -116,14 +119,22 @@ const Item = ({ item }) => {
 
 const FAQ = () => {
   return (
-    <section className="bg-base-200" id="faq">
-      <div className="py-24 px-8 max-w-7xl mx-auto flex flex-col md:flex-row gap-12">
-        <div className="flex flex-col text-left basis-1/2">
-          <p className="inline-block font-semibold text-primary mb-4">FAQ</p>
-          <p className="sm:text-4xl text-3xl font-extrabold text-base-content">Frequently Asked Questions</p>
+    <section className="relative scroll-mt-20 overflow-hidden" id="faq">
+      <div
+        className="absolute inset-0 bg-[linear-gradient(180deg,#f4f7fb_0%,#f7faf8_100%)]"
+        aria-hidden
+      />
+      <div className="relative z-10 mx-auto max-w-6xl px-6 py-24 sm:px-8">
+        <div className="mb-14 text-center md:mb-16 md:text-left">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-900/50">
+            FAQ
+          </p>
+          <h2 className="text-3xl font-semibold tracking-tight text-[#1e2d2a] sm:text-4xl">
+            Frequently Asked Questions
+          </h2>
         </div>
 
-        <ul className="basis-1/2">
+        <ul className="mx-auto flex max-w-3xl flex-col gap-3">
           {faqList.map((item, i) => (
             <Item key={i} item={item} />
           ))}
