@@ -1,18 +1,31 @@
 import Image from "next/image";
-import Link from "next/link";
 import { Fraunces } from "next/font/google";
 import config from "@/config";
+import { formatPlanSubscriptionLine } from "@/lib/formatCurrency";
+import HeroJoinCommunityButton from "./HeroJoinCommunityButton";
 
 const display = Fraunces({
   subsets: ["latin"],
   display: "swap",
 });
 
-/** Calm foggy forest — peace & breathing room, not fitness */
+const communityPlan = config.stripe.plans.find(
+  (p) => p.name === "Community Care"
+);
+
+/** Online therapy / telehealth — person in a video session (Unsplash, free to use). */
 const HERO_IMAGE =
-  "https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?auto=format&fit=crop&w=1400&q=85";
+  "https://www.mrporter.com/content/images/cms/ycm/resource/blob/17440142/a8de9f1b9b8fe02b9b7fb0bdb20b42f2/16-9-jpg-data.jpg/w1500_q80.jpg";
 
 const Hero = () => {
+  const subscriptionLine =
+    communityPlan &&
+    formatPlanSubscriptionLine(
+      communityPlan.price,
+      communityPlan.currency ?? "INR",
+      communityPlan.isSubscription
+    );
+
   return (
     <section className="relative overflow-hidden">
       <div
@@ -33,7 +46,7 @@ const Hero = () => {
       />
 
       <div className="relative mx-auto flex max-w-7xl flex-col items-center gap-12 px-6 py-16 sm:gap-14 sm:px-8 sm:py-20 lg:flex-row lg:items-center lg:gap-16 lg:py-24 xl:gap-24">
-        <div className="flex max-w-xl flex-col items-center gap-8 text-center lg:max-w-[32rem] lg:items-start lg:text-left">
+        <div className="flex max-w-xl flex-1 flex-col items-center gap-8 text-center lg:max-w-[32rem] lg:items-start lg:justify-center lg:text-left">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-900/55 sm:text-sm">
             Therapy &amp; community · 100% online
           </p>
@@ -52,31 +65,15 @@ const Hero = () => {
           </p>
 
           <div className="flex w-full flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center lg:justify-start">
-            <Link
-              href="/#pricing"
-              className="btn btn-primary rounded-full border-0 px-8 shadow-lg shadow-primary/20 transition hover:shadow-xl hover:shadow-primary/25"
-            >
-              See plans
-            </Link>
-            <Link
-              href="/#faq"
-              className="btn btn-ghost rounded-full text-[#3d4f4c]/80 hover:bg-emerald-900/5"
-            >
-              Common questions
-            </Link>
+            <HeroJoinCommunityButton subscriptionLine={subscriptionLine} />
           </div>
-
-          <p className="max-w-sm text-sm leading-relaxed text-[#5c6e6a]/80">
-            Not a replacement for emergency care — if you&apos;re in crisis,
-            please reach out to local emergency services or a crisis line.
-          </p>
         </div>
 
-        <div className="relative w-full max-w-lg lg:max-w-none lg:flex-1">
+        <div className="relative w-full max-w-lg flex-1 lg:max-w-none">
           <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[2rem] shadow-[0_25px_60px_-15px_rgba(30,60,50,0.18)] ring-1 ring-emerald-900/5 sm:aspect-[4/3] lg:aspect-[5/4]">
             <Image
               src={HERO_IMAGE}
-              alt="Peaceful misty forest — a calm space to breathe and find clarity"
+              alt="Person having a supportive video conversation with a therapist on a laptop, representing online mental health care"
               className="h-full w-full object-cover object-center"
               priority
               width={1400}
@@ -84,7 +81,7 @@ const Hero = () => {
               sizes="(max-width: 1024px) 100vw, 50vw"
             />
             <div
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-emerald-950/20 via-emerald-900/5 to-transparent"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-emerald-950/25 via-emerald-900/[0.07] to-transparent"
               aria-hidden
             />
           </div>

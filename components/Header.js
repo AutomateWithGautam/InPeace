@@ -41,20 +41,12 @@ const HeaderNav = () => {
     status === "authenticated" ? (
       <ButtonSignin extraStyle="btn-primary rounded-full border-0 px-5 shadow-md shadow-primary/15" />
     ) : (
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
-        <Link
-          href="/#pricing"
-          className="btn btn-primary rounded-full border-0 px-5 text-sm shadow-md shadow-primary/20"
-        >
-          Choose a plan
-        </Link>
-        <Link
-          href={getSignInHref()}
-          className="btn btn-ghost rounded-full border border-emerald-900/10 bg-white/60 text-sm text-[#3d4f4c] hover:bg-emerald-50"
-        >
-          Sign in
-        </Link>
-      </div>
+      <Link
+        href={getSignInHref()}
+        className="btn btn-ghost rounded-full border border-emerald-900/10 bg-white/60 text-sm text-[#3d4f4c] hover:bg-emerald-50"
+      >
+        Sign in
+      </Link>
     );
 
   return (
@@ -121,7 +113,7 @@ const HeaderNav = () => {
 
         <div className="hidden lg:flex lg:flex-1 lg:justify-end">
           {status === "loading" ? (
-            <div className="h-10 w-40 animate-pulse rounded-full bg-emerald-100/80" />
+            <div className="h-10 w-28 animate-pulse rounded-full bg-emerald-100/80" />
           ) : (
             cta
           )}
@@ -190,22 +182,13 @@ const HeaderNav = () => {
             {status === "authenticated" ? (
               <ButtonSignin extraStyle="btn-primary rounded-full w-full" />
             ) : (
-              <>
-                <Link
-                  href="/#pricing"
-                  className="btn btn-primary rounded-full w-full"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Choose a plan
-                </Link>
-                <Link
-                  href={getSignInHref()}
-                  className="btn btn-outline rounded-full w-full border-emerald-800/20"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Sign in
-                </Link>
-              </>
+              <Link
+                href={getSignInHref()}
+                className="btn btn-outline rounded-full w-full border-emerald-800/20"
+                onClick={() => setIsOpen(false)}
+              >
+                Sign in
+              </Link>
             )}
           </div>
         </div>

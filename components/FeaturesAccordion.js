@@ -137,17 +137,6 @@ const FeaturesAccordion = () => {
             </motion.div>
           ))}
         </motion.div>
-
-        <p className="mx-auto mt-12 max-w-xl text-center text-sm leading-relaxed text-[#5c6e6a]/85">
-          Ready to see plans and pricing?{" "}
-          <Link
-            href="/#pricing"
-            className="font-semibold text-emerald-800 underline decoration-emerald-800/25 underline-offset-4 transition hover:decoration-emerald-800/80"
-          >
-            View pricing
-          </Link>
-          {" — "}pick what fits, then complete a short questionnaire at checkout.
-        </p>
       </div>
     </section>
   );

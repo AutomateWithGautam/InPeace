@@ -1,13 +1,12 @@
-"use client"; // Mark this component as a Client Component
+"use client";
+
 import { useRouter } from "next/navigation";
 
-const ButtonCashfreeCheckout = ({ priceId }) => {
+export default function ButtonCashfreeCheckout({ priceId }) {
   const router = useRouter();
 
   const handleBuyNow = () => {
-    // Save the selected priceId to session storage
     sessionStorage.setItem("selectedPriceId", priceId);
-    // Redirect to the questionnaire page
     router.push("/questionnaire");
   };
 
@@ -20,6 +19,4 @@ const ButtonCashfreeCheckout = ({ priceId }) => {
       Buy now
     </button>
   );
-};
-
-export default ButtonCashfreeCheckout;
+}

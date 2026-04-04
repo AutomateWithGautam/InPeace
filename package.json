@@ -7,7 +7,8 @@
     "build": "next build",
     "postbuild": "next-sitemap",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test lib/serializeTherapistAnswers.test.mjs"
   },
   "dependencies": {
     "@auth/mongodb-adapter": "^3.0.0",

@@ -1,26 +1,57 @@
 "use client";
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Head from "next/head";
+import Link from "next/link";
+import { Fraunces } from "next/font/google";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import { COUNTRY_OPTIONS } from "@/lib/therapistSignupConstants";
 
-// List of countries (you can replace this with a dynamic fetch if needed)
-const countries = ["India"];
+const display = Fraunces({
+  subsets: ["latin"],
+  display: "swap",
+});
 
-export default function UserInfo() {
+const inputClass = (error) =>
+  `w-full rounded-2xl border bg-white/90 px-4 py-3.5 text-[#1e2d2a] shadow-sm shadow-emerald-900/5 outline-none transition placeholder:text-[#5c6e6a]/45 focus:ring-2 ${
+    error
+      ? "border-red-400 focus:border-red-400 focus:ring-red-200"
+      : "border-emerald-900/12 focus:border-emerald-600/40 focus:ring-emerald-500/25"
+  }`;
+
+export default function TherapistInfo() {
   const router = useRouter();
   const [userInfo, setUserInfo] = useState({
     email: "",
     password: "",
     confirmPassword: "",
     country: "",
+    countryOther: "",
     phone: "",
     license: "",
     termsAgreed: false,
   });
-
   const [passwordStrength, setPasswordStrength] = useState("");
+  const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("therapistSignupAnswers");
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      setUserInfo((prev) => ({
+        ...prev,
+        email: data.email ?? prev.email,
+        license: data.license ?? prev.license,
+        phone: data.phoneFull ?? data.phone ?? prev.phone,
+        country: data.country ?? prev.country,
+        countryOther: data.countryOther ?? prev.countryOther,
+      }));
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const checkPasswordStrength = (password) => {
     const strongRegex = new RegExp(
@@ -37,14 +68,10 @@ export default function UserInfo() {
     }
   };
 
-  const [errors, setErrors] = useState({});
-
   const handleSubmit = async () => {
     setErrors({});
+    const newErrors = {};
 
-    let newErrors = {};
-
-    // Email validation
     if (!userInfo.email) {
       newErrors.email = "Email is required";
     } else if (
@@ -53,7 +80,6 @@ export default function UserInfo() {
       newErrors.email = "Invalid email format";
     }
 
-    // Password validation
     if (!userInfo.password) {
       newErrors.password = "Password is required";
     } else if (userInfo.password.length < 6) {
@@ -64,19 +90,22 @@ export default function UserInfo() {
       newErrors.confirmPassword = "Passwords do not match";
     }
 
-    // Country validation
     if (!userInfo.country) {
       newErrors.country = "Country is required";
     }
-
-    // Phone validation
-    if (!userInfo.phone) {
-      newErrors.phone = "Phone is required";
-    } else if (!/^\+?\d+$/.test(userInfo.phone)) {
-      newErrors.phone = "Invalid phone number";
+    if (userInfo.country === "Other" && !String(userInfo.countryOther || "").trim()) {
+      newErrors.countryOther = "Please specify your country";
     }
 
-    // License validation
+    if (!userInfo.phone) {
+      newErrors.phone = "Phone is required";
+    } else {
+      const digitsOnly = userInfo.phone.replace(/\D/g, "");
+      if (digitsOnly.length < 7 || digitsOnly.length > 15) {
+        newErrors.phone = "Enter a valid phone number (7–15 digits)";
+      }
+    }
+
     if (!userInfo.license) {
       newErrors.license = "License is required";
     }
@@ -89,14 +118,6 @@ export default function UserInfo() {
 
     if (Object.keys(newErrors).length === 0) {
       try {
-        // await fetch('/api/submit', { // Replace with your API endpoint
-        //   method: 'POST',
-        //   headers: {
-        //     'Content-Type': 'application/json',
-        //   },
-        //   body: JSON.stringify(userInfo),
-        // });
-
         router.push("/payment");
       } catch (error) {
         console.error("Error submitting form:", error);
@@ -105,37 +126,66 @@ export default function UserInfo() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col font-inter bg-gradient-to-br from-[#F9FAFB] to-[#E5E7EB]">
+    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(165deg,#f7faf8_0%,#f2f7f5_45%,#eef4f8_100%)]">
+      <div
+        className="pointer-events-none absolute -right-20 top-0 h-[28rem] w-[28rem] rounded-full bg-emerald-200/35 blur-3xl sm:right-0"
+        aria-hidden
+      />
+      <div
+        className="pointer-events-none absolute -left-16 top-1/3 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl"
+        aria-hidden
+      />
+
       <Header />
 
-      <main className="flex-grow flex flex-col items-center justify-center px-6 py-12 md:px-8 lg:px-12">
-        <Head>
-          <title>Complete Your Details</title>
-          <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/apercu" />
-        </Head>
-
-        <div className="text-center w-full mb-8">
-          <h1 className="text-4xl md:text-5xl font-semibold text-gray-900 leading-tight mb-4">
-            Create your account
+      <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-12 lg:py-16">
+        <div className="mb-6 text-center sm:mb-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-900/50">
+            Therapist application
+          </p>
+          <h1
+            className={`${display.className} mt-2 text-2xl font-medium leading-[1.2] text-[#1e2d2a] sm:text-3xl`}
+          >
+            Create your therapist account
           </h1>
-          <p className="text-gray-700 text-lg md:text-xl">
-          We&apos;re excited you&apos;re interested in joining us. Create your therapist account to get started.
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#3d4f4c]/80">
+            We&apos;ll use this to verify your profile and set up secure access.
           </p>
         </div>
 
-        <div className="bg-white shadow-xl rounded-2xl p-8 w-full max-w-md">
-          {/* Floating Label Input Component */}
-          <FloatingLabelInput
+        <div className="rounded-[1.75rem] border border-emerald-900/8 bg-white/80 p-6 shadow-[0_25px_60px_-20px_rgba(30,60,50,0.18)] ring-1 ring-emerald-900/5 backdrop-blur-md sm:p-8">
+          <div className="mb-8">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#5c6e6a]/90">
+              <span>Step 1 of 1</span>
+              <span className="rounded-full bg-emerald-100/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-900/75">
+                Account
+              </span>
+            </div>
+            <div
+              className="h-2 w-full overflow-hidden rounded-full bg-emerald-900/10"
+              role="progressbar"
+              aria-valuenow={100}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div className="h-full w-full rounded-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500" />
+            </div>
+          </div>
+
+          <div className="mb-6 rounded-2xl border border-emerald-900/12 bg-emerald-50/90 px-4 py-3 text-sm leading-relaxed text-emerald-950/85">
+            We keep your details confidential and use them only for verification
+            and account setup.
+          </div>
+
+          <Field
             id="email"
             label="Email address"
             type="email"
             value={userInfo.email}
-            onChange={(e) =>
-              setUserInfo({ ...userInfo, email: e.target.value })
-            }
+            onChange={(e) => setUserInfo({ ...userInfo, email: e.target.value })}
             error={errors.email}
           />
-          <FloatingLabelInput
+          <Field
             id="password"
             label="Create password"
             type="password"
@@ -147,9 +197,9 @@ export default function UserInfo() {
             error={errors.password}
             strength={passwordStrength}
           />
-          <FloatingLabelInput
+          <Field
             id="confirmPassword"
-            label="Repeat password"
+            label="Confirm password"
             type="password"
             value={userInfo.confirmPassword}
             onChange={(e) =>
@@ -158,55 +208,73 @@ export default function UserInfo() {
             error={errors.confirmPassword}
           />
 
-          {/* Country Select with Floating Label */}
-          <div className="mb-6 relative">
-            <select
-              id="country"
-              value={userInfo.country}
-              onChange={(e) =>
-                setUserInfo({ ...userInfo, country: e.target.value })
-              }
-              className={`w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all appearance-none pr-10 bg-white ${
-                errors.country ? "border-red-500" : "border-gray-300"
-              }`}
-            >
-              <option value="" disabled hidden>
-                
-              </option>
-              {countries.map((country) => (
-                <option key={country} value={country}>
-                  {country}
-                </option>
-              ))}
-            </select>
+          <div className="mb-6">
             <label
               htmlFor="country"
-              className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500 transition-all ${
-                userInfo.country ? "text-xs top-2" : ""
-              } ${errors.country ? "text-red-500" : ""}`}
+              className="mb-2 block text-sm font-medium text-[#1e2d2a]"
             >
-              Country where you reside
+              Country where you practice
             </label>
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 text-gray-500"
-                viewBox="0 0 20 20"
-                fill="currentColor"
+            <div className="relative">
+              <select
+                id="country"
+                value={userInfo.country}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setUserInfo({
+                    ...userInfo,
+                    country: v,
+                    countryOther: v === "Other" ? userInfo.countryOther : "",
+                  });
+                }}
+                className={`${inputClass(errors.country)} appearance-none pr-10`}
               >
-                <path
-                  fillRule="evenodd"
-                  d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-                  clipRule="evenodd"
-                />
-              </svg>
+                <option value="">Select country</option>
+                {COUNTRY_OPTIONS.map((country) => (
+                  <option key={country} value={country}>
+                    {country}
+                  </option>
+                ))}
+              </select>
+              <span
+                className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-emerald-800/50"
+                aria-hidden
+              >
+                ▾
+              </span>
             </div>
             {errors.country && (
-              <p className="text-red-500 text-xs mt-1">{errors.country}</p>
+              <p className="mt-1.5 text-xs text-red-500">{errors.country}</p>
             )}
           </div>
 
-          <FloatingLabelInput
+          {userInfo.country === "Other" && (
+            <div className="mb-6">
+              <label
+                htmlFor="countryOther"
+                className="mb-2 block text-sm font-medium text-[#1e2d2a]"
+              >
+                Specify country
+              </label>
+              <input
+                id="countryOther"
+                type="text"
+                value={userInfo.countryOther}
+                onChange={(e) =>
+                  setUserInfo({ ...userInfo, countryOther: e.target.value })
+                }
+                className={inputClass(errors.countryOther)}
+                placeholder="Your country"
+              />
+              {errors.countryOther && (
+                <p className="mt-1.5 text-xs text-red-500">
+                  {errors.countryOther}
+                </p>
+              )}
+            </div>
+          )}
+
+          <Field
             id="phone"
             label="Mobile phone"
             type="tel"
@@ -216,9 +284,9 @@ export default function UserInfo() {
             }
             error={errors.phone}
           />
-          <FloatingLabelInput
+          <Field
             id="license"
-            label="License number"
+            label="Professional license number"
             type="text"
             value={userInfo.license}
             onChange={(e) =>
@@ -227,8 +295,7 @@ export default function UserInfo() {
             error={errors.license}
           />
 
-          {/* Terms and Conditions */}
-          <div className="mb-6 flex items-center">
+          <div className="mb-6 flex items-start gap-3">
             <input
               type="checkbox"
               id="terms"
@@ -236,74 +303,62 @@ export default function UserInfo() {
               onChange={(e) =>
                 setUserInfo({ ...userInfo, termsAgreed: e.target.checked })
               }
-              className="mr-3 accent-blue-500"
+              className="mt-1 h-4 w-4 shrink-0 rounded border-emerald-900/25 text-emerald-700 focus:ring-emerald-500/40"
             />
-            <label htmlFor="terms" className="text-gray-700 text-sm">
+            <label htmlFor="terms" className="text-sm text-[#3d4f4c]/90">
               I agree to the{" "}
-              <a href="#" className="text-blue-500 hover:underline">
-                terms and conditions
-              </a>{" "}
-              and{" "}
-              <a href="#" className="text-blue-500 hover:underline">
-                privacy policy
-              </a>
+              <Link href="/tos" className="font-medium text-emerald-800 underline-offset-2 hover:underline">
+                terms of service
+              </Link>
+              .
             </label>
-            {errors.terms && (
-              <p className="text-red-500 text-sm mt-1">{errors.terms}</p>
-            )}
           </div>
+          {errors.terms && (
+            <p className="mb-4 text-xs text-red-500">{errors.terms}</p>
+          )}
 
-          {/* Submit Button */}
           <button
+            type="button"
             onClick={handleSubmit}
-            className="w-full py-3 rounded-lg text-white font-semibold bg-blue-500 hover:bg-blue-600 shadow-md transition-all"
+            className="w-full rounded-full bg-gradient-to-r from-emerald-700/95 to-teal-700/90 py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/15 transition hover:from-emerald-700 hover:to-teal-700"
           >
-            Next
+            Continue to payment
           </button>
         </div>
-      </main>
+      </div>
 
       <Footer />
-    </div>
+    </main>
   );
 }
 
-// Floating Label Input Component
-const FloatingLabelInput = ({
-  id,
-  label,
-  type,
-  value,
-  onChange,
-  error,
-  strength,
-}) => {
+function Field({ id, label, type, value, onChange, error, strength }) {
   return (
-    <div className="mb-6 relative">
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={onChange}
-        className={`w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all ${
-          error ? "border-red-500" : "border-gray-300"
-        }`}
-        placeholder=" "
-      />
+    <div className="relative mb-6">
       <label
         htmlFor={id}
-        className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500 transition-all ${
-          value ? "text-xs top-2" : ""
-        } ${error ? "text-red-500" : ""}`}
+        className={`mb-2 block text-sm font-medium text-[#1e2d2a] ${
+          error ? "text-red-600" : ""
+        }`}
       >
         {label}
       </label>
-      {strength && type === "password" && (
-        <div className="absolute right-3 top-2 text-xs text-gray-500">
-          {strength}
-        </div>
-      )}
-      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+      <div className="relative">
+        <input
+          id={id}
+          type={type}
+          value={value}
+          onChange={onChange}
+          className={inputClass(error)}
+          autoComplete={type === "email" ? "email" : type === "password" ? "new-password" : "tel"}
+        />
+        {strength && type === "password" && (
+          <div className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-[#5c6e6a]">
+            {strength}
+          </div>
+        )}
+      </div>
+      {error && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
     </div>
   );
-};
+}
