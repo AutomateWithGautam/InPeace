@@ -18,13 +18,17 @@ const config = {
     // Create multiple plans in your Stripe dashboard, then add them here. You can add as many plans as you want, just make sure to add the priceId
     plans: [
       {
+        // Highlighted on the pricing page (only one plan should have isFeatured: true)
+        isFeatured: true,
+        // ISO 4217 — must match Stripe/Cashfree currency for this priceId
+        currency: "INR",
         priceId:
           process.env.NODE_ENV === "development"
             ? "price_community_dev"
             : "price_community_prod",
         name: "Community Care",
         description: "Join a supportive mental health community",
-        price: 100,
+        price: 79,
         isSubscription: true,
         subscriptionInterval: "MONTH",
         features: [
@@ -35,6 +39,7 @@ const config = {
       },
       {
         // REQUIRED — we use this to find the plan in the webhook (for instance if you want to update the user's credits based on the plan)
+        currency: "INR",
         priceId:
           process.env.NODE_ENV === "development"
             ? "price_1Niyy5AxyNprDp7iZIqEyD2h"
@@ -57,8 +62,7 @@ const config = {
         ],
       },
       {
-        // This plan will look different on the pricing page, it will be highlighted. You can only have one plan with isFeatured: true
-        isFeatured: true,
+        currency: "INR",
         priceId:
           process.env.NODE_ENV === "development"
             ? "price_1O5KtcAxyNprDp7iftKnrrpw"

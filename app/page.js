@@ -7,6 +7,14 @@ import Pricing from "@/components/Pricing";
 import FAQ from "@/components/FAQ";
 import Footer from "@/components/Footer";
 
+function PricingFallback() {
+  return (
+    <section className="scroll-mt-20 py-24" aria-label="Loading pricing">
+      <div className="mx-auto h-80 max-w-6xl animate-pulse rounded-3xl bg-emerald-900/[0.04]" />
+    </section>
+  );
+}
+
 export default function Home() {
   return (
     <>
@@ -17,7 +25,9 @@ export default function Home() {
         <Hero />
         <Problem />
         <FeaturesAccordion />
-        <Pricing />
+        <Suspense fallback={<PricingFallback />}>
+          <Pricing />
+        </Suspense>
         <FAQ />
       </main>
       <div className="border-y border-amber-200/40 bg-gradient-to-r from-amber-50/95 via-amber-100/50 to-amber-50/95 px-4 py-3 text-center text-sm leading-relaxed text-amber-950/85">
