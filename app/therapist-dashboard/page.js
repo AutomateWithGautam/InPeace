@@ -1,0 +1,1120 @@
+"use client";
+
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useCallback, useMemo } from "react";
+import { Fraunces } from "next/font/google";
+import { motion, AnimatePresence } from "framer-motion";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import {
+  COUNTRY_OPTIONS,
+  LANGUAGE_OPTIONS,
+} from "@/lib/therapistSignupConstants";
+
+const display = Fraunces({ subsets: ["latin"], display: "swap" });
+
+const THERAPY_TYPES = [
+  "Cognitive Behavioral Therapy",
+  "Psychodynamic Therapy",
+  "Humanistic Therapy",
+  "Integrative Therapy",
+  "Other",
+];
+const SPECIALTIES = [
+  "Anxiety",
+  "Depression",
+  "Relationship Issues",
+  "Trauma",
+  "LGBTQ+",
+  "Substance Abuse",
+  "Eating Disorders",
+  "Other",
+];
+const CLIENT_FOCUS = [
+  "Adults",
+  "Adolescents",
+  "Children",
+  "Elderly",
+  "Couples",
+  "Families",
+  "Other",
+];
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+
+const sectionFade = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0 },
+};
+
+const staggerContainer = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.15 } },
+};
+
+const inputClass =
+  "w-full rounded-xl border border-emerald-900/10 bg-white px-4 py-3 text-sm text-[#1e2d2a] shadow-sm outline-none transition-all duration-200 placeholder:text-[#5c6e6a]/40 focus:border-emerald-500/50 focus:ring-[3px] focus:ring-emerald-500/15 focus:shadow-md";
+
+function TagList({ items }) {
+  if (!items?.length) return <span className="text-[#5c6e6a]/40 italic text-xs">Not specified</span>;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {items.map((t) => (
+        <span
+          key={t}
+          className="rounded-full bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/50 px-3 py-1 text-xs font-medium text-emerald-700"
+        >
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function InfoRow({ label, icon, children }) {
+  return (
+    <div className="flex items-start gap-3 py-2">
+      {icon && (
+        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50/80 text-emerald-600">
+          {icon}
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <span className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5c6e6a]/50 mb-0.5">
+          {label}
+        </span>
+        <div className="text-sm text-[#1e2d2a]">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function CheckboxGroup({ options, value, onChange }) {
+  const selected = value || [];
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((opt) => {
+        const active = selected.includes(opt);
+        return (
+          <button
+            key={opt}
+            type="button"
+            onClick={() =>
+              onChange(
+                active ? selected.filter((s) => s !== opt) : [...selected, opt]
+              )
+            }
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all duration-200 ${
+              active
+                ? "border-emerald-500/50 bg-emerald-50 text-emerald-700 shadow-sm shadow-emerald-500/10"
+                : "border-emerald-900/8 bg-white text-[#5c6e6a] hover:border-emerald-400/40 hover:bg-emerald-50/50 hover:text-emerald-700"
+            }`}
+          >
+            {active && (
+              <svg className="mr-1 -ml-0.5 inline h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+            )}
+            {opt}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function AvailabilityEditor({ value, onChange }) {
+  const slots = value?.length
+    ? value
+    : WEEKDAYS.map((day) => ({
+        day,
+        enabled: false,
+        startTime: "09:00",
+        endTime: "17:00",
+      }));
+
+  const update = (i, patch) => {
+    const next = [...slots];
+    next[i] = { ...next[i], ...patch };
+    onChange(next);
+  };
+
+  return (
+    <div className="space-y-2">
+      {slots.map((slot, i) => (
+        <div
+          key={slot.day}
+          className={`flex flex-col gap-2 rounded-xl border px-4 py-3 transition-all duration-200 sm:flex-row sm:items-center ${
+            slot.enabled
+              ? "border-emerald-400/40 bg-emerald-50/60 shadow-sm shadow-emerald-500/5"
+              : "border-emerald-900/6 bg-white/60 hover:border-emerald-900/12"
+          }`}
+        >
+          <label className="flex items-center gap-3 sm:w-32">
+            <input
+              type="checkbox"
+              checked={slot.enabled}
+              onChange={(e) => update(i, { enabled: e.target.checked })}
+              className="h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500/40"
+            />
+            <span className={`text-sm font-medium ${slot.enabled ? "text-emerald-800" : "text-[#5c6e6a]/70"}`}>
+              {slot.day}
+            </span>
+          </label>
+          {slot.enabled && (
+            <div className="flex items-center gap-2 text-xs">
+              <input
+                type="time"
+                value={slot.startTime}
+                onChange={(e) => update(i, { startTime: e.target.value })}
+                className="rounded-lg border border-emerald-200/60 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
+              />
+              <span className="text-[#5c6e6a]/40 font-medium">—</span>
+              <input
+                type="time"
+                value={slot.endTime}
+                onChange={(e) => update(i, { endTime: e.target.value })}
+                className="rounded-lg border border-emerald-200/60 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
+              />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StatCard({ icon, label, value, accent }) {
+  return (
+    <motion.div
+      variants={sectionFade}
+      className={`group relative overflow-hidden rounded-2xl border border-white/60 bg-white/70 p-5 shadow-sm backdrop-blur-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5`}
+    >
+      <div className={`absolute -right-4 -top-4 h-20 w-20 rounded-full opacity-[0.07] ${accent}`} />
+      <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${accent} bg-opacity-10 text-opacity-80`}>
+        {icon}
+      </div>
+      <p className="text-2xl font-bold text-[#1e2d2a]">{value}</p>
+      <p className="mt-0.5 text-xs font-medium text-[#5c6e6a]/60">{label}</p>
+    </motion.div>
+  );
+}
+
+export default function TherapistDashboard() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState("");
+  const [activeTab, setActiveTab] = useState("overview");
+
+  const greeting = useMemo(() => {
+    const h = new Date().getHours();
+    if (h < 12) return "Good morning";
+    if (h < 17) return "Good afternoon";
+    return "Good evening";
+  }, []);
+
+  const todayStr = useMemo(() => {
+    return new Date().toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  }, []);
+
+  useEffect(() => {
+    if (status === "unauthenticated") router.push("/therapist-signin");
+  }, [status, router]);
+
+  const fetchProfile = useCallback(async () => {
+    try {
+      const res = await fetch("/api/therapist/me");
+      if (res.ok) {
+        const data = await res.json();
+        setProfile(data);
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (status === "authenticated") fetchProfile();
+  }, [status, fetchProfile]);
+
+  const startEdit = () => {
+    setForm({
+      firstName: profile?.firstName || "",
+      lastName: profile?.lastName || "",
+      phone: profile?.phone || "",
+      country: profile?.country || "",
+      countryOther: profile?.countryOther || "",
+      license: profile?.license || "",
+      yearsOfExperience: profile?.yearsOfExperience ?? "",
+      therapyTypes: profile?.therapyTypes || [],
+      specialties: profile?.specialties || [],
+      clientFocus: profile?.clientFocus || [],
+      language: profile?.language || "",
+      languageOther: profile?.languageOther || "",
+      calendly: profile?.calendly || "",
+      bio: profile?.bio || "",
+      photo: profile?.photo || "",
+      availability: profile?.availability?.length
+        ? WEEKDAYS.map((day) => {
+            const existing = profile.availability.find((a) => a.day === day);
+            return existing
+              ? { ...existing, enabled: true }
+              : { day, enabled: false, startTime: "09:00", endTime: "17:00" };
+          })
+        : WEEKDAYS.map((day) => ({
+            day,
+            enabled: false,
+            startTime: "09:00",
+            endTime: "17:00",
+          })),
+    });
+    setEditing(true);
+    setActiveTab("profile");
+    setSaveMsg("");
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveMsg("");
+    try {
+      const payload = {
+        ...form,
+        yearsOfExperience: form.yearsOfExperience
+          ? Number(form.yearsOfExperience)
+          : undefined,
+        availability: form.availability
+          .filter((s) => s.enabled)
+          .map(({ day, startTime, endTime }) => ({ day, startTime, endTime })),
+      };
+      const res = await fetch("/api/therapist/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setProfile(data);
+        setEditing(false);
+        setSaveMsg("Profile updated successfully!");
+        setTimeout(() => setSaveMsg(""), 3000);
+      } else {
+        const err = await res.json();
+        setSaveMsg(err.error || "Failed to save. Please try again.");
+      }
+    } catch {
+      setSaveMsg("Network error. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setField = (key, value) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
+
+  if (status === "loading" || (status === "authenticated" && loading)) {
+    return (
+      <main className="relative flex min-h-screen flex-col bg-[#f6f9f7]">
+        <Header />
+        <div className="flex flex-1 items-center justify-center">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-emerald-100 border-t-emerald-600" />
+            <p className="text-sm text-[#5c6e6a]/60">Loading your dashboard...</p>
+          </div>
+        </div>
+        <Footer />
+      </main>
+    );
+  }
+
+  if (!session) return null;
+
+  const therapistName = session.user?.name || "Therapist";
+  const isPending = session.user?.therapistStatus === "pending";
+  const initial = (therapistName.charAt(0) || "T").toUpperCase();
+  const avatarUrl = profile?.photo || session.user?.image;
+  const firstName = therapistName.split(" ")[0];
+
+  const enabledDays = profile?.availability?.length || 0;
+  const specialtyCount = profile?.specialties?.length || 0;
+
+  const TABS = [
+    { id: "overview", label: "Overview", icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+    )},
+    { id: "profile", label: "Profile", icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+    )},
+    { id: "schedule", label: "Schedule", icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+    )},
+  ];
+
+  return (
+    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#f6f9f7]">
+      {/* Background decoration */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <div className="absolute -right-40 -top-40 h-[500px] w-[500px] rounded-full bg-gradient-to-br from-emerald-200/30 via-teal-100/20 to-transparent blur-3xl" />
+        <div className="absolute -left-32 top-1/4 h-96 w-96 rounded-full bg-gradient-to-br from-sky-100/25 via-blue-50/15 to-transparent blur-3xl" />
+        <div className="absolute bottom-0 right-1/4 h-80 w-80 rounded-full bg-gradient-to-t from-emerald-100/30 to-transparent blur-3xl" />
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[600px] w-[600px] rounded-full bg-gradient-to-br from-teal-50/20 to-transparent blur-3xl" />
+      </div>
+
+      <Header />
+
+      <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8">
+        <motion.div
+          initial="hidden"
+          animate="show"
+          variants={staggerContainer}
+        >
+          {/* Hero welcome banner */}
+          <motion.div
+            variants={sectionFade}
+            transition={{ duration: 0.5 }}
+            className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-emerald-800 to-teal-900 px-6 py-8 shadow-xl shadow-emerald-900/20 sm:px-10 sm:py-10"
+          >
+            <div className="pointer-events-none absolute inset-0" aria-hidden>
+              <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-white/5" />
+              <div className="absolute -bottom-8 -left-8 h-36 w-36 rounded-full bg-white/5" />
+              <div className="absolute right-1/4 top-1/2 h-24 w-24 rounded-full bg-white/[0.03]" />
+              <svg className="absolute right-8 bottom-4 h-32 w-32 text-white/[0.04]" viewBox="0 0 200 200" fill="currentColor">
+                <path d="M100 0C44.8 0 0 44.8 0 100s44.8 100 100 100 100-44.8 100-100S155.2 0 100 0zm0 180c-44.2 0-80-35.8-80-80s35.8-80 80-80 80 35.8 80 80-35.8 80-80 80z" />
+              </svg>
+            </div>
+
+            <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4 sm:gap-5">
+                {avatarUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={avatarUrl}
+                    alt={therapistName}
+                    className="h-16 w-16 shrink-0 rounded-2xl border-[3px] border-white/20 object-cover shadow-lg sm:h-20 sm:w-20"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-[3px] border-white/20 bg-white/10 text-2xl font-bold text-white shadow-lg backdrop-blur-sm sm:h-20 sm:w-20 sm:text-3xl">
+                    {initial}
+                  </div>
+                )}
+                <div>
+                  <p className="text-sm font-medium text-emerald-200/80">
+                    {greeting},
+                  </p>
+                  <h1
+                    className={`${display.className} text-2xl font-semibold text-white sm:text-3xl`}
+                  >
+                    {firstName}
+                  </h1>
+                  <p className="mt-1 text-xs text-emerald-200/60">{todayStr}</p>
+                </div>
+              </div>
+
+              <button
+                onClick={startEdit}
+                className="flex items-center gap-2 self-start rounded-full bg-white/15 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-200 hover:bg-white/25 hover:shadow-lg sm:self-auto"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+                Edit Profile
+              </button>
+            </div>
+          </motion.div>
+
+          {/* Pending banner */}
+          {isPending && (
+            <motion.div
+              variants={sectionFade}
+              transition={{ duration: 0.4 }}
+              className="mb-6 flex items-start gap-4 rounded-2xl border border-amber-200/60 bg-gradient-to-r from-amber-50 to-orange-50/50 px-6 py-5 shadow-sm"
+            >
+              <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-amber-900">
+                  Application under review
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-amber-800/70">
+                  Our team is reviewing your credentials. You&apos;ll receive
+                  an email once approved. This usually takes 1-2 business days.
+                </p>
+              </div>
+            </motion.div>
+          )}
+
+          {/* Success toast */}
+          <AnimatePresence>
+            {saveMsg && !editing && (
+              <motion.div
+                initial={{ opacity: 0, y: -12, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -12, scale: 0.95 }}
+                className="mb-6 flex items-center gap-3 rounded-2xl border border-emerald-200/50 bg-gradient-to-r from-emerald-50 to-teal-50/80 px-6 py-4 shadow-sm"
+              >
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                </div>
+                <p className="text-sm font-medium text-emerald-800">{saveMsg}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Tab navigation */}
+          <motion.div
+            variants={sectionFade}
+            transition={{ duration: 0.4 }}
+            className="mb-6"
+          >
+            <div className="flex gap-1 rounded-2xl bg-white/60 p-1.5 shadow-sm backdrop-blur-sm border border-emerald-900/5">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => { setActiveTab(tab.id); if (tab.id !== "profile") setEditing(false); }}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
+                    activeTab === tab.id
+                      ? "bg-white text-emerald-800 shadow-sm"
+                      : "text-[#5c6e6a]/60 hover:text-[#5c6e6a] hover:bg-white/40"
+                  }`}
+                >
+                  {tab.icon}
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+
+          <AnimatePresence mode="wait">
+            {/* ===== OVERVIEW TAB ===== */}
+            {activeTab === "overview" && (
+              <motion.div
+                key="overview"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                {/* Stats cards */}
+                <motion.div
+                  variants={staggerContainer}
+                  initial="hidden"
+                  animate="show"
+                  className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                >
+                  <StatCard
+                    icon={<svg className="h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>}
+                    label="Available days"
+                    value={enabledDays}
+                    accent="bg-emerald-500"
+                  />
+                  <StatCard
+                    icon={<svg className="h-5 w-5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></svg>}
+                    label="Specialties"
+                    value={specialtyCount}
+                    accent="bg-blue-500"
+                  />
+                  <StatCard
+                    icon={<svg className="h-5 w-5 text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>}
+                    label="Client types"
+                    value={profile?.clientFocus?.length || 0}
+                    accent="bg-violet-500"
+                  />
+                  <StatCard
+                    icon={<svg className="h-5 w-5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7" /><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></svg>}
+                    label="Experience"
+                    value={profile?.yearsOfExperience != null ? `${profile.yearsOfExperience}y` : "—"}
+                    accent="bg-amber-500"
+                  />
+                </motion.div>
+
+                {/* Quick links */}
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {[
+                    {
+                      title: "Sessions",
+                      description: "View upcoming and past therapy sessions",
+                      gradient: "from-emerald-500 to-teal-600",
+                      bgGlow: "bg-emerald-500",
+                      icon: (
+                        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                      ),
+                    },
+                    {
+                      title: "Community",
+                      description: "Connect with peers and share insights",
+                      gradient: "from-blue-500 to-indigo-600",
+                      bgGlow: "bg-blue-500",
+                      icon: (
+                        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+                      ),
+                    },
+                    {
+                      title: "Resources",
+                      description: "Access training materials and guides",
+                      gradient: "from-violet-500 to-purple-600",
+                      bgGlow: "bg-violet-500",
+                      icon: (
+                        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+                      ),
+                    },
+                  ].map((link) => (
+                    <motion.div
+                      key={link.title}
+                      variants={sectionFade}
+                      className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/60 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-white/80"
+                    >
+                      <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full ${link.bgGlow} opacity-[0.06] transition-all duration-500 group-hover:opacity-[0.1] group-hover:scale-150`} />
+                      <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${link.gradient} text-white shadow-lg shadow-black/10 transition-transform duration-300 group-hover:scale-110`}>
+                        {link.icon}
+                      </div>
+                      <h3 className="text-base font-semibold text-[#1e2d2a]">
+                        {link.title}
+                      </h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#5c6e6a]/65">
+                        {link.description}
+                      </p>
+                      <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-emerald-700 opacity-0 transition-all duration-300 group-hover:opacity-100 translate-x-0 group-hover:translate-x-1">
+                        Coming soon
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+
+                {/* Today's availability */}
+                {profile?.availability?.length > 0 && (
+                  <motion.div
+                    variants={sectionFade}
+                    className="mt-6 rounded-2xl border border-white/60 bg-white/70 p-6 shadow-sm backdrop-blur-sm"
+                  >
+                    <h3 className={`${display.className} mb-4 text-lg font-semibold text-[#1e2d2a]`}>
+                      Your weekly availability
+                    </h3>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {profile.availability.map((slot) => (
+                        <div
+                          key={slot.day}
+                          className="flex items-center gap-3 rounded-xl bg-emerald-50/50 border border-emerald-100/60 px-4 py-3"
+                        >
+                          <div className="h-2 w-2 rounded-full bg-emerald-500" />
+                          <span className="text-sm font-medium text-[#1e2d2a]">{slot.day}</span>
+                          <span className="ml-auto text-xs text-[#5c6e6a]/60">
+                            {slot.startTime} – {slot.endTime}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </motion.div>
+            )}
+
+            {/* ===== PROFILE TAB ===== */}
+            {activeTab === "profile" && (
+              <motion.div
+                key="profile"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
+                  {/* Profile header bar */}
+                  <div className="flex items-center justify-between border-b border-emerald-900/5 px-6 py-4 sm:px-8">
+                    <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>
+                      {editing ? "Edit Profile" : "Your Profile"}
+                    </h2>
+                    {!editing && (
+                      <button
+                        onClick={startEdit}
+                        className="flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/15 transition-all duration-200 hover:shadow-lg hover:from-emerald-700 hover:to-teal-700"
+                      >
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+                        Edit
+                      </button>
+                    )}
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    {editing ? (
+                      <motion.div
+                        key="edit"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.25 }}
+                        className="px-6 py-8 sm:px-8"
+                      >
+                        {/* Photo */}
+                        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800/50">
+                          Profile photo
+                        </p>
+                        <div className="mb-8 flex items-center gap-5">
+                          {form.photo ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={form.photo}
+                              alt="Profile"
+                              className="h-20 w-20 rounded-2xl border-2 border-emerald-100 object-cover shadow-md"
+                            />
+                          ) : (
+                            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-100 text-2xl font-bold text-emerald-700">
+                              {initial}
+                            </div>
+                          )}
+                          <div>
+                            <label className="cursor-pointer inline-flex items-center gap-2 rounded-full bg-white border border-emerald-200/50 px-4 py-2 text-xs font-semibold text-emerald-700 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:shadow-md">
+                              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
+                              Upload photo
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  if (file.size > 500_000) {
+                                    setSaveMsg("Photo must be under 500 KB.");
+                                    return;
+                                  }
+                                  const reader = new FileReader();
+                                  reader.onload = () => setField("photo", reader.result);
+                                  reader.readAsDataURL(file);
+                                }}
+                              />
+                            </label>
+                            <p className="mt-2 text-[10px] text-[#5c6e6a]/50">
+                              Max 500 KB &middot; JPG, PNG
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Personal */}
+                        <div className="mb-3 h-px bg-gradient-to-r from-emerald-200/40 via-emerald-100/20 to-transparent" />
+                        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800/50">
+                          Personal information
+                        </p>
+                        <div className="mb-8 grid gap-5 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              First name
+                            </label>
+                            <input
+                              className={inputClass}
+                              value={form.firstName}
+                              onChange={(e) => setField("firstName", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              Last name
+                            </label>
+                            <input
+                              className={inputClass}
+                              value={form.lastName}
+                              onChange={(e) => setField("lastName", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              Phone
+                            </label>
+                            <input
+                              className={inputClass}
+                              value={form.phone}
+                              onChange={(e) => setField("phone", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              Country
+                            </label>
+                            <select
+                              className={inputClass}
+                              value={form.country}
+                              onChange={(e) => setField("country", e.target.value)}
+                            >
+                              <option value="">Select</option>
+                              {COUNTRY_OPTIONS.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Professional */}
+                        <div className="mb-3 h-px bg-gradient-to-r from-emerald-200/40 via-emerald-100/20 to-transparent" />
+                        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800/50">
+                          Professional details
+                        </p>
+                        <div className="mb-5 grid gap-5 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              License number
+                            </label>
+                            <input
+                              className={inputClass}
+                              value={form.license}
+                              onChange={(e) => setField("license", e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              Years of experience
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              className={inputClass}
+                              value={form.yearsOfExperience}
+                              onChange={(e) =>
+                                setField("yearsOfExperience", e.target.value)
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="mb-5">
+                          <label className="mb-2.5 block text-xs font-medium text-[#1e2d2a]/70">
+                            Therapy types
+                          </label>
+                          <CheckboxGroup
+                            options={THERAPY_TYPES}
+                            value={form.therapyTypes}
+                            onChange={(v) => setField("therapyTypes", v)}
+                          />
+                        </div>
+                        <div className="mb-5">
+                          <label className="mb-2.5 block text-xs font-medium text-[#1e2d2a]/70">
+                            Specialties
+                          </label>
+                          <CheckboxGroup
+                            options={SPECIALTIES}
+                            value={form.specialties}
+                            onChange={(v) => setField("specialties", v)}
+                          />
+                        </div>
+                        <div className="mb-5">
+                          <label className="mb-2.5 block text-xs font-medium text-[#1e2d2a]/70">
+                            Client focus
+                          </label>
+                          <CheckboxGroup
+                            options={CLIENT_FOCUS}
+                            value={form.clientFocus}
+                            onChange={(v) => setField("clientFocus", v)}
+                          />
+                        </div>
+
+                        <div className="mb-8 grid gap-5 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              Primary language
+                            </label>
+                            <select
+                              className={inputClass}
+                              value={form.language}
+                              onChange={(e) => setField("language", e.target.value)}
+                            >
+                              <option value="">Select</option>
+                              {LANGUAGE_OPTIONS.map((l) => (
+                                <option key={l} value={l}>
+                                  {l}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              Booking link
+                            </label>
+                            <input
+                              type="url"
+                              className={inputClass}
+                              placeholder="https://calendly.com/..."
+                              value={form.calendly}
+                              onChange={(e) => setField("calendly", e.target.value)}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Availability */}
+                        <div className="mb-3 h-px bg-gradient-to-r from-emerald-200/40 via-emerald-100/20 to-transparent" />
+                        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800/50">
+                          Availability
+                        </p>
+                        <div className="mb-8">
+                          <AvailabilityEditor
+                            value={form.availability}
+                            onChange={(v) => setField("availability", v)}
+                          />
+                        </div>
+
+                        {/* Bio */}
+                        <div className="mb-3 h-px bg-gradient-to-r from-emerald-200/40 via-emerald-100/20 to-transparent" />
+                        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-800/50">
+                          About you
+                        </p>
+                        <textarea
+                          rows={5}
+                          className={`${inputClass} resize-none`}
+                          placeholder="Write a short professional bio..."
+                          value={form.bio}
+                          onChange={(e) => setField("bio", e.target.value)}
+                        />
+
+                        {/* Save error */}
+                        {saveMsg && (
+                          <div className="mt-4 flex items-center gap-2 rounded-xl bg-red-50 border border-red-200/50 px-4 py-3">
+                            <svg className="h-4 w-4 shrink-0 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+                            <p className="text-sm text-red-700">{saveMsg}</p>
+                          </div>
+                        )}
+
+                        {/* Actions */}
+                        <div className="mt-10 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditing(false);
+                              setSaveMsg("");
+                            }}
+                            className="rounded-full border-2 border-emerald-900/8 bg-white px-7 py-2.5 text-sm font-semibold text-[#3d4f4c] transition-all duration-200 hover:border-emerald-300/50 hover:bg-emerald-50/50 hover:shadow-sm"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSave}
+                            disabled={saving}
+                            className={`rounded-full px-7 py-2.5 text-sm font-semibold text-white shadow-lg transition-all duration-200 ${
+                              saving
+                                ? "cursor-not-allowed bg-[#5c6e6a]/30 shadow-none"
+                                : "bg-gradient-to-r from-emerald-600 to-teal-600 shadow-emerald-900/15 hover:from-emerald-700 hover:to-teal-700 hover:shadow-xl"
+                            }`}
+                          >
+                            {saving ? (
+                              <span className="inline-flex items-center gap-2">
+                                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                                Saving…
+                              </span>
+                            ) : (
+                              "Save Changes"
+                            )}
+                          </button>
+                        </div>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="view"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.25 }}
+                        className="px-6 py-6 sm:px-8"
+                      >
+                        {profile ? (
+                          <>
+                            {/* Profile hero */}
+                            <div className="mb-6 flex flex-col items-center gap-4 rounded-2xl bg-gradient-to-br from-emerald-50/80 via-teal-50/40 to-sky-50/30 border border-emerald-100/50 px-6 py-8 sm:flex-row sm:items-center sm:gap-6">
+                              {profile.photo ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img
+                                  src={profile.photo}
+                                  alt={`${profile.firstName} ${profile.lastName}`}
+                                  className="h-24 w-24 shrink-0 rounded-2xl border-[3px] border-white object-cover shadow-lg"
+                                />
+                              ) : (
+                                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-3xl font-bold text-white shadow-lg">
+                                  {initial}
+                                </div>
+                              )}
+                              <div className="text-center sm:text-left">
+                                <h3 className={`${display.className} text-xl font-semibold text-[#1e2d2a]`}>
+                                  {profile.firstName} {profile.lastName}
+                                </h3>
+                                <p className="mt-1 text-sm text-[#5c6e6a]/70">{profile.email}</p>
+                                {profile.yearsOfExperience != null && (
+                                  <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/80 border border-emerald-200/40 px-3 py-1 text-xs font-medium text-emerald-700">
+                                    <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7" /><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></svg>
+                                    {profile.yearsOfExperience} years experience
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Details grid */}
+                            <div className="grid gap-6 sm:grid-cols-2">
+                              <div className="space-y-1">
+                                <InfoRow
+                                  label="Phone"
+                                  icon={<svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" /></svg>}
+                                >
+                                  {profile.phone || <span className="text-[#5c6e6a]/40 italic">Not provided</span>}
+                                </InfoRow>
+                                <InfoRow
+                                  label="Country"
+                                  icon={<svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>}
+                                >
+                                  {profile.country || <span className="text-[#5c6e6a]/40 italic">Not specified</span>}
+                                </InfoRow>
+                              </div>
+                              <div className="space-y-1">
+                                <InfoRow
+                                  label="License"
+                                  icon={<svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>}
+                                >
+                                  {profile.license || <span className="text-[#5c6e6a]/40 italic">Not provided</span>}
+                                </InfoRow>
+                                <InfoRow
+                                  label="Language"
+                                  icon={<svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 6 6" /><path d="m4 14 6-6 2-3" /><path d="M2 5h12" /><path d="M7 2h1" /><path d="m22 22-5-10-5 10" /><path d="M14 18h6" /></svg>}
+                                >
+                                  {profile.language || <span className="text-[#5c6e6a]/40 italic">Not specified</span>}
+                                </InfoRow>
+                              </div>
+                            </div>
+
+                            <div className="my-6 h-px bg-gradient-to-r from-emerald-200/30 via-emerald-100/20 to-transparent" />
+
+                            <div className="space-y-4">
+                              <div>
+                                <p className="mb-2.5 text-xs font-semibold uppercase tracking-[0.1em] text-emerald-800/50">Therapy types</p>
+                                <TagList items={profile.therapyTypes} />
+                              </div>
+                              <div>
+                                <p className="mb-2.5 text-xs font-semibold uppercase tracking-[0.1em] text-emerald-800/50">Specialties</p>
+                                <TagList items={profile.specialties} />
+                              </div>
+                              <div>
+                                <p className="mb-2.5 text-xs font-semibold uppercase tracking-[0.1em] text-emerald-800/50">Client focus</p>
+                                <TagList items={profile.clientFocus} />
+                              </div>
+                            </div>
+
+                            <div className="my-6 h-px bg-gradient-to-r from-emerald-200/30 via-emerald-100/20 to-transparent" />
+
+                            {/* Availability */}
+                            <div className="mb-4">
+                              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.1em] text-emerald-800/50">Availability</p>
+                              {profile.availability?.length ? (
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                  {profile.availability.map((a) => (
+                                    <div
+                                      key={a.day}
+                                      className="flex items-center gap-3 rounded-xl bg-emerald-50/50 border border-emerald-100/50 px-4 py-2.5"
+                                    >
+                                      <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                      <span className="text-sm font-medium text-[#1e2d2a]">{a.day}</span>
+                                      <span className="ml-auto text-xs text-[#5c6e6a]/50">
+                                        {a.startTime} – {a.endTime}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-sm text-[#5c6e6a]/40 italic">No availability set</span>
+                              )}
+                            </div>
+
+                            {/* Booking link */}
+                            {profile.calendly && (
+                              <div className="mb-4">
+                                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-emerald-800/50">Booking link</p>
+                                <a
+                                  href={profile.calendly}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-2 text-sm text-emerald-700 hover:text-emerald-800 underline-offset-2 hover:underline transition-colors"
+                                >
+                                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                                  {profile.calendly}
+                                </a>
+                              </div>
+                            )}
+
+                            <div className="my-6 h-px bg-gradient-to-r from-emerald-200/30 via-emerald-100/20 to-transparent" />
+
+                            {/* Bio */}
+                            <div>
+                              <p className="mb-2.5 text-xs font-semibold uppercase tracking-[0.1em] text-emerald-800/50">About</p>
+                              {profile.bio ? (
+                                <p className="text-sm leading-relaxed text-[#1e2d2a]/80 whitespace-pre-wrap rounded-xl bg-emerald-50/30 border border-emerald-100/30 px-5 py-4">
+                                  {profile.bio}
+                                </p>
+                              ) : (
+                                <span className="text-sm text-[#5c6e6a]/40 italic">No bio added yet</span>
+                              )}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-16">
+                            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-400">
+                              <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                            </div>
+                            <p className="text-sm font-medium text-[#5c6e6a]/60">
+                              Unable to load profile
+                            </p>
+                            <p className="mt-1 text-xs text-[#5c6e6a]/40">Please try refreshing the page</p>
+                          </div>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </motion.div>
+            )}
+
+            {/* ===== SCHEDULE TAB ===== */}
+            {activeTab === "schedule" && (
+              <motion.div
+                key="schedule"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-emerald-900/5 px-6 py-4 sm:px-8">
+                    <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>
+                      Sessions &amp; Schedule
+                    </h2>
+                  </div>
+                  <div className="flex flex-col items-center justify-center px-6 py-20 sm:px-8">
+                    <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100/50">
+                      <svg className="h-10 w-10 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /><line x1="10" y1="14" x2="14" y2="14" /><line x1="12" y1="12" x2="12" y2="16" /></svg>
+                    </div>
+                    <h3 className="text-lg font-semibold text-[#1e2d2a]">No sessions yet</h3>
+                    <p className="mt-2 max-w-xs text-center text-sm leading-relaxed text-[#5c6e6a]/60">
+                      Once clients start booking, your upcoming and past sessions will appear here.
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      </div>
+
+      <Footer />
+    </main>
+  );
+}

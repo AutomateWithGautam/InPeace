@@ -314,7 +314,15 @@ export default function Questionnaire() {
   const hasAnswer =
     answers[current.id] &&
     (current.type !== "checkbox" || answers[current.id].length > 0);
-  const canProceed = current.optional || hasAnswer;
+
+  const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  const emailValue = current.type === "email" ? (answers[current.id] || "") : "";
+  const emailTouched = current.type === "email" && emailValue.length > 0;
+  const emailInvalid = emailTouched && !isValidEmail(emailValue);
+
+  const canProceed =
+    (current.optional || hasAnswer) &&
+    (current.type !== "email" || isValidEmail(emailValue));
 
   const progressPct = ((step + 1) / questions.length) * 100;
 
@@ -442,17 +450,24 @@ export default function Questionnaire() {
 
               <div className="space-y-4">
                 {(current.type === "text" || current.type === "email") && (
-                  <input
-                    type={current.type}
-                    className={inputClass}
-                    placeholder={
-                      current.type === "email"
-                        ? "you@example.com"
-                        : "Type your answer here"
-                    }
-                    value={answers[current.id] || ""}
-                    onChange={(e) => handleAnswer(current.id, e.target.value)}
-                  />
+                  <div>
+                    <input
+                      type={current.type}
+                      className={`${inputClass} ${emailInvalid ? "border-red-400/70 focus:border-red-500/60 focus:ring-red-400/20" : ""}`}
+                      placeholder={
+                        current.type === "email"
+                          ? "you@example.com"
+                          : "Type your answer here"
+                      }
+                      value={answers[current.id] || ""}
+                      onChange={(e) => handleAnswer(current.id, e.target.value)}
+                    />
+                    {emailInvalid && (
+                      <p className="mt-2 text-center text-xs text-red-500/85">
+                        Please enter a valid email address
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 {current.type === "tel" && (

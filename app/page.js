@@ -18,9 +18,7 @@ function PricingFallback() {
 export default function Home() {
   return (
     <>
-      <Suspense>
-        <Header />
-      </Suspense>
+      <Header />
       <main className="min-h-screen">
         <Hero />
         <Problem />

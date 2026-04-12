@@ -13,18 +13,8 @@ const communityPlan = config.stripe.plans.find(
   (p) => p.name === "Community Care"
 );
 
-/** Online therapy / telehealth — person in a video session (Unsplash, free to use). */
 const HERO_IMAGE =
   "https://www.mrporter.com/content/images/cms/ycm/resource/blob/17440142/a8de9f1b9b8fe02b9b7fb0bdb20b42f2/16-9-jpg-data.jpg/w1500_q80.jpg";
-
-const display = Fraunces({
-  subsets: ["latin"],
-  display: "swap",
-});
-
-/** Calm foggy forest — peace & breathing room, not fitness */
-const HERO_IMAGE =
-  "https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?auto=format&fit=crop&w=1400&q=85";
 
 const Hero = () => {
   const subscriptionLine =

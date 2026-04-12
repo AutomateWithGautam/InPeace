@@ -3,7 +3,7 @@ import { getSEOTags } from "@/libs/seo";
 import config from "@/config";
 
 export const metadata = getSEOTags({
-  title: `Refund Policy | ${config.appName}`,
+  title: `Refund and cancellation | ${config.appName}`,
   canonicalUrlRelative: "/Refund-Policy",
 });
 
@@ -27,7 +27,7 @@ const RefundPolicy = () => {
           Back
         </Link>
 
-        <h1 className="text-3xl font-extrabold pb-6">Refund Policy</h1>
+        <h1 className="text-3xl font-extrabold pb-6">Refund and cancellation</h1>
 
         <div className="leading-relaxed space-y-6">
           <p className="text-sm text-base-content/60">
@@ -36,7 +36,7 @@ const RefundPolicy = () => {
 
           <p>
             At {config.appName}, we aim to provide accessible and reliable
-            mental wellness support. This Refund Policy explains when refunds
+            mental wellness support. This Refund and cancellation explains when refunds
             may be issued for purchases made on our platform.
           </p>
           <p>

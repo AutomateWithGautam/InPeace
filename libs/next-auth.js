@@ -1,10 +1,11 @@
-// This is used to authenticate the users using email and password.
 import EmailProvider from "next-auth/providers/email";
+import CredentialsProvider from "next-auth/providers/credentials";
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
-import NextAuth from "next-auth";
+import bcrypt from "bcryptjs";
 import config from "@/config";
 import clientPromise from "@/libs/mongo";
-import User from "@/models/User";
+import connectMongo from "@/libs/mongoose";
+import Therapist from "@/models/Therapist";
 
 export const authOptions = {
   secret: process.env.NEXTAUTH_SECRET,
@@ -20,14 +21,48 @@ export const authOptions = {
       },
       from: config.resend.fromNoReply,
     }),
+    CredentialsProvider({
+      id: "therapist-credentials",
+      name: "Therapist Login",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) return null;
+
+        await connectMongo();
+        const therapist = await Therapist.findOne({
+          email: credentials.email.toLowerCase(),
+        });
+        if (!therapist) return null;
+
+        const valid = await bcrypt.compare(
+          credentials.password,
+          therapist.password
+        );
+        if (!valid) return null;
+
+        return {
+          id: therapist._id.toString(),
+          email: therapist.email,
+          name: `${therapist.firstName} ${therapist.lastName}`.trim(),
+          role: "therapist",
+          status: therapist.status,
+        };
+      },
+    }),
   ],
   adapter: MongoDBAdapter(clientPromise),
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = user._id.toString();
+        token.id = user.id ?? user._id?.toString();
         token.email = user.email;
         token.hasAccess = user.hasAccess ?? false;
+        if (user.role) token.role = user.role;
+        if (user.status) token.therapistStatus = user.status;
+        if (user.name) token.name = user.name;
       }
       return token;
     },
@@ -35,10 +70,16 @@ export const authOptions = {
       session.user = {
         id: token.id,
         email: token.email,
+        name: token.name || undefined,
         hasAccess: token.hasAccess ?? false,
+        role: token.role || "user",
+        therapistStatus: token.therapistStatus || undefined,
       };
       return session;
     },
+  },
+  pages: {
+    signIn: "/api/auth/signin",
   },
   session: { strategy: "jwt" },
   debug: process.env.NODE_ENV === "development",

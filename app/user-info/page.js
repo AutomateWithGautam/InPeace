@@ -15,7 +15,6 @@ export default function UserInfo() {
   const [emailError, setEmailError] = useState(false);
   const [passwordError, setPasswordError] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
-  const [phoneError] = useState(false);
 
   const handleSubmit = async () => {
     if (userInfo.email !== userInfo.confirmEmail) {
@@ -144,13 +143,8 @@ export default function UserInfo() {
               placeholder="Your phone number"
               value={userInfo.phone}
               onChange={(e) => setUserInfo({ ...userInfo, phone: e.target.value })}
-              className={`w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all ${
-                phoneError ? "border-red-500" : "border-gray-300"
-              }`}
+              className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all"
             />
-            {phoneError && (
-              <p className="text-red-500 text-sm mt-1">Invalid phone number.</p>
-            )}
           </div>
 
           <div className="mb-6">

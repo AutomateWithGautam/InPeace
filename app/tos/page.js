@@ -36,7 +36,7 @@ const TOS = () => {
           
           <p>Welcome to {config.appName}.</p>
           
-          <p>These Terms of Service (&quot;Terms&quot;) govern your use of our website, platform, and services. By accessing or using {config.appName}, you agree to these Terms.</p>
+          <p>These Terms and conditions (&quot;Terms&quot;) govern your use of our website, platform, and services. By accessing or using {config.appName}, you agree to these Terms.</p>
 
           <div>
             <h2 className="font-bold text-lg mb-2">1. About Our Services</h2>

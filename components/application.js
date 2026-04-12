@@ -99,16 +99,8 @@ const questions = [
   },
   {
     id: "availability",
-    question: "Availability",
-    type: "checkbox",
-    options: [
-      "Weekdays",
-      "Weekends",
-      "Mornings",
-      "Afternoons",
-      "Evenings",
-      "Other",
-    ],
+    question: "When are you available for sessions?",
+    type: "availabilitySchedule",
     required: true,
   },
   {
@@ -157,11 +149,14 @@ function isValidHttpUrl(value) {
   }
 }
 
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
 export default function TherapistSignup() {
   const router = useRouter();
   const [answers, setAnswers] = useState({
     phoneCode: "+91",
     phoneDigits: "",
+    availability: WEEKDAYS.map((day) => ({ day, enabled: false, startTime: "09:00", endTime: "17:00" })),
   });
   const [errors, setErrors] = useState({});
   const [step, setStep] = useState(0);
@@ -188,6 +183,10 @@ export default function TherapistSignup() {
   const hasValueForQuestion = (q, a) => {
     if (q.optional === true) return true;
 
+    if (q.type === "availabilitySchedule") {
+      const slots = a.availability;
+      return Array.isArray(slots) && slots.some((s) => s.enabled);
+    }
     if (q.type === "checkbox") {
       const v = a[q.id];
       return Array.isArray(v) && v.length > 0;
@@ -275,6 +274,13 @@ export default function TherapistSignup() {
         }
         break;
       }
+      case "availability": {
+        const slots = a.availability;
+        if (!Array.isArray(slots) || !slots.some((s) => s.enabled)) {
+          return "Select at least one day of availability.";
+        }
+        break;
+      }
       default:
         break;
     }
@@ -282,7 +288,9 @@ export default function TherapistSignup() {
     return "";
   };
 
-  const handleNext = () => {
+  const [submittingQuestionnaire, setSubmittingQuestionnaire] = useState(false);
+
+  const handleNext = async () => {
     const err = validateField(current, answers);
     if (err) {
       setErrors((prev) => ({ ...prev, [current.id]: err }));
@@ -294,18 +302,24 @@ export default function TherapistSignup() {
       return;
     }
 
-    const national = String(answers.phoneDigits || "").replace(/\D/g, "");
-    const fullPhone = `${answers.phoneCode || ""}${national}`;
-    const payload = {
-      ...answers,
-      phoneFull: fullPhone,
-    };
+    setSubmittingQuestionnaire(true);
+    try {
+      const national = String(answers.phoneDigits || "").replace(/\D/g, "");
+      const fullPhone = `${answers.phoneCode || ""}${national}`;
+      const payload = {
+        ...answers,
+        phoneFull: fullPhone,
+      };
 
-    sessionStorage.setItem(
-      "therapistSignupAnswers",
-      JSON.stringify(serializeTherapistAnswersForStorage(payload))
-    );
-    router.push("/therapist-info");
+      const serialized = await serializeTherapistAnswersForStorage(payload);
+      sessionStorage.setItem(
+        "therapistSignupAnswers",
+        JSON.stringify(serialized)
+      );
+      router.push("/therapist-info");
+    } finally {
+      setSubmittingQuestionnaire(false);
+    }
   };
 
   const handleBack = () => {
@@ -524,10 +538,82 @@ export default function TherapistSignup() {
                   }
                 />
                 {answers[current.id] instanceof File && (
-                  <p className="mt-2 text-xs text-[#5c6e6a]/85">
-                    Selected: {answers[current.id].name}
-                  </p>
+                  <div className="mt-3 flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={URL.createObjectURL(answers[current.id])}
+                      alt="Preview"
+                      className="h-16 w-16 rounded-xl border border-emerald-900/10 object-cover shadow-sm"
+                    />
+                    <div>
+                      <p className="text-xs font-medium text-[#1e2d2a]">
+                        {answers[current.id].name}
+                      </p>
+                      <p className="text-[10px] text-[#5c6e6a]/60">
+                        {(answers[current.id].size / 1024).toFixed(0)} KB
+                      </p>
+                    </div>
+                  </div>
                 )}
+              </div>
+            )}
+
+            {current.type === "availabilitySchedule" && (
+              <div className="space-y-2.5">
+                <p className="mb-1 text-xs leading-relaxed text-[#5c6e6a]/75">
+                  Select the days you&apos;re available and set your working hours.
+                </p>
+                {answers.availability.map((slot, i) => (
+                  <div
+                    key={slot.day}
+                    className={`flex flex-col gap-2.5 rounded-2xl border-2 px-4 py-3 transition-all duration-200 sm:flex-row sm:items-center ${
+                      slot.enabled
+                        ? "border-emerald-600/50 bg-gradient-to-br from-emerald-50/90 to-teal-50/40 ring-1 ring-emerald-600/10"
+                        : "border-emerald-900/8 bg-white/60"
+                    }`}
+                  >
+                    <label className="flex min-w-[120px] cursor-pointer items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={slot.enabled}
+                        onChange={(e) => {
+                          const updated = [...answers.availability];
+                          updated[i] = { ...updated[i], enabled: e.target.checked };
+                          setField("availability", updated);
+                        }}
+                        className="h-4 w-4 shrink-0 rounded border-emerald-900/25 text-emerald-700 focus:ring-emerald-500/40"
+                      />
+                      <span className={`text-sm font-medium ${slot.enabled ? "text-[#1e2d2a]" : "text-[#5c6e6a]/70"}`}>
+                        {slot.day.slice(0, 3)}
+                      </span>
+                    </label>
+                    {slot.enabled && (
+                      <div className="flex items-center gap-2 pl-7 sm:ml-auto sm:pl-0">
+                        <input
+                          type="time"
+                          value={slot.startTime}
+                          onChange={(e) => {
+                            const updated = [...answers.availability];
+                            updated[i] = { ...updated[i], startTime: e.target.value };
+                            setField("availability", updated);
+                          }}
+                          className="rounded-xl border border-emerald-900/12 bg-white/90 px-3 py-2 text-xs text-[#1e2d2a] shadow-sm outline-none focus:border-emerald-600/40 focus:ring-2 focus:ring-emerald-500/25"
+                        />
+                        <span className="text-xs text-[#5c6e6a]/60">to</span>
+                        <input
+                          type="time"
+                          value={slot.endTime}
+                          onChange={(e) => {
+                            const updated = [...answers.availability];
+                            updated[i] = { ...updated[i], endTime: e.target.value };
+                            setField("availability", updated);
+                          }}
+                          className="rounded-xl border border-emerald-900/12 bg-white/90 px-3 py-2 text-xs text-[#1e2d2a] shadow-sm outline-none focus:border-emerald-600/40 focus:ring-2 focus:ring-emerald-500/25"
+                        />
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -580,13 +666,22 @@ export default function TherapistSignup() {
               className={`${
                 step > 0 ? "w-1/2" : "w-full"
               } rounded-full py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/15 transition ${
-                canProceed
+                canProceed && !submittingQuestionnaire
                   ? "bg-gradient-to-r from-emerald-700/95 to-teal-700/90 hover:from-emerald-700 hover:to-teal-700"
                   : "cursor-not-allowed bg-[#5c6e6a]/35"
               }`}
-              disabled={!canProceed}
+              disabled={!canProceed || submittingQuestionnaire}
             >
-              {step < totalSteps - 1 ? "Continue" : "Submit and continue"}
+              {submittingQuestionnaire ? (
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  Processing…
+                </span>
+              ) : step < totalSteps - 1 ? (
+                "Continue"
+              ) : (
+                "Submit and continue"
+              )}
             </button>
           </div>
         </div>

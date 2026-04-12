@@ -64,11 +64,21 @@ export async function POST(req) {
         console.error("Failed to send onboarding email:", emailErr.message);
       }
 
+      const plan = subscription.plan_name || subscription.subscription_plan_name || "";
+      const amount = subscription.subscription_first_charge_amount
+        ?? subscription.first_charge_amount
+        ?? "";
+
+      const successParams = new URLSearchParams({
+        status: "success",
+        email: user.email,
+        ...(plan && { plan }),
+        ...(amount && { amount: String(amount) }),
+        sub_id: subId,
+      });
+
       return NextResponse.redirect(
-        new URL(
-          `/subscription-success?status=success&email=${encodeURIComponent(user.email)}`,
-          req.url
-        )
+        new URL(`/subscription-success?${successParams.toString()}`, req.url)
       );
     }
 

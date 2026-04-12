@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { Fraunces } from "next/font/google";
+import { motion } from "framer-motion";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { COUNTRY_OPTIONS } from "@/lib/therapistSignupConstants";
@@ -20,6 +22,11 @@ const inputClass = (error) =>
       : "border-emerald-900/12 focus:border-emerald-600/40 focus:ring-emerald-500/25"
   }`;
 
+const sectionFade = {
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0 },
+};
+
 export default function TherapistInfo() {
   const router = useRouter();
   const [userInfo, setUserInfo] = useState({
@@ -34,6 +41,11 @@ export default function TherapistInfo() {
   });
   const [passwordStrength, setPasswordStrength] = useState("");
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [apiError, setApiError] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [therapistName, setTherapistName] = useState("");
+
 
   useEffect(() => {
     try {
@@ -48,6 +60,8 @@ export default function TherapistInfo() {
         country: data.country ?? prev.country,
         countryOther: data.countryOther ?? prev.countryOther,
       }));
+      const name = [data.firstName, data.lastName].filter(Boolean).join(" ");
+      if (name) setTherapistName(name);
     } catch {
       /* ignore */
     }
@@ -115,15 +129,214 @@ export default function TherapistInfo() {
     }
 
     setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
 
-    if (Object.keys(newErrors).length === 0) {
+    setSubmitting(true);
+    setApiError("");
+
+    try {
+      let questionnaire = {};
       try {
-        router.push("/payment");
-      } catch (error) {
-        console.error("Error submitting form:", error);
+        const raw = sessionStorage.getItem("therapistSignupAnswers");
+        if (raw) questionnaire = JSON.parse(raw);
+      } catch { /* ignore */ }
+
+      const payload = {
+        firstName: questionnaire.firstName || "",
+        lastName: questionnaire.lastName || "",
+        email: userInfo.email,
+        password: userInfo.password,
+        phone: userInfo.phone,
+        country: userInfo.country === "Other" ? userInfo.countryOther : userInfo.country,
+        countryOther: userInfo.country === "Other" ? userInfo.countryOther : undefined,
+        license: userInfo.license,
+        yearsOfExperience: questionnaire.yearsOfExperience ?? undefined,
+        therapyTypes: questionnaire.therapyTypes || [],
+        specialties: questionnaire.specialties || [],
+        clientFocus: questionnaire.clientFocus || [],
+        language: questionnaire.language || undefined,
+        languageOther: questionnaire.languageOther || undefined,
+        availability: Array.isArray(questionnaire.availability)
+          ? questionnaire.availability
+              .filter((s) => s && typeof s === "object" && s.enabled)
+              .map((s) => ({
+                day: String(s.day),
+                startTime: String(s.startTime),
+                endTime: String(s.endTime),
+              }))
+          : [],
+        calendly: questionnaire.calendly || undefined,
+        bio: questionnaire.bio || undefined,
+        photo: typeof questionnaire.photo === "string" && questionnaire.photo.startsWith("data:image/")
+          ? questionnaire.photo
+          : undefined,
+      };
+
+      const res = await fetch("/api/therapist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setApiError(data.error || "Something went wrong. Please try again.");
+        setSubmitting(false);
+        return;
       }
+
+      await signIn("therapist-credentials", {
+        email: userInfo.email,
+        password: userInfo.password,
+        redirect: false,
+      });
+
+      sessionStorage.removeItem("therapistSignupAnswers");
+      setSuccess(true);
+      setSubmitting(false);
+    } catch (error) {
+      console.error("Error submitting form:", error);
+      setApiError("Network error — please check your connection and try again.");
+      setSubmitting(false);
     }
   };
+
+  const passwordMismatch =
+    userInfo.confirmPassword && userInfo.password !== userInfo.confirmPassword;
+  const buttonDisabled = submitting || !userInfo.termsAgreed || passwordMismatch;
+
+  if (success) {
+    return (
+      <main className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(165deg,#f7faf8_0%,#f2f7f5_45%,#eef4f8_100%)]">
+        <div
+          className="pointer-events-none absolute -right-24 top-0 h-[26rem] w-[26rem] rounded-full bg-emerald-200/40 blur-3xl"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute -left-16 top-1/3 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute bottom-10 left-1/2 h-64 w-64 rounded-full bg-teal-100/50 blur-3xl"
+          aria-hidden
+        />
+
+        <Header />
+
+        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-12">
+          <motion.div
+            initial={{ opacity: 0, y: 40, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="w-full max-w-md"
+          >
+            <div className="rounded-3xl border border-emerald-100 bg-white/85 px-8 py-10 text-center shadow-[0_25px_60px_-15px_rgba(30,60,50,0.2)] ring-1 ring-white/70 backdrop-blur-xl sm:px-10 sm:py-12">
+              <motion.div
+                initial="hidden"
+                animate="show"
+                transition={{ staggerChildren: 0.12, delayChildren: 0.2 }}
+                className="flex flex-col items-center"
+              >
+                <motion.div
+                  variants={sectionFade}
+                  transition={{ duration: 0.4 }}
+                  className="mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 shadow-lg shadow-emerald-900/10 ring-[3px] ring-emerald-200/40"
+                >
+                  <motion.svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-10 w-10 text-emerald-700"
+                  >
+                    <motion.path
+                      d="M5 13l4 4L19 7"
+                      initial={{ pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ duration: 0.5, delay: 0.5 }}
+                    />
+                  </motion.svg>
+                </motion.div>
+
+                <motion.h1
+                  variants={sectionFade}
+                  transition={{ duration: 0.4 }}
+                  className={`${display.className} text-2xl font-medium leading-tight text-[#1e2d2a] sm:text-[1.75rem]`}
+                >
+                  Your account has been created{" "}
+                  <span className="inline-block" aria-hidden>
+                    🎉
+                  </span>
+                </motion.h1>
+
+                <motion.p
+                  variants={sectionFade}
+                  transition={{ duration: 0.4 }}
+                  className="mt-3 max-w-xs text-sm leading-relaxed text-[#3d4f4c]/80"
+                >
+                  {therapistName ? (
+                    <>
+                      Welcome, <span className="font-medium text-[#1e2d2a]">{therapistName}</span>.
+                      You&apos;re all set to start helping people.
+                    </>
+                  ) : (
+                    "You\u2019re all set to start helping people."
+                  )}
+                </motion.p>
+
+                <motion.div
+                  variants={sectionFade}
+                  transition={{ duration: 0.4 }}
+                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200/50"
+                >
+                  <span
+                    className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"
+                    aria-hidden
+                  />
+                  Application under review
+                </motion.div>
+
+                <motion.p
+                  variants={sectionFade}
+                  transition={{ duration: 0.4 }}
+                  className="mt-4 max-w-[280px] text-xs leading-relaxed text-[#5c6e6a]/70"
+                >
+                  Our team will review your application and get back to you shortly. In the
+                  meantime, explore your dashboard.
+                </motion.p>
+
+                <motion.div
+                  variants={sectionFade}
+                  transition={{ duration: 0.4 }}
+                  className="mt-8 w-full space-y-3"
+                >
+                  <button
+                    type="button"
+                    onClick={() => router.push("/therapist-dashboard")}
+                    className="w-full rounded-full bg-gradient-to-r from-emerald-700/95 to-teal-700/90 py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/15 transition hover:from-emerald-700 hover:to-teal-700 hover:shadow-xl hover:shadow-emerald-900/20"
+                  >
+                    Go to Dashboard
+                  </button>
+                  <Link
+                    href="/"
+                    className="block w-full rounded-full border-2 border-emerald-900/10 bg-white/70 py-3 text-center text-sm font-semibold text-[#3d4f4c] transition hover:border-emerald-700/30 hover:bg-emerald-50/40"
+                  >
+                    Back to Home
+                  </Link>
+                </motion.div>
+              </motion.div>
+            </div>
+          </motion.div>
+        </div>
+
+        <Footer />
+      </main>
+    );
+  }
 
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(165deg,#f7faf8_0%,#f2f7f5_45%,#eef4f8_100%)]">
@@ -205,7 +418,10 @@ export default function TherapistInfo() {
             onChange={(e) =>
               setUserInfo({ ...userInfo, confirmPassword: e.target.value })
             }
-            error={errors.confirmPassword}
+            error={
+              errors.confirmPassword ||
+              (passwordMismatch ? "Passwords do not match" : "")
+            }
           />
 
           <div className="mb-6">
@@ -308,7 +524,7 @@ export default function TherapistInfo() {
             <label htmlFor="terms" className="text-sm text-[#3d4f4c]/90">
               I agree to the{" "}
               <Link href="/tos" className="font-medium text-emerald-800 underline-offset-2 hover:underline">
-                terms of service
+                terms and conditions
               </Link>
               .
             </label>
@@ -317,13 +533,44 @@ export default function TherapistInfo() {
             <p className="mb-4 text-xs text-red-500">{errors.terms}</p>
           )}
 
+          {apiError && (
+            <div className="mb-4 rounded-2xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm text-red-700">
+              {apiError}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={handleSubmit}
-            className="w-full rounded-full bg-gradient-to-r from-emerald-700/95 to-teal-700/90 py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/15 transition hover:from-emerald-700 hover:to-teal-700"
+            disabled={buttonDisabled}
+            className={`w-full rounded-full py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/15 transition ${
+              buttonDisabled
+                ? "cursor-not-allowed bg-[#5c6e6a]/35"
+                : "bg-gradient-to-r from-emerald-700/95 to-teal-700/90 hover:from-emerald-700 hover:to-teal-700"
+            }`}
           >
-            Continue to payment
+            {submitting ? (
+              <span className="inline-flex items-center justify-center gap-2">
+                <span
+                  className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                  aria-hidden
+                />
+                Creating account…
+              </span>
+            ) : (
+              "Create Account"
+            )}
           </button>
+
+          <p className="mt-5 text-center text-sm text-[#5c6e6a]/80">
+            Already have an account?{" "}
+            <Link
+              href="/therapist-signin"
+              className="font-medium text-emerald-700 underline-offset-2 hover:underline"
+            >
+              Sign in
+            </Link>
+          </p>
         </div>
       </div>
 
@@ -333,6 +580,10 @@ export default function TherapistInfo() {
 }
 
 function Field({ id, label, type, value, onChange, error, strength }) {
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === "password";
+  const inputType = isPassword && visible ? "text" : type;
+
   return (
     <div className="relative mb-6">
       <label
@@ -346,15 +597,37 @@ function Field({ id, label, type, value, onChange, error, strength }) {
       <div className="relative">
         <input
           id={id}
-          type={type}
+          type={inputType}
           value={value}
           onChange={onChange}
-          className={inputClass(error)}
-          autoComplete={type === "email" ? "email" : type === "password" ? "new-password" : "tel"}
+          className={`${inputClass(error)} ${isPassword ? "pr-20" : ""}`}
+          autoComplete={type === "email" ? "email" : isPassword ? "new-password" : "tel"}
         />
-        {strength && type === "password" && (
-          <div className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-[#5c6e6a]">
-            {strength}
+        {isPassword && (
+          <div className="absolute right-4 top-1/2 flex -translate-y-1/2 items-center gap-2">
+            {strength && (
+              <span className="text-xs text-[#5c6e6a]">{strength}</span>
+            )}
+            <button
+              type="button"
+              onClick={() => setVisible((v) => !v)}
+              className="text-[#5c6e6a]/70 transition hover:text-[#1e2d2a]"
+              aria-label={visible ? "Hide password" : "Show password"}
+            >
+              {visible ? (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                  <path d="M14.12 14.12A3 3 0 1 1 9.88 9.88" />
+                  <path d="M1 1l22 22" />
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                </svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              )}
+            </button>
           </div>
         )}
       </div>

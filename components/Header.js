@@ -25,8 +25,7 @@ const links = [
   },
 ];
 
-const getSignInHref = () =>
-  `/api/auth/signin?callbackUrl=${encodeURIComponent("/dashboard")}`;
+const getSignInHref = () => "/therapist-signin";
 
 const HeaderNav = () => {
   const searchParams = useSearchParams();
@@ -42,12 +41,6 @@ const HeaderNav = () => {
       <ButtonSignin extraStyle="btn-primary rounded-full border-0 px-5 shadow-md shadow-primary/15" />
     ) : (
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
-        <Link
-          href="/#pricing"
-          className="btn btn-primary rounded-full border-0 px-5 text-sm shadow-md shadow-primary/20"
-        >
-          Choose a plan
-        </Link>
         <Link
           href={getSignInHref()}
           className="btn btn-ghost rounded-full border border-emerald-900/10 bg-white/60 text-sm text-[#3d4f4c] hover:bg-emerald-50"

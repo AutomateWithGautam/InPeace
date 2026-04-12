@@ -57,13 +57,13 @@ const Footer = () => {
                 Medical disclaimer
               </Link>
               <Link href="/tos" className="text-emerald-100/85 transition hover:text-white">
-                Terms of service
+                Terms and conditions
               </Link>
               <Link
                 href="/Refund-Policy"
                 className="text-emerald-100/85 transition hover:text-white"
               >
-                Refund policy
+                Refund and cancellation
               </Link>
               <Link
                 href="/privacy-policy"

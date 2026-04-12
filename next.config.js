@@ -7,6 +7,11 @@ const nextConfig = {
         hostname: "www.mrporter.com",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "cdn.dribbble.com",
+        pathname: "/**",
+      },
     ],
   },
 };
