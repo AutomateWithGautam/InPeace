@@ -71,6 +71,8 @@ const config = {
         description: "Best for regular therapy sessions and deeper support",
         price: 4000,
         priceAnchor: 5000,
+        isSubscription: true,
+        subscriptionInterval: "MONTH",
         features: [
           {
             name: "3 sessions/month",

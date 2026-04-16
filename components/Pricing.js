@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import config from "@/config";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 import { PRICING_SECTION_ID } from "@/lib/pricingHighlight";
@@ -7,126 +8,256 @@ import ButtonCashfreeCheckout from "./ButtonCashfreeCheckout";
 
 const COMMUNITY_PLAN_NAME = "Community Care";
 
+const cardFade = {
+  hidden: { opacity: 0, y: 32 },
+  show: { opacity: 1, y: 0 },
+};
+
 export default function Pricing() {
+  const plans = config.stripe.plans;
+
   return (
     <section
       className="relative overflow-hidden scroll-mt-20"
       id={PRICING_SECTION_ID}
     >
-      <div
-        className="absolute inset-0 bg-[linear-gradient(180deg,#eef5f2_0%,#f7faf8_40%,#f4f7fb_100%)]"
-        aria-hidden
-      />
-      <div
-        className="absolute right-0 top-1/4 h-96 w-96 rounded-full bg-teal-200/20 blur-3xl"
-        aria-hidden
-      />
+      {/* Background */}
+      <div className="absolute inset-0 bg-[#f8faf9]" aria-hidden />
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <div className="absolute -left-60 -top-40 h-[600px] w-[600px] rounded-full bg-gradient-to-br from-emerald-100/50 via-teal-50/25 to-transparent blur-[100px]" />
+        <div className="absolute -right-40 bottom-20 h-[500px] w-[500px] rounded-full bg-gradient-to-tl from-indigo-100/30 via-blue-50/20 to-transparent blur-[100px]" />
+      </div>
 
-      <div className="relative z-10 mx-auto max-w-6xl px-6 py-24 sm:px-8">
-        <div className="mb-16 text-center md:mb-20">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-900/50">
-            Pricing
-          </p>
-          <h2 className="text-3xl font-semibold tracking-tight text-[#1e2d2a] md:text-4xl lg:text-5xl">
-            Affordable Therapy Plans for a Healthier You
+      <div className="relative z-10 mx-auto max-w-6xl px-6 py-28 sm:px-8 lg:py-36">
+
+        {/* ─── Header ─── */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          className="mb-14 text-center lg:mb-16"
+        >
+          <span className="inline-block rounded-full border border-[#1e2d2a]/8 bg-white px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#1e2d2a]/50 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+            Therapy Plans
+          </span>
+
+          <h2 className="mx-auto mt-8 max-w-2xl text-4xl font-extrabold leading-[1.08] tracking-tight text-[#1a2b28] sm:text-5xl lg:text-[3.5rem]">
+            Affordable plans for{" "}
+            <span className="bg-gradient-to-r from-emerald-700 to-teal-600 bg-clip-text text-transparent">
+              a healthier you
+            </span>
           </h2>
-        </div>
 
-        <div className="flex flex-col items-stretch justify-center gap-8 lg:flex-row lg:items-stretch">
-          {config.stripe.plans.map((plan) => {
+          <p className="mx-auto mt-6 max-w-lg text-base leading-[1.7] text-[#3d4f4c]">
+            No hidden fees. Cancel anytime. Start with what feels right
+            for you and upgrade whenever you&apos;re ready.
+          </p>
+        </motion.div>
+
+        {/* ─── Value props strip ─── */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, delay: 0.15 }}
+          className="mx-auto mb-14 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:mb-16"
+        >
+          {[
+            { icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>, text: "No waitlists" },
+            { icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg>, text: "No judgment" },
+            { icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>, text: "100% online" },
+            { icon: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>, text: "Start in minutes" },
+          ].map((item) => (
+            <div key={item.text} className="flex items-center gap-2 text-[13px] font-medium text-[#5c6e6a]">
+              <span className="text-emerald-600">{item.icon}</span>
+              {item.text}
+            </div>
+          ))}
+        </motion.div>
+
+        {/* ─── Pricing cards ─── */}
+        <motion.div
+          initial="hidden"
+          whileInView="show"
+          viewport={{ once: true, margin: "-40px" }}
+          transition={{ staggerChildren: 0.12, delayChildren: 0.08 }}
+          className="mx-auto flex max-w-[58rem] flex-col items-stretch justify-center gap-6 lg:flex-row lg:items-center"
+        >
+          {plans.map((plan) => {
             const currency = plan.currency ?? "INR";
+            const isFeatured = !!plan.isFeatured;
 
             return (
-              <div
+              <motion.div
                 key={plan.priceId}
-                className="relative w-full max-w-lg flex-1"
+                variants={cardFade}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={isFeatured ? {} : { y: -6, transition: { duration: 0.35, ease: "easeOut" } }}
+                className={`relative flex w-full flex-1 flex-col overflow-hidden transition-shadow duration-500 ${
+                  isFeatured
+                    ? "rounded-[1.75rem] bg-[#1a2b28] text-white shadow-[0_32px_72px_-16px_rgba(26,43,40,0.35)] lg:-my-6 lg:z-10"
+                    : "rounded-2xl border border-[#e4e9e6] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_48px_-12px_rgba(26,43,40,0.1)] hover:border-[#d0d8d3]"
+                }`}
               >
-                {plan.isFeatured && (
-                  <div className="absolute left-1/2 top-0 z-20 -translate-x-1/2 -translate-y-1/2">
-                    <span className="rounded-full bg-emerald-700 px-4 py-1 text-xs font-semibold uppercase tracking-wide text-white shadow-lg shadow-emerald-900/20">
-                      Popular
-                    </span>
+                {/* Animated border glow for featured card */}
+                {isFeatured && (
+                  <div className="pointer-events-none absolute -inset-px rounded-[1.75rem] bg-gradient-to-b from-emerald-400/20 via-transparent to-teal-400/10" aria-hidden />
+                )}
+
+                {/* Inner glow for featured card */}
+                {isFeatured && (
+                  <div className="pointer-events-none absolute inset-0 rounded-[1.75rem]" aria-hidden>
+                    <div className="absolute -right-20 -top-20 h-52 w-52 rounded-full bg-emerald-500/8" />
+                    <div className="absolute -bottom-16 -left-16 h-40 w-40 rounded-full bg-teal-400/6" />
                   </div>
                 )}
 
-                {plan.isFeatured && (
-                  <div
-                    className="absolute -inset-px rounded-[1.25rem] bg-gradient-to-b from-emerald-500/80 to-teal-600/90 opacity-90"
-                    aria-hidden
-                  />
-                )}
+                <div className={`relative flex flex-1 flex-col ${
+                  isFeatured ? "px-9 py-10 lg:px-10 lg:py-12" : "px-8 py-9 lg:px-9 lg:py-10"
+                }`}>
 
-                <div
-                  className={`relative z-[1] flex h-full flex-col gap-6 rounded-[1.25rem] p-8 lg:gap-8 ${
-                    plan.isFeatured
-                      ? "bg-white ring-1 ring-emerald-600/30"
-                      : "border border-emerald-900/10 bg-white/90 shadow-[0_20px_50px_-24px_rgba(30,60,50,0.18)] backdrop-blur-sm"
-                  }`}
-                >
-                  <div>
-                    <p className="text-lg font-semibold text-[#1e2d2a] lg:text-xl">
+                  {/* Badge + plan name */}
+                  <div className="flex items-center justify-between">
+                    <p className={`text-[13px] font-bold uppercase tracking-[0.08em] ${
+                      isFeatured ? "text-emerald-400/80" : "text-[#5c6e6a]/55"
+                    }`}>
                       {plan.name}
                     </p>
-                    {plan.description && (
-                      <p className="mt-2 text-sm leading-relaxed text-[#3d4f4c]/85">
-                        {plan.description}
-                      </p>
+                    {isFeatured && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/60 ring-1 ring-white/10">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)] animate-pulse" />
+                        Popular
+                      </span>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-end gap-2">
-                    {plan.priceAnchor && (
-                      <p className="relative text-lg text-[#5c6e6a]">
-                        <span className="absolute inset-x-0 top-1/2 h-[1.5px] bg-[#5c6e6a]/50" />
-                        {formatPlanPrice(plan.priceAnchor, currency)}
-                      </p>
-                    )}
-                    <p className="text-4xl font-semibold tracking-tight text-[#1e2d2a] lg:text-5xl">
-                      {formatPlanPrice(plan.price, currency)}
+                  {/* Price block */}
+                  <div className="mt-6 mb-1">
+                    <div className="flex items-baseline gap-2">
+                      {plan.priceAnchor && (
+                        <span className={`relative text-lg font-medium ${isFeatured ? "text-white/25" : "text-[#5c6e6a]/35"}`}>
+                          <span className={`absolute inset-x-[-2px] top-[52%] h-[1.5px] ${isFeatured ? "bg-white/30" : "bg-red-400/40"}`} />
+                          {formatPlanPrice(plan.priceAnchor, currency)}
+                        </span>
+                      )}
+                      <span className={`text-[3.25rem] font-extrabold tracking-[-0.03em] leading-none ${
+                        isFeatured ? "text-white" : "text-[#1a2b28]"
+                      }`}>
+                        {formatPlanPrice(plan.price, currency)}
+                      </span>
+                    </div>
+                    <p className={`mt-2 text-[13px] font-medium ${isFeatured ? "text-white/40" : "text-[#5c6e6a]/45"}`}>
+                      {plan.isSubscription ? "Per Month" : "One-time payment"}
                     </p>
-                    <span className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#5c6e6a]">
-                      {plan.isSubscription ? "/month" : currency}
-                    </span>
                   </div>
 
+                  {/* Divider */}
+                  <div className={`my-6 h-px ${isFeatured ? "bg-white/8" : "bg-[#e4e9e6]"}`} />
+
+                  {/* Description */}
+                  {plan.description && (
+                    <p className={`mb-6 text-[13px] leading-[1.65] ${
+                      isFeatured ? "text-white/55" : "text-[#5c6e6a]/60"
+                    }`}>
+                      {plan.description}
+                    </p>
+                  )}
+
+                  {/* Features */}
                   {plan.features && (
-                    <ul className="flex flex-1 flex-col gap-3 text-[#3d4f4c]/95">
+                    <ul className="flex flex-1 flex-col gap-4">
                       {plan.features.map((feature, i) => (
                         <li key={i} className="flex items-start gap-3">
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 20 20"
-                            fill="currentColor"
-                            className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600"
-                            aria-hidden
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                          <span className="leading-relaxed">{feature.name}</span>
+                          <div className={`mt-[3px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] ${
+                            isFeatured ? "bg-emerald-400/15" : "bg-emerald-50 ring-1 ring-emerald-100"
+                          }`}>
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={3}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className={`h-[10px] w-[10px] ${isFeatured ? "text-emerald-400" : "text-emerald-600"}`}
+                            >
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          </div>
+                          <span className={`text-[13px] leading-[1.5] ${
+                            isFeatured ? "text-white/70" : "text-[#3d4f4c]/75"
+                          }`}>
+                            {feature.name}
+                          </span>
                         </li>
                       ))}
                     </ul>
                   )}
 
-                  <div className="space-y-2 border-t border-emerald-900/10 pt-2">
-                    <ButtonCashfreeCheckout priceId={plan.priceId} />
-                    <p className="text-center text-sm text-[#5c6e6a]/90">
+                  {/* CTA */}
+                  <div className="mt-10">
+                    <ButtonCashfreeCheckout
+                      priceId={plan.priceId}
+                      variant={isFeatured ? "dark" : "default"}
+                    />
+                    <p className={`mt-4 text-center text-[11px] font-medium ${
+                      isFeatured ? "text-white/25" : "text-[#5c6e6a]/35"
+                    }`}>
                       {plan.name === COMMUNITY_PLAN_NAME
-                        ? "Subscription"
+                        ? "Monthly subscription · Cancel anytime"
                         : plan.name === "Advanced Care"
-                          ? "Subscription or one-time payment"
-                          : "One-time payment"}
+                          ? "Subscription or one-time"
+                          : "One-time payment · No commitment"}
                     </p>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
+
+        {/* ─── Guarantee callout ─── */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="mx-auto mt-14 max-w-xl"
+        >
+          <div className="flex items-start gap-4 rounded-2xl border border-emerald-200/50 bg-white px-6 py-5 shadow-[0_2px_8px_rgba(0,0,0,0.03)]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50">
+              <svg className="h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[#1a2b28]">7-day money-back guarantee</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#5c6e6a]">
+                Not the right fit? No worries. Request a full refund within 7 days — no questions asked.
+              </p>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* ─── Trust bar ─── */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5, delay: 0.25 }}
+          className="mt-10 flex flex-wrap items-center justify-center gap-x-12 gap-y-4"
+        >
+          {[
+            { icon: <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>, text: "SSL Encrypted" },
+            { icon: <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>, text: "100% Confidential" },
+            { icon: <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>, text: "Cancel Anytime" },
+          ].map((item) => (
+            <div key={item.text} className="flex items-center gap-2.5 text-[#5c6e6a]">
+              {item.icon}
+              <span className="text-[12px] font-semibold tracking-wide">{item.text}</span>
+            </div>
+          ))}
+        </motion.div>
       </div>
     </section>
   );

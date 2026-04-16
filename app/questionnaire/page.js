@@ -1,52 +1,54 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { load } from "@cashfreepayments/cashfree-js";
 import { motion, AnimatePresence } from "framer-motion";
 import { Fraunces } from "next/font/google";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import config from "@/config";
+import { formatPlanPrice } from "@/lib/formatCurrency";
+import { PHONE_COUNTRY_CODES, validatePhone, phoneDigitHint } from "@/lib/therapistSignupConstants";
 
 const display = Fraunces({
   subsets: ["latin"],
   display: "swap",
 });
 
-const COUNTRY_CODES = [
-  { code: "+91", label: "IN +91" },
-  { code: "+1", label: "US +1" },
-  { code: "+44", label: "UK +44" },
-  { code: "+61", label: "AU +61" },
-  { code: "+86", label: "CN +86" },
-  { code: "+81", label: "JP +81" },
-  { code: "+82", label: "KR +82" },
-  { code: "+66", label: "TH +66" },
-  { code: "+84", label: "VN +84" },
-  { code: "+60", label: "MY +60" },
-  { code: "+62", label: "ID +62" },
-  { code: "+94", label: "LK +94" },
-  { code: "+65", label: "SG +65" },
-  { code: "+852", label: "HK +852" },
-  { code: "+886", label: "TW +886" },
-  { code: "+63", label: "PH +63" },
-  { code: "+971", label: "AE +971" },
-  { code: "+49", label: "DE +49" },
-  { code: "+33", label: "FR +33" },
-  { code: "+39", label: "IT +39" },
+const COUNTRY_CODES = PHONE_COUNTRY_CODES;
+
+const COUNTRIES = [
+  "India","Canada","United Kingdom","Australia","United States","China","Japan",
+  "Korea","Thailand","Vietnam","Malaysia","Indonesia","Srilanka","Singapore",
+  "Hong Kong","Taiwan","Philippines","Other",
 ];
 
-const buildQuestions = (countries, ageGroups) => {
+const AGE_GROUPS = ["13–17", "18–24", "25–34", "35–44", "45–54", "55–64", "65+"];
+
+const LANGUAGES = [
+  "English",
+  "Hindi",
+  "Punjabi",
+  "Urdu",
+  "Spanish",
+  "French",
+  "Arabic",
+  "Mandarin",
+  "Other",
+];
+
+const buildQuestions = () => {
   const countryQ = {
     id: "country",
     question: "Which country are you in?",
     type: "select",
-    options: countries,
+    options: COUNTRIES,
   };
   const ageQ = {
     id: "age",
     question: "What is your age group?",
     type: "select",
-    options: ageGroups,
+    options: AGE_GROUPS,
   };
   const contactQuestions = [
     { id: "email", question: "What's your email address?", type: "email" },
@@ -109,7 +111,7 @@ const buildQuestions = (countries, ageGroups) => {
       {
         id: "sessionGoal",
         question: "What do you hope to get from this session?",
-        type: "text",
+        type: "textarea",
       },
       {
         id: "communicationPreference",
@@ -120,7 +122,9 @@ const buildQuestions = (countries, ageGroups) => {
       {
         id: "language",
         question: "Which language do you prefer?",
-        type: "text",
+        type: "select",
+        options: LANGUAGES,
+        note: "English is our primary language. Others depend on therapist availability.",
       },
       {
         id: "therapistPreference",
@@ -180,20 +184,23 @@ const buildQuestions = (countries, ageGroups) => {
       },
       {
         id: "availability",
-        question: "What days are you available for therapy sessions?",
+        question: "When would you prefer to have your sessions?",
         type: "checkbox",
         options: [
-          "Weekdays",
-          "Weekends",
-          "Mornings",
-          "Afternoons",
-          "Evenings",
+          "Weekday mornings (9 am – 12 pm)",
+          "Weekday afternoons (12 – 5 pm)",
+          "Weekday evenings (5 – 9 pm)",
+          "Saturday",
+          "Sunday",
+          "Flexible — any time works",
         ],
       },
       {
         id: "language",
         question: "Which language do you prefer for therapy?",
-        type: "text",
+        type: "select",
+        options: LANGUAGES,
+        note: "English is our primary language. Others depend on therapist availability.",
       },
       {
         id: "therapistPreference",
@@ -205,56 +212,171 @@ const buildQuestions = (countries, ageGroups) => {
         id: "goal",
         question:
           "If therapy was helpful, what would feel different in your life after 1–2 months?",
-        type: "text",
+        type: "textarea",
       },
       ...contactQuestions,
     ],
   };
 };
 
+function OrderSummary({ plan, answers, onConfirm, onBack, loading }) {
+  const currency = plan?.currency ?? "INR";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -10 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <div className="mb-6 text-center">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-100">
+          <svg className="h-7 w-7 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        </div>
+        <h2 className={`${display.className} text-xl font-semibold text-[#1e2d2a] sm:text-2xl`}>
+          Review your order
+        </h2>
+        <p className="mt-1 text-sm text-[#5c6e6a]/70">
+          Make sure everything looks right before proceeding
+        </p>
+      </div>
+
+      {/* Plan card */}
+      <div className="mb-5 overflow-hidden rounded-2xl border border-emerald-200/50 bg-gradient-to-br from-emerald-50/80 to-teal-50/40">
+        <div className="flex items-center justify-between px-5 py-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-emerald-700/60">Your plan</p>
+            <p className="mt-0.5 text-lg font-semibold text-[#1e2d2a]">{plan?.name}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-2xl font-bold text-[#1e2d2a]">
+              {formatPlanPrice(plan?.price, currency)}
+            </p>
+            <p className="text-xs text-[#5c6e6a]/60">
+              {plan?.isSubscription ? "per month" : "one-time"}
+            </p>
+          </div>
+        </div>
+        {plan?.features && (
+          <div className="border-t border-emerald-200/30 bg-white/40 px-5 py-3">
+            <div className="flex flex-wrap gap-2">
+              {plan.features.map((f, i) => (
+                <span key={i} className="inline-flex items-center gap-1 rounded-full bg-white/80 border border-emerald-200/40 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
+                  <svg className="h-2.5 w-2.5 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  {f.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Contact info */}
+      <div className="mb-5 rounded-2xl border border-emerald-900/6 bg-white/60 px-5 py-4">
+        <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5c6e6a]/50">
+          Contact details
+        </p>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-[#5c6e6a]/60">Email</span>
+            <span className="text-sm font-medium text-[#1e2d2a]">{answers.email || "—"}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-[#5c6e6a]/60">Phone</span>
+            <span className="text-sm font-medium text-[#1e2d2a]">{answers.phone || "—"}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Security badges */}
+      <div className="mb-6 flex items-center justify-center gap-4">
+        {[
+          { icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>, text: "Secure" },
+          { icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>, text: "Encrypted" },
+          { icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>, text: "Verified" },
+        ].map((b) => (
+          <span key={b.text} className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700/60">
+            {b.icon}
+            {b.text}
+          </span>
+        ))}
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <button
+          type="button"
+          onClick={onBack}
+          className="order-2 w-full rounded-full border-2 border-emerald-900/10 bg-white py-3.5 text-sm font-semibold text-[#3d4f4c] transition-all duration-200 hover:border-emerald-300/50 hover:bg-emerald-50/50 sm:order-1 sm:w-1/3"
+        >
+          Go back
+        </button>
+        <motion.button
+          type="button"
+          onClick={onConfirm}
+          disabled={loading}
+          whileHover={!loading ? { scale: 1.01 } : {}}
+          whileTap={!loading ? { scale: 0.98 } : {}}
+          className={`group relative order-1 w-full overflow-hidden rounded-full py-3.5 text-sm font-semibold text-white shadow-lg transition-all duration-300 sm:order-2 sm:w-2/3 ${
+            loading
+              ? "cursor-not-allowed bg-[#5c6e6a]/30 shadow-none"
+              : "bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-700 shadow-emerald-900/20 hover:shadow-xl hover:shadow-emerald-900/25"
+          }`}
+        >
+          <span className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 translate-x-[-200%] transition-transform duration-700 group-hover:translate-x-[200%]" />
+          {loading ? (
+            <span className="relative inline-flex items-center justify-center gap-2">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
+              {plan?.name === "Community Care" ? "Connecting to payment…" : "Loading…"}
+            </span>
+          ) : plan?.name === "Community Care" ? (
+            <span className="relative inline-flex items-center justify-center gap-2">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              Pay {formatPlanPrice(plan?.price, currency)}
+              {plan?.isSubscription ? "/mo" : ""}
+            </span>
+          ) : (
+            <span className="relative inline-flex items-center justify-center gap-2">
+              Choose your therapist
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+            </span>
+          )}
+        </motion.button>
+      </div>
+
+      <p className="mt-4 text-center text-[11px] text-[#5c6e6a]/50">
+        Powered by Cashfree &middot; PCI DSS compliant
+      </p>
+    </motion.div>
+  );
+}
+
 export default function Questionnaire() {
+  const router = useRouter();
   const [answers, setAnswers] = useState({});
   const [step, setStep] = useState(0);
-  const [countries, setCountries] = useState();
-  const [ageGroups, setAgeGroups] = useState();
   const [planName, setPlanName] = useState(null);
   const [loading, setLoading] = useState(false);
   const [phoneCode, setPhoneCode] = useState("+91");
+  const [phoneError, setPhoneError] = useState("");
+  const [showSummary, setShowSummary] = useState(false);
+
+  const isCommunity = planName === "Community Care";
+
+  const plan = useMemo(() => {
+    if (!planName) return null;
+    return config.stripe.plans.find((p) => p.name === planName) || null;
+  }, [planName]);
 
   useEffect(() => {
     const priceId = sessionStorage.getItem("selectedPriceId");
-    const plan = config.stripe.plans.find((p) => p.priceId === priceId);
-    setPlanName(plan?.name || "Advanced Care");
+    const p = config.stripe.plans.find((p) => p.priceId === priceId);
+    setPlanName(p?.name || "Advanced Care");
+  }, []);
 
-    const fetchCountries = async () => {
-      try {
-        const response = await fetch("https://restcountries.com/v3.1/all");
-        const data = await response.json();
-        const countryNames = data.map((country) => country.name.common).sort();
-        setCountries(countryNames);
-      } catch (error) {
-        console.error("Error fetching countries:", error);
-        setCountries(["India", "Canada", "United Kingdom", "Australia" , "United States", "China", "Japan", "Korea", "Thailand", "Vietnam", "Malaysia", "Indonesia", "Srilanka", "Singapore", "Hong Kong", "Taiwan","Philippines", "Other"]);
-      }
-    };
-
-    const generateAgeGroups = () => {
-      setAgeGroups([
-        "13–17",
-        "18–24",
-        "25–34",
-        "35–44",
-        "45–54",
-        "55–64",
-        "65+",
-      ]);
-    };
-
-    if (!countries) fetchCountries();
-    generateAgeGroups();
-  }, [countries]);
-
-  const allQuestions = buildQuestions(countries, ageGroups);
+  const allQuestions = buildQuestions();
   const questions = allQuestions[planName] || allQuestions["Advanced Care"];
   const current = questions[step];
 
@@ -262,9 +384,11 @@ export default function Questionnaire() {
     setAnswers((prev) => ({ ...prev, [id]: value }));
   };
 
-  const handleNext = async () => {
-    if (step < questions.length - 1) {
-      setStep(step + 1);
+  const handleCheckout = async () => {
+    if (!isCommunity) {
+      sessionStorage.setItem("questionnaireAnswers", JSON.stringify(answers));
+      sessionStorage.setItem("phoneCode", phoneCode);
+      router.push("/therapist-selection");
       return;
     }
 
@@ -307,55 +431,72 @@ export default function Questionnaire() {
     }
   };
 
+  const handleNext = () => {
+    if (current?.type === "tel") {
+      const err = validatePhone(phoneCode, answers[current.id]);
+      if (err) {
+        setPhoneError(err);
+        return;
+      }
+      setPhoneError("");
+    }
+
+    if (step < questions.length - 1) {
+      setStep(step + 1);
+      return;
+    }
+    setShowSummary(true);
+  };
+
   const handleBack = () => {
+    if (showSummary) {
+      setShowSummary(false);
+      return;
+    }
     if (step > 0) setStep(step - 1);
   };
 
   const hasAnswer =
-    answers[current.id] &&
-    (current.type !== "checkbox" || answers[current.id].length > 0);
+    answers[current?.id] &&
+    (current?.type !== "checkbox" || answers[current.id].length > 0);
 
   const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-  const emailValue = current.type === "email" ? (answers[current.id] || "") : "";
-  const emailTouched = current.type === "email" && emailValue.length > 0;
+  const emailValue = current?.type === "email" ? (answers[current.id] || "") : "";
+  const emailTouched = current?.type === "email" && emailValue.length > 0;
   const emailInvalid = emailTouched && !isValidEmail(emailValue);
 
   const canProceed =
+    current &&
     (current.optional || hasAnswer) &&
     (current.type !== "email" || isValidEmail(emailValue));
 
-  const progressPct = ((step + 1) / questions.length) * 100;
+  const totalSteps = questions.length + 1;
+  const currentStep = showSummary ? questions.length + 1 : step + 1;
+  const progressPct = (currentStep / totalSteps) * 100;
 
   const inputClass =
-    "w-full rounded-2xl border border-emerald-900/12 bg-white/90 px-4 py-3.5 text-[#1e2d2a] shadow-sm shadow-emerald-900/5 outline-none transition placeholder:text-[#5c6e6a]/45 focus:border-emerald-600/40 focus:ring-2 focus:ring-emerald-500/25";
+    "w-full rounded-2xl border border-emerald-900/10 bg-white px-4 py-3.5 text-[#1e2d2a] shadow-sm outline-none transition-all duration-200 placeholder:text-[#5c6e6a]/40 focus:border-emerald-500/40 focus:ring-[3px] focus:ring-emerald-500/15 focus:shadow-md";
 
   const choiceShell = (active, disabled) =>
     `flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 px-4 py-3.5 text-left transition-all duration-200 ${
       disabled
-        ? "cursor-not-allowed border-emerald-900/8 bg-emerald-50/20 opacity-45"
+        ? "cursor-not-allowed border-emerald-900/6 bg-emerald-50/15 opacity-40"
         : active
-          ? "border-emerald-600/70 bg-gradient-to-br from-emerald-50/95 to-teal-50/50 shadow-[0_12px_32px_-12px_rgba(30,90,70,0.28)] ring-1 ring-emerald-600/15"
-          : "border-emerald-900/10 bg-white/70 hover:border-emerald-600/35 hover:bg-emerald-50/40"
+          ? "border-emerald-500/60 bg-gradient-to-br from-emerald-50/95 to-teal-50/50 shadow-lg shadow-emerald-500/10 ring-1 ring-emerald-500/10"
+          : "border-emerald-900/8 bg-white hover:border-emerald-400/40 hover:bg-emerald-50/30 hover:shadow-sm"
     }`;
 
   if (!planName) {
     return (
-      <main className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(165deg,#f7faf8_0%,#f2f7f5_45%,#eef4f8_100%)]">
-        <div
-          className="pointer-events-none absolute -right-20 top-0 h-[28rem] w-[28rem] rounded-full bg-emerald-200/35 blur-3xl sm:right-0"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -left-16 top-1/3 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl"
-          aria-hidden
-        />
+      <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#f6f9f7]">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+          <div className="absolute -right-20 top-0 h-[28rem] w-[28rem] rounded-full bg-emerald-200/30 blur-3xl" />
+          <div className="absolute -left-16 top-1/3 h-72 w-72 rounded-full bg-sky-200/25 blur-3xl" />
+        </div>
         <Header />
         <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-20">
-          <div
-            className="h-12 w-12 animate-spin rounded-full border-2 border-emerald-600/40 border-t-emerald-700"
-            aria-hidden
-          />
-          <p className="mt-6 text-sm font-medium text-[#5c6e6a]/90">
+          <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-emerald-100 border-t-emerald-600" aria-hidden />
+          <p className="mt-5 text-sm font-medium text-[#5c6e6a]/70">
             Preparing your experience…
           </p>
         </div>
@@ -365,279 +506,367 @@ export default function Questionnaire() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(165deg,#f7faf8_0%,#f2f7f5_45%,#eef4f8_100%)]">
-      <div
-        className="pointer-events-none absolute -right-20 top-0 h-[28rem] w-[28rem] rounded-full bg-emerald-200/35 blur-3xl sm:right-0"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute -left-16 top-1/3 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-teal-100/50 blur-3xl"
-        aria-hidden
-      />
+    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#f6f9f7]">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <div className="absolute -right-32 -top-20 h-[500px] w-[500px] rounded-full bg-gradient-to-br from-emerald-200/25 via-teal-100/15 to-transparent blur-3xl" />
+        <div className="absolute -left-16 top-1/3 h-80 w-80 rounded-full bg-gradient-to-br from-sky-100/25 to-transparent blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-gradient-to-t from-emerald-100/30 to-transparent blur-3xl" />
+      </div>
 
       <Header />
 
       <div className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-12 lg:py-16">
-        <div className="mb-6 text-center sm:mb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-900/50">
-            A few gentle questions
-          </p>
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="mb-6 text-center sm:mb-8"
+        >
+          <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200/50 px-3.5 py-1 text-xs font-semibold text-emerald-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            {planName}
+          </span>
           <h1
-            className={`${display.className} mt-2 text-2xl font-medium leading-[1.2] text-[#1e2d2a] sm:text-3xl`}
+            className={`${display.className} mt-3 text-2xl font-semibold leading-[1.2] text-[#1e2d2a] sm:text-3xl`}
           >
-            Tell us what you need — we&apos;ll take it from here.
+            {showSummary
+              ? "You\u2019re almost there"
+              : "Tell us what you need"}
           </h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#3d4f4c]/80">
-            There&apos;s no rush. Your answers help us match you with the right
-            support. You can go back anytime.
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5c6e6a]/70">
+            {showSummary
+              ? "Review your details and proceed to secure checkout"
+              : "Your answers help us match you with the right support."}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="rounded-[1.75rem] border border-emerald-900/8 bg-white/80 p-6 shadow-[0_25px_60px_-20px_rgba(30,60,50,0.18)] ring-1 ring-emerald-900/5 backdrop-blur-md sm:p-8">
-          <div className="mb-8">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#5c6e6a]/90">
-              <span>
-                Step {step + 1} of {questions.length}
+        {/* Main card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="rounded-3xl border border-white/60 bg-white/80 p-6 shadow-xl shadow-emerald-900/8 backdrop-blur-md sm:p-8"
+        >
+          {/* Progress */}
+          <div className="mb-7">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="font-medium text-[#5c6e6a]/70">
+                {showSummary ? "Review & pay" : `Step ${step + 1} of ${questions.length}`}
               </span>
-              <span className="rounded-full bg-emerald-100/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-900/75">
-                {planName}
+              <span className="font-semibold text-emerald-700/70">
+                {Math.round(progressPct)}%
               </span>
             </div>
-            <div
-              className="h-2 w-full overflow-hidden rounded-full bg-emerald-900/10"
-              role="progressbar"
-              aria-valuenow={Math.round(progressPct)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
+            <div className="h-2 w-full overflow-hidden rounded-full bg-emerald-100/60" role="progressbar" aria-valuenow={Math.round(progressPct)} aria-valuemin={0} aria-valuemax={100}>
               <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-500"
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-emerald-600 to-teal-500"
                 initial={false}
                 animate={{ width: `${progressPct}%` }}
-                transition={{ type: "spring", stiffness: 120, damping: 22 }}
+                transition={{ type: "spring", stiffness: 100, damping: 20 }}
               />
             </div>
           </div>
 
           <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {current.disclaimer && (
-                <div className="mb-6 rounded-2xl border border-emerald-900/12 bg-emerald-50/90 px-4 py-3 text-sm leading-relaxed text-emerald-950/85">
-                  {current.disclaimer}
-                </div>
-              )}
-
-              <h2
-                className={`${display.className} mb-6 text-center text-xl font-medium leading-snug text-[#1e2d2a] sm:text-2xl`}
+            {showSummary ? (
+              <OrderSummary
+                key="summary"
+                plan={plan}
+                answers={answers}
+                onConfirm={handleCheckout}
+                onBack={handleBack}
+                loading={loading}
+              />
+            ) : (
+              <motion.div
+                key={step}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
               >
-                {current.question}
-                {current.optional && (
-                  <span className="mt-2 block font-sans text-sm font-normal text-[#5c6e6a]/70">
-                    Optional — skip if you prefer
-                  </span>
-                )}
-              </h2>
-
-              <div className="space-y-4">
-                {(current.type === "text" || current.type === "email") && (
-                  <div>
-                    <input
-                      type={current.type}
-                      className={`${inputClass} ${emailInvalid ? "border-red-400/70 focus:border-red-500/60 focus:ring-red-400/20" : ""}`}
-                      placeholder={
-                        current.type === "email"
-                          ? "you@example.com"
-                          : "Type your answer here"
-                      }
-                      value={answers[current.id] || ""}
-                      onChange={(e) => handleAnswer(current.id, e.target.value)}
-                    />
-                    {emailInvalid && (
-                      <p className="mt-2 text-center text-xs text-red-500/85">
-                        Please enter a valid email address
-                      </p>
-                    )}
+                {current.disclaimer && (
+                  <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200/50 bg-gradient-to-r from-amber-50/80 to-orange-50/40 px-4 py-3.5">
+                    <svg className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+                    <p className="text-sm leading-relaxed text-amber-900/80">
+                      {current.disclaimer}
+                    </p>
                   </div>
                 )}
 
-                {current.type === "tel" && (
-                  <div className="flex flex-col gap-3 sm:flex-row">
-                    <select
-                      className={`${inputClass} sm:w-36 shrink-0 text-sm`}
-                      value={phoneCode}
-                      onChange={(e) => setPhoneCode(e.target.value)}
-                    >
-                      {COUNTRY_CODES.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="tel"
-                      className={inputClass}
-                      placeholder="Phone number (digits only)"
-                      value={answers[current.id] || ""}
-                      onChange={(e) => {
-                        const digits = e.target.value.replace(/[^\d]/g, "");
-                        handleAnswer(current.id, digits);
-                      }}
-                    />
-                  </div>
-                )}
-
-                {current.type === "select" && current.options && (
-                  <div className="relative">
-                    <select
-                      className={`${inputClass} appearance-none pr-10`}
-                      value={answers[current.id] || ""}
-                      onChange={(e) => handleAnswer(current.id, e.target.value)}
-                    >
-                      <option value="">Choose one option</option>
-                      {current.options.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                    <span
-                      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-emerald-800/50"
-                      aria-hidden
-                    >
-                      ▾
+                <h2
+                  className={`${display.className} mb-6 text-center text-xl font-medium leading-snug text-[#1e2d2a] sm:text-2xl`}
+                >
+                  {current.question}
+                  {current.optional && (
+                    <span className="mt-2 block font-sans text-sm font-normal text-[#5c6e6a]/60">
+                      Optional — skip if you prefer
                     </span>
-                  </div>
-                )}
+                  )}
+                </h2>
 
-                {current.type === "checkbox" && (
-                  <div className="flex flex-col gap-3">
-                    {current.options.map((option) => {
-                      const selected = answers[current.id] || [];
-                      const isChecked = selected.includes(option);
-                      const atMax =
-                        current.maxSelect &&
-                        selected.length >= current.maxSelect;
+                <div className="space-y-3">
+                  {(current.type === "text" || current.type === "email") && (
+                    <div>
+                      <input
+                        type={current.type}
+                        className={`${inputClass} ${emailInvalid ? "border-red-300 focus:border-red-400 focus:ring-red-400/15" : ""}`}
+                        placeholder={
+                          current.type === "email"
+                            ? "you@example.com"
+                            : "Type your answer here"
+                        }
+                        value={answers[current.id] || ""}
+                        onChange={(e) => handleAnswer(current.id, e.target.value)}
+                      />
+                      {emailInvalid && (
+                        <p className="mt-2 flex items-center justify-center gap-1 text-xs text-red-500/80">
+                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+                          Please enter a valid email address
+                        </p>
+                      )}
+                    </div>
+                  )}
 
-                      return (
-                        <label
-                          key={option}
-                          className={choiceShell(isChecked, !isChecked && atMax)}
-                        >
-                          <input
-                            type="checkbox"
-                            value={option}
-                            className="mt-1 h-4 w-4 shrink-0 rounded border-emerald-900/25 text-emerald-700 focus:ring-emerald-500/40"
-                            checked={isChecked}
-                            disabled={!isChecked && atMax}
-                            onChange={(e) => {
-                              const updatedAnswers = e.target.checked
-                                ? [...selected, option]
-                                : selected.filter((ans) => ans !== option);
-                              handleAnswer(current.id, updatedAnswers);
-                            }}
-                          />
-                          <span className="text-[15px] leading-snug text-[#1e2d2a]">
-                            {option}
-                          </span>
-                        </label>
-                      );
-                    })}
-                    {current.maxSelect && (
-                      <p className="text-center text-xs text-[#5c6e6a]/75">
-                        Select up to {current.maxSelect}
+                  {current.type === "textarea" && (
+                    <div>
+                      <textarea
+                        rows={4}
+                        className={`${inputClass} resize-none leading-relaxed`}
+                        placeholder="Take your time — there's no wrong answer"
+                        value={answers[current.id] || ""}
+                        onChange={(e) => handleAnswer(current.id, e.target.value)}
+                      />
+                      <p className="mt-2 text-right text-[11px] text-[#5c6e6a]/40">
+                        {(answers[current.id] || "").length}/500
                       </p>
-                    )}
-                  </div>
-                )}
+                    </div>
+                  )}
 
-                {current.type === "radio" && (
-                  <div className="flex flex-col gap-3">
-                    {current.options.map((option) => {
-                      const selected = answers[current.id] === option;
-                      return (
-                        <label
-                          key={option}
-                          className={choiceShell(selected, false)}
+                  {current.type === "tel" && (
+                    <div>
+                      <div className="flex flex-col gap-3 sm:flex-row">
+                        <select
+                          className={`${inputClass} sm:w-36 shrink-0 text-sm`}
+                          value={phoneCode}
+                          onChange={(e) => {
+                            setPhoneCode(e.target.value);
+                            setPhoneError("");
+                          }}
                         >
-                          <input
-                            type="radio"
-                            name={current.id}
-                            value={option}
-                            className="mt-1 h-4 w-4 shrink-0 border-emerald-900/25 text-emerald-700 focus:ring-emerald-500/40"
-                            checked={selected}
-                            onChange={(e) =>
-                              handleAnswer(current.id, e.target.value)
-                            }
-                          />
-                          <span className="text-[15px] leading-snug text-[#1e2d2a]">
-                            {option}
+                          {COUNTRY_CODES.map((c) => (
+                            <option key={c.code} value={c.code}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="tel"
+                          className={`${inputClass} ${phoneError ? "border-red-300 focus:border-red-400 focus:ring-red-400/15" : ""}`}
+                          placeholder={`Phone number (${phoneDigitHint(phoneCode)})`}
+                          value={answers[current.id] || ""}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/[^\d]/g, "");
+                            handleAnswer(current.id, digits);
+                            if (phoneError) setPhoneError("");
+                          }}
+                        />
+                      </div>
+                      {phoneError && (
+                        <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-red-500/80">
+                          <svg className="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+                          {phoneError}
+                        </p>
+                      )}
+                      {!phoneError && (
+                        <p className="mt-2 text-center text-[11px] text-[#5c6e6a]/45">
+                          Expected: {phoneDigitHint(phoneCode)} (without country code)
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {current.type === "select" && current.options && (
+                    <div>
+                      <div className="relative">
+                        <select
+                          className={`${inputClass} appearance-none pr-10`}
+                          value={answers[current.id] || ""}
+                          onChange={(e) => handleAnswer(current.id, e.target.value)}
+                        >
+                          <option value="">Choose one option</option>
+                          {current.options.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-emerald-800/40" aria-hidden>
+                          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+                        </span>
+                      </div>
+                      {current.note && (
+                        <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-[#5c6e6a]/60">
+                          <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                          {current.note}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {current.type === "checkbox" && (
+                    <div className="flex flex-col gap-2.5">
+                      {current.options.map((option) => {
+                        const selected = answers[current.id] || [];
+                        const isChecked = selected.includes(option);
+                        const atMax =
+                          current.maxSelect &&
+                          selected.length >= current.maxSelect;
+
+                        return (
+                          <label
+                            key={option}
+                            className={choiceShell(isChecked, !isChecked && atMax)}
+                          >
+                            <input
+                              type="checkbox"
+                              value={option}
+                              className="mt-1 h-4 w-4 shrink-0 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500/40"
+                              checked={isChecked}
+                              disabled={!isChecked && atMax}
+                              onChange={(e) => {
+                                const updatedAnswers = e.target.checked
+                                  ? [...selected, option]
+                                  : selected.filter((ans) => ans !== option);
+                                handleAnswer(current.id, updatedAnswers);
+                              }}
+                            />
+                            <span className="text-[15px] leading-snug text-[#1e2d2a]">
+                              {option}
+                            </span>
+                          </label>
+                        );
+                      })}
+                      {current.maxSelect && (
+                        <p className="text-center text-xs text-[#5c6e6a]/60">
+                          Select up to {current.maxSelect}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {current.type === "radio" && (
+                    <div className="flex flex-col gap-2.5">
+                      {current.options.map((option) => {
+                        const selected = answers[current.id] === option;
+                        return (
+                          <label
+                            key={option}
+                            className={choiceShell(selected, false)}
+                          >
+                            <input
+                              type="radio"
+                              name={current.id}
+                              value={option}
+                              className="mt-1 h-4 w-4 shrink-0 border-emerald-300 text-emerald-600 focus:ring-emerald-500/40"
+                              checked={selected}
+                              onChange={(e) =>
+                                handleAnswer(current.id, e.target.value)
+                              }
+                            />
+                            <span className="text-[15px] leading-snug text-[#1e2d2a]">
+                              {option}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Navigation */}
+                <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  {step > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleBack}
+                      className="order-2 w-full rounded-full border-2 border-emerald-900/10 bg-white py-3.5 text-sm font-semibold text-[#3d4f4c] transition-all duration-200 hover:border-emerald-300/50 hover:bg-emerald-50/50 sm:order-1 sm:w-1/2"
+                    >
+                      Back
+                    </button>
+                  )}
+                  <motion.button
+                    type="button"
+                    onClick={handleNext}
+                    whileHover={canProceed ? { scale: 1.01 } : {}}
+                    whileTap={canProceed ? { scale: 0.98 } : {}}
+                    className={`group relative order-1 overflow-hidden rounded-full py-3.5 text-sm font-semibold text-white shadow-lg transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                      step > 0 ? "w-full sm:w-1/2 sm:order-2" : "w-full"
+                    } ${
+                      canProceed
+                        ? "bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-700 shadow-emerald-900/20 hover:shadow-xl"
+                        : "cursor-not-allowed bg-[#5c6e6a]/25 shadow-none"
+                    }`}
+                    disabled={!canProceed}
+                  >
+                    <span className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 translate-x-[-200%] transition-transform duration-700 group-hover:translate-x-[200%]" />
+                    <span className="relative">
+                      {step < questions.length - 1 ? (
+                        current.optional && !hasAnswer ? (
+                          "Skip for now"
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            Continue
+                            <svg className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
                           </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </motion.div>
+                        )
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          Review order
+                          <svg className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+                        </span>
+                      )}
+                    </span>
+                  </motion.button>
+                </div>
+              </motion.div>
+            )}
           </AnimatePresence>
 
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
-            {step > 0 && (
-              <button
-                type="button"
-                onClick={handleBack}
-                className="order-2 w-full rounded-full border-2 border-emerald-900/15 bg-white/70 py-3.5 text-sm font-semibold text-[#3d4f4c] transition hover:border-emerald-700/35 hover:bg-emerald-50/50 sm:order-1 sm:w-1/2"
-              >
-                Back
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleNext}
-              className={`order-1 rounded-full py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/15 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
-                step > 0 ? "w-full sm:w-1/2 sm:order-2" : "w-full"
-              } ${
-                canProceed && !loading
-                  ? "bg-gradient-to-r from-emerald-700/95 to-teal-700/90 hover:from-emerald-700 hover:to-teal-700"
-                  : "cursor-not-allowed bg-[#5c6e6a]/35"
-              }`}
-              disabled={!canProceed || loading}
-            >
-              {loading ? (
-                <span className="inline-flex items-center justify-center gap-2">
-                  <span
-                    className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-                    aria-hidden
-                  />
-                  Preparing checkout…
-                </span>
-              ) : step < questions.length - 1 ? (
-                current.optional && !hasAnswer ? (
-                  "Skip for now"
-                ) : (
-                  "Continue"
-                )
-              ) : (
-                "Continue to payment"
-              )}
-            </button>
-          </div>
+          {!showSummary && (
+            <p className="mt-8 text-center text-xs leading-relaxed text-[#5c6e6a]/55">
+              Your responses are used only to personalize your care — we treat
+              them with respect and confidentiality.
+            </p>
+          )}
+        </motion.div>
 
-          <p className="mt-8 text-center text-xs leading-relaxed text-[#5c6e6a]/75">
-            Your responses are used only to personalize your care — we treat
-            them with respect and confidentiality.
-          </p>
-        </div>
+        {/* Plan indicator strip */}
+        {!showSummary && plan && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="mt-4 flex items-center justify-center gap-3 rounded-2xl bg-white/50 border border-emerald-900/5 px-5 py-3 backdrop-blur-sm"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100/80 text-emerald-600">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+            </div>
+            <div className="text-left">
+              <p className="text-xs font-semibold text-[#1e2d2a]">{plan.name}</p>
+              <p className="text-[11px] text-[#5c6e6a]/55">
+                {formatPlanPrice(plan.price, plan.currency ?? "INR")}
+                {plan.isSubscription ? "/mo" : " one-time"}
+              </p>
+            </div>
+            <div className="ml-auto">
+              <span className="rounded-full bg-emerald-50 border border-emerald-200/40 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                Selected
+              </span>
+            </div>
+          </motion.div>
+        )}
       </div>
 
       <Footer />

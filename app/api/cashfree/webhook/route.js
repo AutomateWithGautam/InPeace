@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
-import { sendPaymentFailureEmail, sendOnboardingEmail } from "@/libs/emails";
+import Booking from "@/models/Booking";
+import { sendPaymentFailureEmail, sendOnboardingEmail, sendRenewalEmail } from "@/libs/emails";
 
 function verifyWebhookSignature(rawBody, timestamp, receivedSignature) {
   const secret = process.env.CASHFREE_WEBHOOK_SECRET;
@@ -98,6 +99,26 @@ export async function POST(req) {
           user.hasAccess = true;
           user.subscriptionStatus = "ACTIVE";
           await user.save();
+
+          const booking = await Booking.findOne({ orderId: String(subscriptionId) });
+          if (booking && booking.planType === "advanced") {
+            booking.sessionsUsed = 0;
+            booking.sessionsTotal = 3;
+            booking.status = "paid";
+            booking.paymentStatus = "paid";
+            await booking.save();
+
+            try {
+              await sendRenewalEmail(
+                user.email,
+                user.name || user.email.split("@")[0],
+                booking.planName,
+                booking.amount
+              );
+            } catch (emailErr) {
+              console.error("Webhook: renewal email failed:", emailErr.message);
+            }
+          }
         }
       }
       return NextResponse.json({ received: true });

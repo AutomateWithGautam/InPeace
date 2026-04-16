@@ -3,6 +3,7 @@ import axios from "axios";
 import config from "@/config";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
+import Booking from "@/models/Booking";
 
 function validateInput(body) {
   const { priceId, userInfo } = body;
@@ -42,7 +43,7 @@ export async function POST(req) {
   }
 
   try {
-    const { priceId, userInfo, questionnaireAnswers } = body;
+    const { priceId, userInfo, questionnaireAnswers, bookingId } = body;
     const email = String(userInfo.email).toLowerCase().trim();
     const phone = String(userInfo.phone);
 
@@ -115,7 +116,7 @@ export async function POST(req) {
             payment_methods: ["upi", "card"],
           },
           subscription_meta: {
-            return_url: `${process.env.NEXTAUTH_URL}/api/cashfree/subscription-callback?sub_id=${subscriptionId}`,
+            return_url: `${process.env.NEXTAUTH_URL}/api/cashfree/subscription-callback?sub_id=${subscriptionId}${bookingId ? `&bookingId=${bookingId}` : ""}`,
             notification_channel: ["EMAIL"],
           },
           subscription_expiry_time: new Date(
@@ -136,6 +137,12 @@ export async function POST(req) {
       user.subscriptionId = subscriptionId;
       user.planName = plan.name;
       await user.save();
+
+      if (bookingId) {
+        await Booking.findByIdAndUpdate(bookingId, {
+          $set: { orderId: subscriptionId },
+        });
+      }
 
       return NextResponse.json({
         type: "subscription",
@@ -159,7 +166,9 @@ export async function POST(req) {
           customer_phone: phone,
         },
         order_meta: {
-          return_url: `${process.env.NEXTAUTH_URL}/dashboard?order_id=${orderId}`,
+          return_url: bookingId
+            ? `${process.env.NEXTAUTH_URL}/booking-success?bookingId=${bookingId}&order_id=${orderId}`
+            : `${process.env.NEXTAUTH_URL}/dashboard?order_id=${orderId}`,
         },
       },
       {
@@ -172,6 +181,12 @@ export async function POST(req) {
 
     user.planName = plan.name;
     await user.save();
+
+    if (bookingId) {
+      await Booking.findByIdAndUpdate(bookingId, {
+        $set: { orderId },
+      });
+    }
 
     return NextResponse.json({
       type: "one-time",

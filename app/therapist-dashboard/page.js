@@ -192,8 +192,7 @@ function AvailabilityEditor({ value, onChange }) {
 
 function StatCard({ icon, label, value, accent }) {
   return (
-    <motion.div
-      variants={sectionFade}
+    <div
       className={`group relative overflow-hidden rounded-2xl border border-white/60 bg-white/70 p-5 shadow-sm backdrop-blur-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5`}
     >
       <div className={`absolute -right-4 -top-4 h-20 w-20 rounded-full opacity-[0.07] ${accent}`} />
@@ -202,7 +201,7 @@ function StatCard({ icon, label, value, accent }) {
       </div>
       <p className="text-2xl font-bold text-[#1e2d2a]">{value}</p>
       <p className="mt-0.5 text-xs font-medium text-[#5c6e6a]/60">{label}</p>
-    </motion.div>
+    </div>
   );
 }
 
@@ -510,13 +509,8 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
-                {/* Stats cards */}
-                <motion.div
-                  variants={staggerContainer}
-                  initial="hidden"
-                  animate="show"
-                  className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-                >
+                {/* Stats cards — plain div: stagger+variants under AnimatePresence remount can leave children stuck at opacity 0 */}
+                <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <StatCard
                     icon={<svg className="h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>}
                     label="Available days"
@@ -541,7 +535,7 @@ export default function TherapistDashboard() {
                     value={profile?.yearsOfExperience != null ? `${profile.yearsOfExperience}y` : "—"}
                     accent="bg-amber-500"
                   />
-                </motion.div>
+                </div>
 
                 {/* Quick links */}
                 <div className="grid gap-4 sm:grid-cols-3">
@@ -577,6 +571,8 @@ export default function TherapistDashboard() {
                     <motion.div
                       key={link.title}
                       variants={sectionFade}
+                      initial="hidden"
+                      animate="show"
                       className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/60 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-white/80"
                     >
                       <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full ${link.bgGlow} opacity-[0.06] transition-all duration-500 group-hover:opacity-[0.1] group-hover:scale-150`} />
@@ -601,6 +597,8 @@ export default function TherapistDashboard() {
                 {profile?.availability?.length > 0 && (
                   <motion.div
                     variants={sectionFade}
+                    initial="hidden"
+                    animate="show"
                     className="mt-6 rounded-2xl border border-white/60 bg-white/70 p-6 shadow-sm backdrop-blur-sm"
                   >
                     <h3 className={`${display.className} mb-4 text-lg font-semibold text-[#1e2d2a]`}>

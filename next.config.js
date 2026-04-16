@@ -12,6 +12,11 @@ const nextConfig = {
         hostname: "cdn.dribbble.com",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "framerusercontent.com",
+        pathname: "/**",
+      },
     ],
   },
 };

@@ -10,6 +10,8 @@ import {
   COUNTRY_OPTIONS,
   LANGUAGE_OPTIONS,
   PHONE_COUNTRY_CODES,
+  validatePhone,
+  phoneDigitHint,
 } from "@/lib/therapistSignupConstants";
 
 const display = Fraunces({
@@ -200,7 +202,8 @@ export default function TherapistSignup() {
     }
     if (q.type === "phoneIntl") {
       const digits = String(a.phoneDigits || "").replace(/\D/g, "");
-      return Boolean(a.phoneCode) && digits.length >= 7 && digits.length <= 15;
+      if (!a.phoneCode || !digits) return false;
+      return !validatePhone(a.phoneCode, digits);
     }
     if (q.type === "select" && q.id === "country") {
       if (!a.country) return false;
@@ -238,11 +241,8 @@ export default function TherapistSignup() {
         break;
       }
       case "phone": {
-        const digits = String(a.phoneDigits || "").replace(/\D/g, "");
-        if (!a.phoneCode) return "Choose a country code.";
-        if (digits.length < 7 || digits.length > 15) {
-          return "Enter 7–15 digits for your phone number.";
-        }
+        const err = validatePhone(a.phoneCode, a.phoneDigits);
+        if (err) return err;
         break;
       }
       case "country": {
@@ -408,30 +408,37 @@ export default function TherapistSignup() {
             )}
 
             {current.type === "phoneIntl" && (
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <select
-                  className={`${inputClass} shrink-0 text-sm sm:w-44`}
-                  value={answers.phoneCode || "+91"}
-                  onChange={(e) => setField("phoneCode", e.target.value)}
-                >
-                  {PHONE_COUNTRY_CODES.map((c) => (
-                    <option key={c.label} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="tel"
-                  className={inputClass}
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  placeholder="Phone number (digits only)"
-                  value={answers.phoneDigits || ""}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, "");
-                    setField("phoneDigits", digits);
-                  }}
-                />
+              <div>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <select
+                    className={`${inputClass} shrink-0 text-sm sm:w-44`}
+                    value={answers.phoneCode || "+91"}
+                    onChange={(e) => setField("phoneCode", e.target.value)}
+                  >
+                    {PHONE_COUNTRY_CODES.map((c) => (
+                      <option key={c.label} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="tel"
+                    className={`${inputClass} ${errors.phone ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""}`}
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    placeholder={`Phone number (${phoneDigitHint(answers.phoneCode || "+91")})`}
+                    value={answers.phoneDigits || ""}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "");
+                      setField("phoneDigits", digits);
+                    }}
+                  />
+                </div>
+                {!errors.phone && (
+                  <p className="mt-2 text-center text-[11px] text-[#5c6e6a]/45">
+                    Expected: {phoneDigitHint(answers.phoneCode || "+91")} (without country code)
+                  </p>
+                )}
               </div>
             )}
 

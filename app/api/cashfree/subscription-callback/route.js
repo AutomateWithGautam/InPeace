@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import axios from "axios";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
-import { sendOnboardingEmail } from "@/libs/emails";
+import Booking from "@/models/Booking";
+import { sendOnboardingEmail, sendPaymentConfirmationEmail } from "@/libs/emails";
 
 function getCashfreeConfig() {
   const env = process.env.CASHFREE_ENVIRONMENT || "TEST";
@@ -28,6 +29,7 @@ function getCashfreeConfig() {
 export async function POST(req) {
   const url = new URL(req.url);
   const subId = url.searchParams.get("sub_id");
+  const bookingId = url.searchParams.get("bookingId");
 
   if (!subId) {
     return NextResponse.redirect(
@@ -58,6 +60,31 @@ export async function POST(req) {
       user.subscriptionStatus = status;
       await user.save();
 
+      if (bookingId) {
+        const booking = await Booking.findByIdAndUpdate(bookingId, {
+          $set: { status: "paid", paymentStatus: "paid", orderId: subId },
+        }, { new: true }).populate("therapist", "firstName lastName");
+
+        try {
+          const therapistName = booking?.therapist
+            ? `${booking.therapist.firstName} ${booking.therapist.lastName}`
+            : "";
+          await sendPaymentConfirmationEmail(
+            user.email,
+            user.name || user.email.split("@")[0],
+            booking?.planName || "Advanced Care",
+            booking?.amount,
+            therapistName
+          );
+        } catch (emailErr) {
+          console.error("Failed to send payment confirmation email:", emailErr.message);
+        }
+
+        return NextResponse.redirect(
+          new URL(`/booking-success?bookingId=${bookingId}`, req.url)
+        );
+      }
+
       try {
         await sendOnboardingEmail(user.email, user.name || user.email.split("@")[0]);
       } catch (emailErr) {
@@ -85,11 +112,22 @@ export async function POST(req) {
     user.subscriptionStatus = status;
     await user.save();
 
+    if (bookingId) {
+      return NextResponse.redirect(
+        new URL(`/booking-success?bookingId=${bookingId}&status=pending`, req.url)
+      );
+    }
+
     return NextResponse.redirect(
       new URL(`/subscription-success?status=pending`, req.url)
     );
   } catch (e) {
     console.error("Subscription callback error:", e.message);
+    if (bookingId) {
+      return NextResponse.redirect(
+        new URL(`/booking-success?bookingId=${bookingId}&status=error`, req.url)
+      );
+    }
     return NextResponse.redirect(
       new URL("/subscription-success?status=error", req.url)
     );

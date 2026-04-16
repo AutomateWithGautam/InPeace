@@ -3,6 +3,7 @@ import { useState } from "react";
 import Head from "next/head";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import { PHONE_COUNTRY_CODES, validatePhone, phoneDigitHint } from "@/lib/therapistSignupConstants";
 
 export default function UserInfo() {
   const [userInfo, setUserInfo] = useState({
@@ -10,10 +11,12 @@ export default function UserInfo() {
     email: "",
     confirmEmail: "",
     password: "",
-    phone: "",
+    phoneCode: "+91",
+    phoneDigits: "",
   });
   const [emailError, setEmailError] = useState(false);
   const [passwordError, setPasswordError] = useState(false);
+  const [phoneError, setPhoneError] = useState("");
   const [termsAgreed, setTermsAgreed] = useState(false);
 
   const handleSubmit = async () => {
@@ -25,8 +28,15 @@ export default function UserInfo() {
       setPasswordError(true);
       return;
     }
+    const phoneErr = validatePhone(userInfo.phoneCode, userInfo.phoneDigits);
+    if (phoneErr) {
+      setPhoneError(phoneErr);
+      return;
+    }
+    setPhoneError("");
 
-    sessionStorage.setItem("userInfo", JSON.stringify(userInfo));
+    const fullPhone = `${userInfo.phoneCode}${userInfo.phoneDigits.replace(/\D/g, "")}`;
+    sessionStorage.setItem("userInfo", JSON.stringify({ ...userInfo, phone: fullPhone }));
 
     const selectedPriceId = sessionStorage.getItem("selectedPriceId");
     const questionnaireAnswers = JSON.parse(
@@ -137,14 +147,42 @@ export default function UserInfo() {
             <label htmlFor="phone" className="block text-gray-700 font-medium mb-2">
               Phone Number
             </label>
-            <input
-              type="tel"
-              id="phone"
-              placeholder="Your phone number"
-              value={userInfo.phone}
-              onChange={(e) => setUserInfo({ ...userInfo, phone: e.target.value })}
-              className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all"
-            />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <select
+                value={userInfo.phoneCode}
+                onChange={(e) => {
+                  setUserInfo({ ...userInfo, phoneCode: e.target.value });
+                  setPhoneError("");
+                }}
+                className="w-full sm:w-40 shrink-0 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all text-sm"
+              >
+                {PHONE_COUNTRY_CODES.map((c) => (
+                  <option key={c.label} value={c.code}>{c.label}</option>
+                ))}
+              </select>
+              <input
+                type="tel"
+                id="phone"
+                inputMode="numeric"
+                placeholder={`Phone number (${phoneDigitHint(userInfo.phoneCode)})`}
+                value={userInfo.phoneDigits}
+                onChange={(e) => {
+                  setUserInfo({ ...userInfo, phoneDigits: e.target.value.replace(/\D/g, "") });
+                  if (phoneError) setPhoneError("");
+                }}
+                className={`w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 transition-all ${
+                  phoneError ? "border-red-500" : "border-gray-300"
+                }`}
+              />
+            </div>
+            {phoneError && (
+              <p className="text-red-500 text-sm mt-1">{phoneError}</p>
+            )}
+            {!phoneError && (
+              <p className="text-gray-400 text-xs mt-1">
+                Expected: {phoneDigitHint(userInfo.phoneCode)} (without country code)
+              </p>
+            )}
           </div>
 
           <div className="mb-6">

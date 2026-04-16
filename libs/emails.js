@@ -210,6 +210,341 @@ export async function sendOnboardingEmail(to, name) {
   return send({ to, subject, html });
 }
 
+export async function sendPaymentConfirmationEmail(to, name, planName, amount, therapistName) {
+  const send = await getSendEmail();
+  if (!send) return;
+
+  const safeName = escapeHtml(name);
+  const safePlan = escapeHtml(planName);
+  const safeTherapist = escapeHtml(therapistName);
+  const subject = `${config.appName} — Payment confirmed`;
+
+  const inner = `
+  ${emailHeader({
+    eyebrow: "Payment confirmed",
+    title: `Thank you, ${safeName}`,
+  })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.65;color:${C.text};">
+        Your <strong style="color:${C.text};">${safePlan}</strong> plan is now active.${safeTherapist ? ` You've been matched with <strong>${safeTherapist}</strong>.` : ""}
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 32px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:16px;border:1px solid ${C.border};">
+          <tr>
+            <td style="padding:22px 24px;">
+              <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:18px;font-weight:600;color:${C.primary};">Your booking details</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                ${bulletRow(`Plan: <strong>${safePlan}</strong>`)}
+                ${amount ? bulletRow(`Amount: <strong>₹${amount}</strong>`) : ""}
+                ${safeTherapist ? bulletRow(`Therapist: <strong>${safeTherapist}</strong>`) : ""}
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px 20px;">
+        <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:${C.muted};">
+          Your next step: book your session using the link below.
+        </p>
+        ${ctaButton(`${siteUrl}/dashboard`, "Book your session")}
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px 28px;">
+        <p style="margin:0;font-family:Georgia,serif;font-size:14px;font-style:italic;color:${C.muted};line-height:1.5;">
+          — The ${escapeHtml(config.appName)} team
+        </p>
+      </td>
+    </tr>
+  </table>`;
+
+  const html = emailShell({
+    preheader: `Payment confirmed for ${safePlan}. Book your therapy session now.`,
+    children: inner,
+  });
+
+  return send({ to, subject, html });
+}
+
+export async function sendWelcomeEmail(to, name, planName, therapistName, bookingLink) {
+  const send = await getSendEmail();
+  if (!send) return;
+
+  const safeName = escapeHtml(name);
+  const safePlan = escapeHtml(planName);
+  const safeTherapist = escapeHtml(therapistName);
+  const subject = `Welcome to ${config.appName} — your ${safePlan} plan is active`;
+
+  const inner = `
+  ${emailHeader({
+    eyebrow: config.appName,
+    title: `Welcome, ${safeName}`,
+  })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.65;color:${C.text};">
+        Your <strong style="color:${C.text};">${safePlan}</strong> plan is active.${safeTherapist ? ` Your therapist is <strong>${safeTherapist}</strong>.` : ""}
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:20px 32px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:16px;border:1px solid ${C.border};">
+          <tr>
+            <td style="padding:22px 24px;">
+              <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:18px;font-weight:600;color:${C.primary};">Book your first session</p>
+              <p style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:${C.muted};">
+                Choose a time that works best for you. You have 3 sessions available this month.
+              </p>
+              ${ctaButton(bookingLink || `${siteUrl}/dashboard`, "Book a session")}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px 20px;">
+        <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:${C.muted};">What's included</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+          ${bulletRow("3 therapy sessions per month")}
+          ${bulletRow("Personalized wellness plan")}
+          ${bulletRow("Coach-moderated async chat")}
+          ${bulletRow("Monthly progress report")}
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px 28px;">
+        <p style="margin:0;font-family:Georgia,serif;font-size:14px;font-style:italic;color:${C.muted};line-height:1.5;">
+          — The ${escapeHtml(config.appName)} team
+        </p>
+      </td>
+    </tr>
+  </table>`;
+
+  const html = emailShell({
+    preheader: `Welcome to ${config.appName} ${safePlan}. Book your first session now.`,
+    children: inner,
+  });
+
+  return send({ to, subject, html });
+}
+
+export async function sendSessionBookedEmail(to, name, therapistName, sessionDate) {
+  const send = await getSendEmail();
+  if (!send) return;
+
+  const safeName = escapeHtml(name);
+  const safeTherapist = escapeHtml(therapistName);
+  const safeDate = escapeHtml(sessionDate || "scheduled");
+  const subject = `${config.appName} — Your session is confirmed`;
+
+  const inner = `
+  ${emailHeader({
+    eyebrow: "Session confirmed",
+    title: `You're all set, ${safeName}`,
+  })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.65;color:${C.text};">
+        Your session with <strong style="color:${C.text};">${safeTherapist}</strong> is confirmed${safeDate !== "scheduled" ? ` for <strong>${safeDate}</strong>` : ""}.
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 32px 20px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:16px;border:1px solid ${C.border};">
+          <tr>
+            <td style="padding:22px 24px;">
+              <p style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;font-weight:600;color:${C.text};">Before your session</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                ${bulletRow("Find a quiet, private space")}
+                ${bulletRow("Test your audio and video")}
+                ${bulletRow("Have water nearby and get comfortable")}
+                ${bulletRow("Jot down anything you'd like to discuss")}
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px 28px;">
+        <p style="margin:0;font-family:Georgia,serif;font-size:14px;font-style:italic;color:${C.muted};line-height:1.5;">
+          We're rooting for you. — The ${escapeHtml(config.appName)} team
+        </p>
+      </td>
+    </tr>
+  </table>`;
+
+  const html = emailShell({
+    preheader: `Your therapy session with ${safeTherapist} is confirmed.`,
+    children: inner,
+  });
+
+  return send({ to, subject, html });
+}
+
+export async function sendPostSessionEmail(to, name, sessionsLeft, rebookLink) {
+  const send = await getSendEmail();
+  if (!send) return;
+
+  const safeName = escapeHtml(name);
+  const subject = `${config.appName} — How was your session?`;
+
+  const inner = `
+  ${emailHeader({
+    eyebrow: "Session complete",
+    title: `Well done, ${safeName}`,
+  })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.65;color:${C.text};">
+        Great job showing up for yourself. Every session is a step forward.
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 32px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:16px;border:1px solid ${C.border};">
+          <tr>
+            <td style="padding:22px 24px;">
+              <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:18px;font-weight:600;color:${C.primary};">Sessions remaining</p>
+              <p style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:24px;font-weight:700;color:${C.text};">
+                ${sessionsLeft != null ? sessionsLeft : "—"} session${sessionsLeft !== 1 ? "s" : ""} left
+              </p>
+              ${sessionsLeft > 0 ? ctaButton(rebookLink || `${siteUrl}/dashboard`, "Book next session") : ""}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px 28px;">
+        <p style="margin:0;font-family:Georgia,serif;font-size:14px;font-style:italic;color:${C.muted};line-height:1.5;">
+          Take care. — The ${escapeHtml(config.appName)} team
+        </p>
+      </td>
+    </tr>
+  </table>`;
+
+  const html = emailShell({
+    preheader: `Your session is complete. You have ${sessionsLeft} session${sessionsLeft !== 1 ? "s" : ""} remaining.`,
+    children: inner,
+  });
+
+  return send({ to, subject, html });
+}
+
+export async function sendPlanEndEmail(to, name, planName) {
+  const send = await getSendEmail();
+  if (!send) return;
+
+  const safeName = escapeHtml(name);
+  const safePlan = escapeHtml(planName);
+  const subject = `${config.appName} — All sessions used`;
+
+  const inner = `
+  ${emailHeader({
+    eyebrow: "Plan update",
+    title: `${safeName}, you've completed all your sessions`,
+  })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.65;color:${C.text};">
+        You've used all sessions in your <strong>${safePlan}</strong> plan. We hope it's been a meaningful experience.
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 32px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:16px;border:1px solid ${C.border};">
+          <tr>
+            <td style="padding:22px 24px;">
+              <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:18px;font-weight:600;color:${C.primary};">Continue your journey</p>
+              <p style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:${C.muted};">
+                Renew your plan or explore other options to keep growing.
+              </p>
+              ${ctaButton(`${siteUrl}/#pricing`, "View plans")}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px 28px;">
+        <p style="margin:0;font-family:Georgia,serif;font-size:14px;font-style:italic;color:${C.muted};line-height:1.5;">
+          We're always here if you need us. — The ${escapeHtml(config.appName)} team
+        </p>
+      </td>
+    </tr>
+  </table>`;
+
+  const html = emailShell({
+    preheader: `All sessions complete. Renew your ${safePlan} plan to continue.`,
+    children: inner,
+  });
+
+  return send({ to, subject, html });
+}
+
+export async function sendRenewalEmail(to, name, planName, amount) {
+  const send = await getSendEmail();
+  if (!send) return;
+
+  const safeName = escapeHtml(name);
+  const safePlan = escapeHtml(planName);
+  const subject = `${config.appName} — Your plan has been renewed`;
+
+  const inner = `
+  ${emailHeader({
+    eyebrow: "Renewal confirmed",
+    title: `Welcome back, ${safeName}`,
+  })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.65;color:${C.text};">
+        Your <strong style="color:${C.text};">${safePlan}</strong> plan has been renewed${amount ? ` — <strong>₹${escapeHtml(String(amount))}</strong> has been charged` : ""}.
+        Your sessions have been refreshed.
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 32px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:16px;border:1px solid ${C.border};">
+          <tr>
+            <td style="padding:22px 24px;">
+              <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:18px;font-weight:600;color:${C.primary};">Your new month</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                ${bulletRow("3 fresh therapy sessions available")}
+                ${bulletRow("Continued access to async chat")}
+                ${bulletRow("Monthly progress report upcoming")}
+              </table>
+              <div style="margin-top:16px;">
+                ${ctaButton(`${siteUrl}/dashboard`, "Book a session")}
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:0 32px 28px;">
+        <p style="margin:0;font-family:Georgia,serif;font-size:14px;font-style:italic;color:${C.muted};line-height:1.5;">
+          — The ${escapeHtml(config.appName)} team
+        </p>
+      </td>
+    </tr>
+  </table>`;
+
+  const html = emailShell({
+    preheader: `Your ${safePlan} plan has been renewed. 3 new sessions are available.`,
+    children: inner,
+  });
+
+  return send({ to, subject, html });
+}
+
 export async function sendPaymentFailureEmail(to, name) {
   const send = await getSendEmail();
   if (!send) return;

@@ -1,0 +1,76 @@
+import mongoose from "mongoose";
+import toJSON from "./plugins/toJSON";
+
+const bookingSchema = mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    therapist: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Therapist",
+      required: true,
+    },
+    planName: {
+      type: String,
+      required: true,
+    },
+    planType: {
+      type: String,
+      enum: ["starter", "advanced"],
+      required: true,
+    },
+    status: {
+      type: String,
+      enum: [
+        "pending_payment",
+        "paid",
+        "session_booked",
+        "session_completed",
+        "completed",
+        "cancelled",
+      ],
+      default: "pending_payment",
+    },
+    sessionsTotal: {
+      type: Number,
+      default: 1,
+    },
+    sessionsUsed: {
+      type: Number,
+      default: 0,
+    },
+    orderId: {
+      type: String,
+    },
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid", "failed"],
+      default: "pending",
+    },
+    calendlyEventUrl: {
+      type: String,
+    },
+    amount: {
+      type: Number,
+    },
+    currency: {
+      type: String,
+      default: "INR",
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: { virtuals: true },
+  }
+);
+
+bookingSchema.plugin(toJSON);
+
+if (mongoose.models.Booking) {
+  delete mongoose.models.Booking;
+}
+
+export default mongoose.model("Booking", bookingSchema);

@@ -8,7 +8,7 @@ import { Fraunces } from "next/font/google";
 import { motion } from "framer-motion";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
-import { COUNTRY_OPTIONS } from "@/lib/therapistSignupConstants";
+import { COUNTRY_OPTIONS, PHONE_COUNTRY_CODES, validatePhone, phoneDigitHint } from "@/lib/therapistSignupConstants";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -35,7 +35,8 @@ export default function TherapistInfo() {
     confirmPassword: "",
     country: "",
     countryOther: "",
-    phone: "",
+    phoneCode: "+91",
+    phoneDigits: "",
     license: "",
     termsAgreed: false,
   });
@@ -46,17 +47,31 @@ export default function TherapistInfo() {
   const [success, setSuccess] = useState(false);
   const [therapistName, setTherapistName] = useState("");
 
-
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem("therapistSignupAnswers");
       if (!raw) return;
       const data = JSON.parse(raw);
+
+      let prefillCode = "+91";
+      let prefillDigits = "";
+      const fullPhone = data.phoneFull ?? data.phone ?? "";
+      if (fullPhone) {
+        const match = PHONE_COUNTRY_CODES.find((c) => fullPhone.startsWith(c.code));
+        if (match) {
+          prefillCode = match.code;
+          prefillDigits = fullPhone.slice(match.code.length).replace(/\D/g, "");
+        } else {
+          prefillDigits = fullPhone.replace(/\D/g, "");
+        }
+      }
+
       setUserInfo((prev) => ({
         ...prev,
         email: data.email ?? prev.email,
         license: data.license ?? prev.license,
-        phone: data.phoneFull ?? data.phone ?? prev.phone,
+        phoneCode: prefillCode,
+        phoneDigits: prefillDigits,
         country: data.country ?? prev.country,
         countryOther: data.countryOther ?? prev.countryOther,
       }));
@@ -111,13 +126,9 @@ export default function TherapistInfo() {
       newErrors.countryOther = "Please specify your country";
     }
 
-    if (!userInfo.phone) {
-      newErrors.phone = "Phone is required";
-    } else {
-      const digitsOnly = userInfo.phone.replace(/\D/g, "");
-      if (digitsOnly.length < 7 || digitsOnly.length > 15) {
-        newErrors.phone = "Enter a valid phone number (7–15 digits)";
-      }
+    {
+      const phoneErr = validatePhone(userInfo.phoneCode, userInfo.phoneDigits);
+      if (phoneErr) newErrors.phone = phoneErr;
     }
 
     if (!userInfo.license) {
@@ -146,7 +157,7 @@ export default function TherapistInfo() {
         lastName: questionnaire.lastName || "",
         email: userInfo.email,
         password: userInfo.password,
-        phone: userInfo.phone,
+        phone: `${userInfo.phoneCode}${userInfo.phoneDigits.replace(/\D/g, "")}`,
         country: userInfo.country === "Other" ? userInfo.countryOther : userInfo.country,
         countryOther: userInfo.country === "Other" ? userInfo.countryOther : undefined,
         license: userInfo.license,
@@ -490,16 +501,50 @@ export default function TherapistInfo() {
             </div>
           )}
 
-          <Field
-            id="phone"
-            label="Mobile phone"
-            type="tel"
-            value={userInfo.phone}
-            onChange={(e) =>
-              setUserInfo({ ...userInfo, phone: e.target.value })
-            }
-            error={errors.phone}
-          />
+          <div className="mb-6">
+            <label htmlFor="phone" className="mb-2 block text-sm font-medium text-[#1e2d2a]">
+              Mobile phone
+            </label>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="relative shrink-0 sm:w-44">
+                <select
+                  id="phoneCode"
+                  value={userInfo.phoneCode}
+                  onChange={(e) =>
+                    setUserInfo({ ...userInfo, phoneCode: e.target.value })
+                  }
+                  className={`${inputClass(false)} appearance-none pr-10 text-sm`}
+                >
+                  {PHONE_COUNTRY_CODES.map((c) => (
+                    <option key={c.label} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-emerald-800/50" aria-hidden>▾</span>
+              </div>
+              <input
+                id="phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                value={userInfo.phoneDigits}
+                onChange={(e) =>
+                  setUserInfo({ ...userInfo, phoneDigits: e.target.value.replace(/\D/g, "") })
+                }
+                className={inputClass(errors.phone)}
+                placeholder={`Phone number (${phoneDigitHint(userInfo.phoneCode)})`}
+              />
+            </div>
+            {errors.phone && (
+              <p className="mt-1.5 text-xs text-red-500">{errors.phone}</p>
+            )}
+            {!errors.phone && (
+              <p className="mt-1.5 text-[11px] text-[#5c6e6a]/45">
+                Expected: {phoneDigitHint(userInfo.phoneCode)} (without country code)
+              </p>
+            )}
+          </div>
           <Field
             id="license"
             label="Professional license number"
