@@ -102,7 +102,7 @@ const config = {
     main: themes["light"]["primary"],
   },
   auth: {
-    loginUrl: "/api/auth/signin",
+    loginUrl: "/signin",
     callbackUrl: "/dashboard",
   },
 };

@@ -79,7 +79,9 @@ export const authOptions = {
     },
   },
   pages: {
-    signIn: "/api/auth/signin",
+    signIn: "/signin",
+    // Expired or invalid magic links land back on the sign-in page with ?error=…
+    error: "/signin",
   },
   session: { strategy: "jwt" },
   debug: process.env.NODE_ENV === "development",

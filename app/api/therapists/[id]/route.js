@@ -20,7 +20,8 @@ export async function GET(_req, { params }) {
       _id: id,
       status: "approved",
     })
-      .select("-password -email")
+      // Public endpoint: never expose login or contact details.
+      .select("-password -email -phone -__v")
       .lean();
 
     if (!therapist) {

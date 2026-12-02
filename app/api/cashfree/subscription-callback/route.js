@@ -112,6 +112,25 @@ export async function POST(req) {
     user.subscriptionStatus = status;
     await user.save();
 
+    if (status === "CANCELLED" || status === "EXPIRED" || status === "FAILED") {
+      if (bookingId) {
+        await Booking.findByIdAndUpdate(bookingId, {
+          $set: { paymentStatus: "failed", status: "cancelled" },
+        });
+      }
+
+      const failParams = new URLSearchParams({
+        reason: "cancelled",
+        plan: user.planName || "Advanced Care",
+        ...(bookingId && { bookingId }),
+        ...(subId && { order_id: subId }),
+      });
+
+      return NextResponse.redirect(
+        new URL(`/payment-failed?${failParams.toString()}`, req.url)
+      );
+    }
+
     if (bookingId) {
       return NextResponse.redirect(
         new URL(`/booking-success?bookingId=${bookingId}&status=pending`, req.url)
@@ -123,13 +142,15 @@ export async function POST(req) {
     );
   } catch (e) {
     console.error("Subscription callback error:", e.message);
-    if (bookingId) {
-      return NextResponse.redirect(
-        new URL(`/booking-success?bookingId=${bookingId}&status=error`, req.url)
-      );
-    }
+
+    const failParams = new URLSearchParams({
+      reason: "default",
+      ...(bookingId && { bookingId }),
+      ...(subId && { order_id: subId }),
+    });
+
     return NextResponse.redirect(
-      new URL("/subscription-success?status=error", req.url)
+      new URL(`/payment-failed?${failParams.toString()}`, req.url)
     );
   }
 }

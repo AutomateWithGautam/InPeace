@@ -9,6 +9,7 @@ import { load } from "@cashfreepayments/cashfree-js";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import config from "@/config";
+import { bookingHeaders, saveBookingToken, getBookingToken } from "@/lib/bookingToken";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
@@ -20,6 +21,7 @@ export default function ConfirmBooking() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [planName, setPlanName] = useState("");
+  const [pendingBookingId, setPendingBookingId] = useState(null);
 
   useEffect(() => {
     const therapistId = sessionStorage.getItem("selectedTherapistId");
@@ -45,6 +47,30 @@ export default function ConfirmBooking() {
       }
     })();
   }, [router]);
+
+  useEffect(() => {
+    if (!pendingBookingId) return;
+
+    const checkBookingOnReturn = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch(`/api/bookings/${pendingBookingId}`, { headers: bookingHeaders(pendingBookingId) });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (data.paymentStatus === "paid") {
+          router.push(`/booking-success?bookingId=${pendingBookingId}`);
+        } else if (data.paymentStatus === "failed" || data.status === "cancelled") {
+          router.push(`/payment-failed?bookingId=${pendingBookingId}&plan=${encodeURIComponent(planName || "")}&reason=declined`);
+        } else {
+          router.push(`/payment-failed?bookingId=${pendingBookingId}&plan=${encodeURIComponent(planName || "")}&reason=default`);
+        }
+      } catch { /* ignore */ }
+    };
+
+    document.addEventListener("visibilitychange", checkBookingOnReturn);
+    return () => document.removeEventListener("visibilitychange", checkBookingOnReturn);
+  }, [pendingBookingId, planName, router]);
 
   const plan = config.stripe.plans.find((p) => p.name === planName);
   const isStarter = planName === "Starter Care";
@@ -92,8 +118,9 @@ export default function ConfirmBooking() {
         throw new Error(err.error || "Failed to create booking");
       }
 
-      const { bookingId } = await bookingRes.json();
+      const { bookingId, bookingToken } = await bookingRes.json();
       sessionStorage.setItem("bookingId", bookingId);
+      saveBookingToken(bookingId, bookingToken);
 
       const checkoutRes = await fetch("/api/cashfree/create-checkout", {
         method: "POST",
@@ -103,6 +130,7 @@ export default function ConfirmBooking() {
           userInfo: { email, phone: fullPhone },
           questionnaireAnswers,
           bookingId,
+          bookingToken: getBookingToken(bookingId),
         }),
       });
 
@@ -113,6 +141,7 @@ export default function ConfirmBooking() {
       const data = await checkoutRes.json();
 
       if (data.type === "subscription") {
+        setPendingBookingId(bookingId);
         const cashfreeEnv =
           process.env.NEXT_PUBLIC_CASHFREE_ENVIRONMENT === "PRODUCTION"
             ? "production"
@@ -120,8 +149,9 @@ export default function ConfirmBooking() {
         const cashfree = await load({ mode: cashfreeEnv });
         await cashfree.subscriptionsCheckout({
           subsSessionId: data.subscriptionSessionId,
-          redirectTarget: "_self",
+          redirectTarget: "_blank",
         });
+        setSubmitting(false);
       } else if (data.url) {
         window.location.href = data.url;
       }

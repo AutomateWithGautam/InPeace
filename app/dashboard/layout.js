@@ -2,14 +2,17 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/libs/next-auth";
 
+// Any signed-in client can open their dashboard — the page itself shows what
+// their plan includes. Therapists have their own dashboard.
 export default async function LayoutPrivate({ children }) {
   const session = await getServerSession(authOptions);
 
-  console.log("🔄 Session in LayoutPrivate:", session);
+  if (!session?.user) {
+    redirect("/signin?callbackUrl=/dashboard");
+  }
 
-  if (!session || !session.user?.hasAccess) {
-    console.log("🚨 No valid session found! Redirecting to login...");
-    redirect("/api/auth/signin");
+  if (session.user.role === "therapist") {
+    redirect("/therapist-dashboard");
   }
 
   return <>{children}</>;

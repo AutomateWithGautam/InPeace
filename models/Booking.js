@@ -60,6 +60,25 @@ const bookingSchema = mongoose.Schema(
       type: String,
       default: "INR",
     },
+    // SHA-256 of the per-booking secret handed to the browser at creation.
+    // Lets guest-checkout pages read/update their own booking before sign-in.
+    accessTokenHash: {
+      type: String,
+      select: false,
+      private: true,
+    },
+    // Written by the therapist after each session; shown on the client dashboard.
+    sessionNotes: {
+      type: [
+        {
+          sessionDate: { type: Date },
+          summary: { type: String, trim: true, maxlength: 2000 },
+          homework: { type: String, trim: true, maxlength: 1000 },
+          createdAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,

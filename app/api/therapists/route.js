@@ -15,7 +15,8 @@ export async function GET(req) {
     if (language) filter.language = language;
 
     const therapists = await Therapist.find(filter)
-      .select("-password -email")
+      // Public endpoint: never expose login or contact details.
+      .select("-password -email -phone -__v")
       .sort({ createdAt: -1 })
       .lean();
 

@@ -5,39 +5,41 @@ import { useSearchParams } from "next/navigation";
 import { Fraunces } from "next/font/google";
 import { motion } from "framer-motion";
 import Link from "next/link";
+
 import config from "@/config";
+import { bookingHeaders } from "@/lib/bookingToken";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
 
-function FloatingOrb({ className }) {
-  return <div className={`pointer-events-none absolute rounded-full blur-3xl ${className}`} aria-hidden />;
-}
+const HERO_IMAGE =
+  "https://cdn.prod.website-files.com/621d41df6da9f0dcc7cb5eeb/6266d99431ba210c83cb3656_pablo-online-meeting.png";
+
+
+const stagger = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.1, delayChildren: 0.45 } },
+};
+const fadeUp = {
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } },
+};
 
 function ConfirmedContent() {
   const searchParams = useSearchParams();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const bookingId = searchParams.get("bookingId") || (typeof window !== "undefined" ? sessionStorage.getItem("bookingId") : null);
+  const bookingId =
+    searchParams.get("bookingId") ||
+    (typeof window !== "undefined" ? sessionStorage.getItem("bookingId") : null);
 
   useEffect(() => {
-    if (!bookingId) {
-      setLoading(false);
-      return;
-    }
-
+    if (!bookingId) { setLoading(false); return; }
     (async () => {
       try {
-        const res = await fetch(`/api/bookings/${bookingId}`);
-        if (res.ok) {
-          const data = await res.json();
-          setBooking(data);
-        }
-      } catch {
-        /* ignore */
-      } finally {
-        setLoading(false);
-      }
+        const res = await fetch(`/api/bookings/${bookingId}`, { headers: bookingHeaders(bookingId) });
+        if (res.ok) setBooking(await res.json());
+      } catch { /* ignore */ } finally { setLoading(false); }
     })();
   }, [bookingId]);
 
@@ -45,6 +47,7 @@ function ConfirmedContent() {
   const isAdvanced = booking?.planType === "advanced";
   const sessionsLeft = (booking?.sessionsTotal || 1) - (booking?.sessionsUsed || 0) - 1;
   const initial = (therapist?.firstName?.charAt(0) || "T").toUpperCase();
+  const fullName = therapist ? `${therapist.firstName} ${therapist.lastName}` : "";
 
   if (loading) {
     return (
@@ -55,120 +58,177 @@ function ConfirmedContent() {
   }
 
   const starterSteps = [
-    "You'll receive a session reminder email",
-    "Join on time via the link in your confirmation",
-    "After your session, we'll send a follow-up with tips",
+    { icon: "mail", text: "You'll receive a session reminder email" },
+    { icon: "clock", text: "Join on time via the link in your calendar invite" },
+    { icon: "doc", text: "After your session, we'll send tips & next steps" },
   ];
-
   const advancedSteps = [
-    `You have ${sessionsLeft > 0 ? sessionsLeft : 0} more session${sessionsLeft !== 1 ? "s" : ""} this month`,
-    "Book your next session anytime from your dashboard",
-    "Monthly progress reports will be shared with you",
+    { icon: "calendar", text: `You have ${Math.max(sessionsLeft, 0)} more session${sessionsLeft !== 1 ? "s" : ""} remaining this month` },
+    { icon: "clock", text: "Book your next session anytime — no rush" },
+    { icon: "chart", text: "Monthly progress reports will be shared with you" },
   ];
-
   const steps = isAdvanced ? advancedSteps : starterSteps;
 
-  return (
-    <div className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-4 py-8">
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(165deg,#f7faf8_0%,#f0f5f3_40%,#eef4f8_100%)]" aria-hidden />
-      <FloatingOrb className="-right-24 top-0 h-[26rem] w-[26rem] bg-emerald-200/40" />
-      <FloatingOrb className="-left-16 top-1/3 h-72 w-72 bg-sky-200/30" />
-      <FloatingOrb className="bottom-10 left-1/2 h-64 w-64 bg-teal-100/50" />
+  const icons = {
+    mail: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>,
+    clock: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
+    doc: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>,
+    calendar: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+    chart: <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>,
+  };
 
-      <motion.div
-        initial={{ opacity: 0, y: 40, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-[440px]"
-      >
-        <div className="rounded-3xl border border-emerald-100 bg-white/85 shadow-[0_25px_60px_-15px_rgba(30,60,50,0.2)] ring-1 ring-white/70 backdrop-blur-xl">
-          {/* Header */}
-          <div className="px-7 pt-8 pb-2 text-center sm:px-8">
+  return (
+    <div className="relative min-h-[100dvh] bg-[#f4f7f5]">
+      {/* Hero section with illustration */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#1a2b28] via-[#22403a] to-[#1e3530]">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(16,185,129,0.15),transparent_60%)]" aria-hidden />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,rgba(20,184,166,0.1),transparent_60%)]" aria-hidden />
+
+        <div className="relative mx-auto max-w-5xl px-6 py-8 sm:py-10 md:py-12">
+          {/* Illustration — absolutely positioned on the right, doesn't affect height */}
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-none absolute -bottom-10 right-0 hidden md:block lg:right-4"
+          >
+            <img
+              src={HERO_IMAGE}
+              alt="Online therapy session"
+              className="h-auto w-[380px] drop-shadow-2xl lg:w-[460px] xl:w-[520px]"
+            />
+          </motion.div>
+
+          {/* Left text */}
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 max-w-md text-center md:text-left"
+          >
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.15 }}
-              className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 shadow-lg shadow-emerald-900/10 ring-[3px] ring-emerald-200/40"
+              transition={{ type: "spring", stiffness: 200, damping: 16, delay: 0.15 }}
+              className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/20 ring-[3px] ring-emerald-400/20 md:mx-0"
             >
-              <svg className="h-8 w-8 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /><polyline points="9 16 11 18 15 14" /></svg>
+              <motion.svg
+                viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"
+                className="h-6 w-6 text-emerald-400"
+              >
+                <motion.path
+                  d="M5 13l4 4L19 7"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.5, delay: 0.5 }}
+                />
+              </motion.svg>
             </motion.div>
 
-            <h1 className={`${display.className} text-xl font-semibold tracking-tight text-[#1e2d2a]`}>
-              Session booked!
+            <h1 className={`${display.className} text-[1.75rem] font-semibold tracking-tight text-white sm:text-[2rem] lg:text-[2.25rem]`}>
+              You&apos;re all set!
             </h1>
-            <p className="mt-1.5 text-[13px] text-[#3d4f4c]/65 leading-relaxed">
+            <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-white/60 md:mx-0">
               {isAdvanced
-                ? `Your first session with ${therapist?.firstName || "your therapist"} is confirmed.`
-                : `Your 40-min session with ${therapist?.firstName || "your therapist"} is confirmed.`}
+                ? `Your first session with ${therapist?.firstName || "your therapist"} is confirmed. We can't wait for you to begin.`
+                : `Your 40-minute session with ${therapist?.firstName || "your therapist"} is confirmed. We can't wait for you to begin.`}
             </p>
-          </div>
-
-          {/* Therapist card */}
-          {therapist && (
-            <div className="mx-7 mt-4 flex items-center gap-4 rounded-2xl bg-emerald-50/50 border border-emerald-100/60 p-4 sm:mx-8">
-              {therapist.photo ? (
-                <img src={therapist.photo} alt={`${therapist.firstName} ${therapist.lastName}`} className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-md" />
-              ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-lg font-bold text-emerald-700 shadow-md">
-                  {initial}
-                </div>
-              )}
-              <div>
-                <p className="font-semibold text-sm text-[#1e2d2a]">{therapist.firstName} {therapist.lastName}</p>
-                <p className="text-xs text-[#5c6e6a]/60">{booking?.planName}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Next steps */}
-          <div className="px-7 pb-7 pt-5 sm:px-8 sm:pb-8">
-            <div className="mb-3 h-px bg-emerald-900/[0.06]" />
-            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-900/40">
-              What happens next
-            </p>
-            <ol className="space-y-2.5">
-              {steps.map((text, i) => (
-                <li key={i} className="flex items-start gap-2.5">
-                  <span className="flex h-[1.3rem] w-[1.3rem] shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[9px] font-bold text-white mt-0.5">
-                    {i + 1}
-                  </span>
-                  <span className="text-[13px] leading-snug text-[#1e2d2a]/80">{text}</span>
-                </li>
-              ))}
-            </ol>
-
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-              <Link
-                href="/dashboard"
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#243834] to-[#1a2b28] px-5 py-3 text-[13px] font-semibold text-white shadow-lg shadow-emerald-900/20 ring-1 ring-white/15 transition-all hover:shadow-xl"
-              >
-                Go to Dashboard
-              </Link>
-              <Link
-                href="/"
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-[13px] font-semibold text-[#3d4f4c] ring-1 ring-emerald-900/[0.08] transition-all hover:bg-emerald-50"
-              >
-                Go Home
-              </Link>
-            </div>
-          </div>
+          </motion.div>
         </div>
+      </div>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1 }}
-          className="mt-4 text-center text-[11px] text-[#5c6e6a]/55"
+      {/* Card */}
+      <div className="relative z-10 mx-auto -mt-6 max-w-[480px] px-4 pb-10">
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
         >
-          Questions?{" "}
-          <a
-            href={`mailto:${config.resend.supportEmail}`}
-            className="text-emerald-700/80 underline decoration-emerald-700/15 underline-offset-2"
-          >
-            {config.resend.supportEmail}
-          </a>
-        </motion.p>
-      </motion.div>
+          <div className="overflow-hidden rounded-[1.5rem] border border-white/70 bg-white shadow-[0_20px_60px_-12px_rgba(20,50,40,0.18)] ring-1 ring-black/[0.03]">
+            <div className="px-7 pt-7 pb-8 sm:px-8">
+
+              {/* Therapist card */}
+              {therapist && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.5, duration: 0.4 }}
+                  className="mb-6"
+                >
+                  <div className="flex items-center gap-4 rounded-2xl border border-emerald-100/60 bg-gradient-to-r from-emerald-50/50 to-teal-50/30 p-4">
+                    {therapist.photo ? (
+                      <img src={therapist.photo} alt={fullName} className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-xl object-cover shadow-md ring-2 ring-white" />
+                    ) : (
+                      <div className="flex h-[3.25rem] w-[3.25rem] shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-200 to-teal-100 text-lg font-bold text-emerald-800 shadow-md ring-2 ring-white">
+                        {initial}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold text-[#1e2d2a]">{fullName}</p>
+                      <p className="mt-0.5 text-[12px] text-[#5c6e6a]/55">Your therapist</p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-600/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                      {booking?.planName || "Active"}
+                    </span>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Steps */}
+              <motion.div variants={stagger} initial="hidden" animate="show">
+                <motion.p variants={fadeUp} className="mb-3.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#1e2d2a]/30">
+                  What happens next
+                </motion.p>
+
+                <div className="space-y-2.5">
+                  {steps.map((step, i) => (
+                    <motion.div
+                      key={i}
+                      variants={fadeUp}
+                      className="flex items-start gap-3 rounded-xl border border-[#e8eeea] bg-[#fafcfb] px-4 py-3.5 transition-colors hover:border-emerald-200 hover:bg-emerald-50/40"
+                    >
+                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100/80 text-emerald-600">
+                        {icons[step.icon]}
+                      </div>
+                      <span className="pt-0.5 text-[13px] leading-snug text-[#1e2d2a]/75">{step.text}</span>
+                    </motion.div>
+                  ))}
+                </div>
+
+                {/* Trust badges */}
+                <motion.div
+                  variants={fadeUp}
+                  className="mt-5 flex items-center justify-center gap-6 rounded-xl border border-[#e8eeea] bg-[#fafcfb] px-4 py-3"
+                >
+                  {[
+                    { icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>, label: "Private" },
+                    { icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>, label: "Secure" },
+                    { icon: <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>, label: "Confidential" },
+                  ].map((b) => (
+                    <span key={b.label} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700/45">
+                      {b.icon} {b.label}
+                    </span>
+                  ))}
+                </motion.div>
+
+                {/* CTA */}
+                <motion.div variants={fadeUp} className="mt-6">
+                  <Link
+                    href="/"
+                    className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-b from-[#243834] to-[#1a2b28] px-5 py-3.5 text-[14px] font-bold tracking-[0.02em] text-white shadow-[0_4px_16px_-3px_rgba(26,43,40,0.45)] ring-1 ring-white/10 transition-all hover:from-[#2d4540] hover:to-[#1f3330] hover:shadow-[0_8px_28px_-4px_rgba(26,43,40,0.45)]"
+                  >
+                    <span className="absolute inset-0 translate-x-[-110%] bg-gradient-to-r from-transparent via-white/[0.07] to-transparent transition-transform duration-[600ms] ease-out group-hover:translate-x-[110%]" />
+                    <span className="relative">Back to {config.appName}</span>
+                  </Link>
+                </motion.div>
+              </motion.div>
+            </div>
+          </div>
+
+        </motion.div>
+      </div>
     </div>
   );
 }
@@ -177,7 +237,7 @@ export default function BookingConfirmed() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[100dvh] items-center justify-center">
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[#f4f7f5]">
           <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-200 border-t-emerald-600" />
         </div>
       }
