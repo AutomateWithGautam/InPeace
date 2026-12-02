@@ -3,7 +3,6 @@
 import { Suspense, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import config from "@/config";

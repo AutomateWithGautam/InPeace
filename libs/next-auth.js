@@ -152,6 +152,6 @@ export const authOptions = {
   debug: process.env.NODE_ENV === "development",
   theme: {
     brandColor: config.colors.main,
-    logo: `https://${config.domainName}/logoAndName.png`,
+    logo: `https://${config.domainName}/icon.png`,
   },
 };

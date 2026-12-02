@@ -92,7 +92,7 @@ export default function TherapistSignIn() {
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white shadow-[0_2px_8px_rgba(0,0,0,0.12)] ring-1 ring-black/8">
               <Image
-                src="/icon.png"
+                src="/logo.svg"
                 alt=""
                 className="h-7 w-7"
                 width={28}
