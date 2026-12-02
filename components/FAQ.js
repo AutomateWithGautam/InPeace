@@ -7,60 +7,86 @@ const faqList = [
     question: "What is Reliefy?",
     answer: (
       <div className="space-y-2 leading-relaxed">
-        Reliefy is dedicated to making mental health support accessible and affordable for everyone. Our 100% online platform connects individuals with professional therapists, ensuring help is always within reach. Whether you need guidance through life’s challenges or just someone to talk to, Reliefy bridges the gap between those seeking support and those ready to provide it.
+        Reliefy makes mental health support affordable and easy to reach, 100% online. You can talk one-to-one with a
+        verified therapist, join a private, moderated community, and use daily tools on your dashboard (mood check-ins,
+        guided habits and an AI wellness companion) between sessions.
       </div>
     ),
   },
   {
-    question: "What does community chat support mean?",
+    question: "How do therapy sessions work?",
     answer: (
       <div className="space-y-2 leading-relaxed">
-        Community chat support gives you access to a safe, moderated space where you can talk openly about mental health with others who may be going through similar experiences. Conversations are peer-led and moderated to keep the space supportive and respectful.
-        <br /><br />
-        This chat is meant for support and connection. It is not a replacement for professional therapy or crisis care.
+        <p>Sessions are private, 40-minute video calls on Google Meet. Here&apos;s how it goes:</p>
+        <ol className="list-decimal list-inside space-y-1">
+          <li>Choose a plan and answer a short questionnaire.</li>
+          <li>Pick a therapist whose profile fits you.</li>
+          <li>Pay securely, then choose a time on your therapist&apos;s calendar.</li>
+          <li>You get a private Google Meet link for your session.</li>
+        </ol>
+        <p>After each session your therapist shares a short summary and next steps on your dashboard.</p>
       </div>
     ),
   },
   {
-    question: "Who will be helping me ?",
+    question: "Who are the therapists?",
     answer: (
       <div className="space-y-2 leading-relaxed">
-        After you sign up, we will match you to an available therapist who fits your objectives, preferences, and the type of issues you are dealing with.
+        Every therapist applies to join and we check their qualifications and licence before their profile goes live.
+        You can read each therapist&apos;s profile (specialties, languages, experience and who they work with) and
+        choose the one who feels right for you.
+      </div>
+    ),
+  },
+  {
+    question: "What is the community?",
+    answer: (
+      <div className="space-y-2 leading-relaxed">
+        A safe, moderated space to talk openly with people going through similar things. You can use a nickname.
+        It&apos;s included with Community Care and Advanced Care. It&apos;s for support and connection, and it isn&apos;t
+        a replacement for therapy or crisis care.
+      </div>
+    ),
+  },
+  {
+    question: "Is my information private?",
+    answer: (
+      <div className="space-y-2 leading-relaxed">
+        Yes. Your sessions are private between you and your therapist, and we never sell your data. Your therapist only
+        sees your daily check-ins if you choose to share them, and you can switch that off at any time. Read our{" "}
+        <a href="/privacy-policy" className="font-medium text-emerald-800 underline">Privacy Policy</a> for details.
+      </div>
+    ),
+  },
+  {
+    question: "Can I cancel my subscription?",
+    answer: (
+      <div className="space-y-2 leading-relaxed">
+        Yes, anytime from your dashboard. Your plan stays active until the end of the period you&apos;ve paid for, and
+        you won&apos;t be charged again.
       </div>
     ),
   },
   {
     question: "Can I get a refund?",
-    answer: <p>Yes! You can request a refund within 7 days of your purchase. Reach out by email.</p>,
-  },
-  {
-    question: "I signed up. How long until I'm matched with a therapist?",
     answer: (
       <div className="space-y-2 leading-relaxed">
-        The matching process can take a few hours or a few days, depending on therapist availability.
+        For therapy sessions, yes: if you cancel at least 24 hours before your session, if your therapist doesn&apos;t
+        attend, or if a technical problem stops the session from happening. Completed or missed sessions and community
+        membership aren&apos;t refundable. Email{" "}
+        <a href="mailto:support@reliefy.life" className="font-medium text-emerald-800 underline">support@reliefy.life</a>{" "}
+        with your order details. See the full{" "}
+        <a href="/Refund-Policy" className="font-medium text-emerald-800 underline">Refund Policy</a>.
       </div>
     ),
   },
   {
-    question: "How will I communicate with my therapist?",
+    question: "What if I'm in crisis?",
     answer: (
       <div className="space-y-2 leading-relaxed">
-        <p>You can get therapy in four ways:</p>
-        <ul className="list-disc list-inside space-y-1">
-          <li>
-            <strong>Exchanging messages:</strong> Chat privately with your therapist through text.
-          </li>
-          <li>
-            <strong>Chatting live:</strong> Have real-time conversations via chat.
-          </li>
-          <li>
-            <strong>Speaking over the phone:</strong> Connect with your therapist through voice calls.
-          </li>
-          <li>
-            <strong>Video conferencing:</strong> Have face-to-face therapy sessions over video.
-          </li>
-        </ul>
-        <p>You can use different ways at different times as you wish, based on your needs, availability, and convenience.</p>
+        Reliefy isn&apos;t an emergency service. If you&apos;re in danger or thinking about suicide, please call
+        Tele-MANAS on <a href="tel:14416" className="font-semibold text-emerald-800 underline">14416</a> (free, 24×7) or
+        the emergency number <a href="tel:112" className="font-semibold text-emerald-800 underline">112</a> right away.
       </div>
     ),
   },
@@ -125,7 +151,7 @@ const FAQ = () => {
         aria-hidden
       />
       <div className="relative z-10 mx-auto max-w-6xl px-6 py-24 sm:px-8">
-        <div className="mb-14 text-center md:mb-16 md:text-left">
+        <div className="mx-auto mb-12 max-w-3xl text-center md:mb-14">
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-900/50">
             FAQ
           </p>

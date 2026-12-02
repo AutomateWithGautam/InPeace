@@ -13,8 +13,8 @@ const communityPlan = config.stripe.plans.find(
   (p) => p.name === "Community Care"
 );
 
-const HERO_IMAGE =
-  "https://www.mrporter.com/content/images/cms/ycm/resource/blob/17440142/a8de9f1b9b8fe02b9b7fb0bdb20b42f2/16-9-jpg-data.jpg/w1500_q80.jpg";
+// Hosted in /public (no third-party hotlinks).
+const HERO_IMAGE = "/booking-confirmed-illustration.png";
 
 const Hero = () => {
   const subscriptionLine =
@@ -69,19 +69,15 @@ const Hero = () => {
         </div>
 
         <div className="relative w-full max-w-lg flex-1 lg:max-w-none">
-          <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[2rem] shadow-[0_25px_60px_-15px_rgba(30,60,50,0.18)] ring-1 ring-emerald-900/5 sm:aspect-[4/3] lg:aspect-[5/4]">
+          <div className="relative aspect-[5/4] w-full overflow-hidden rounded-[2rem] bg-white shadow-[0_25px_60px_-15px_rgba(30,60,50,0.18)] ring-1 ring-emerald-900/5 sm:aspect-[4/3] lg:aspect-[5/4]">
             <Image
               src={HERO_IMAGE}
-              alt="Person having a supportive video conversation with a therapist on a laptop, representing online mental health care"
-              className="h-full w-full object-cover object-center"
+              alt="Illustration of a therapist helping someone untangle their thoughts"
+              className="h-full w-full object-contain p-4 sm:p-6"
               priority
-              width={1400}
-              height={1120}
+              width={1024}
+              height={670}
               sizes="(max-width: 1024px) 100vw, 50vw"
-            />
-            <div
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-emerald-950/25 via-emerald-900/[0.07] to-transparent"
-              aria-hidden
             />
           </div>
           <div className="mt-4 flex items-center justify-center gap-2 text-center lg:justify-start lg:text-left">

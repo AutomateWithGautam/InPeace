@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import config from "@/config";
 
-const CONTACT_EMAIL = "gautamkhattri07@gmail.com";
+const CONTACT_EMAIL = config.resend.supportEmail;
 
 export default function Contact() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
@@ -152,8 +152,9 @@ export default function Contact() {
             <h2 className="font-bold text-lg mb-1">Important Note</h2>
             <p className="text-gray-600">
               {config.appName} does not provide emergency mental health
-              services. If you are in crisis or immediate danger, please contact
-              your local emergency services or a crisis helpline.
+              services. If you are in crisis or immediate danger, call Tele-MANAS{" "}
+              <a href="tel:14416" className="font-semibold underline">14416</a> (free, 24×7) or{" "}
+              <a href="tel:112" className="font-semibold underline">112</a>.
             </p>
           </div>
         </div>
