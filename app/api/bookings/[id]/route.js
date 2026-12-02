@@ -6,7 +6,7 @@ import { canAccessBooking } from "@/libs/bookingAccess";
 
 // Fields a client page may read. Never includes the user's contact details or the token hash.
 const PUBLIC_FIELDS =
-  "therapist planName planType status sessionsTotal sessionsUsed paymentStatus calendlyEventUrl amount currency createdAt";
+  "therapist planName planType status sessionsTotal sessionsUsed paymentStatus calendlyEventUrl amount currency createdAt accessEndsAt";
 
 const THERAPIST_FIELDS =
   "firstName lastName photo calendly specialties therapyTypes clientFocus language availability yearsOfExperience bio";
@@ -15,6 +15,7 @@ function canSchedule(booking) {
   return (
     booking.paymentStatus === "paid" &&
     booking.status !== "cancelled" &&
+    (!booking.accessEndsAt || new Date(booking.accessEndsAt) > new Date()) &&
     (booking.sessionsUsed || 0) < (booking.sessionsTotal || 0)
   );
 }
@@ -80,6 +81,8 @@ export async function PATCH(req, { params }) {
         _id: booking._id,
         paymentStatus: "paid",
         status: { $ne: "cancelled" },
+        // A cancelled plan's sessions can be used until its paid period ends.
+        $or: [{ accessEndsAt: null }, { accessEndsAt: { $gt: new Date() } }],
         $expr: { $lt: ["$sessionsUsed", "$sessionsTotal"] },
       },
       { $set: { status: "session_booked", ...(calendlyEventUrl && { calendlyEventUrl }) }, $inc: { sessionsUsed: 1 } },

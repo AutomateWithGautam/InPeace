@@ -30,9 +30,10 @@ const config = {
         isSubscription: true,
         subscriptionInterval: "MONTH",
         features: [
-          { name: "Private, anonymous, moderated community" },
+          { name: "Private, moderated community (use a nickname)" },
           { name: "Topic-based support channels" },
-          { name: "Book 1:1 sessions anytime" },
+          { name: "Daily mood check-ins on your dashboard" },
+          { name: "Add a 1:1 therapist session whenever you're ready" },
         ],
       },
       {
@@ -49,11 +50,11 @@ const config = {
         priceAnchor: 2000,
         features: [
           {
-            name: "1 session (40 min)",
+            name: "1 private session (40 min) on Google Meet",
           },
-          { name: "Post-session email with tips & next steps" },
-          { name: "Free mental health guide" },
-          { name: "No ongoing chat access" },
+          { name: "Pick a time that suits you" },
+          { name: "Session summary & next steps from your therapist" },
+          { name: "Daily mood check-ins on your dashboard" },
         ],
       },
       {
@@ -67,16 +68,20 @@ const config = {
         subscriptionInterval: "MONTH",
         features: [
           {
-            name: "3 sessions/month",
+            name: "3 private sessions/month (40 min) on Google Meet",
           },
-          { name: "Personalized Wellness Plan" },
-          { name: "Coach-moderated chat (non-crisis, async)" },
-          { name: "Extra support sessions (scheduled)" },
-          { name: "Access to private support community" },
-          { name: "Monthly progress report" },
+          { name: "Same therapist every month" },
+          { name: "Summary & next steps after every session" },
+          { name: "Mood tracking to spot patterns between sessions" },
+          { name: "Access to the private support community" },
+          { name: "Cancel anytime from your dashboard" },
         ],
       },
     ],
+  },
+  payouts: {
+    // Reliefy keeps this share of every therapy payment; the rest is owed to the therapist.
+    platformFeePercent: 10,
   },
   resend: {
     // REQUIRED — Email 'From' field to be used when sending magic login links

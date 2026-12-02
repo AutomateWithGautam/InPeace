@@ -1,0 +1,55 @@
+import { NextResponse } from "next/server";
+import mongoose from "mongoose";
+import connectMongo from "@/libs/mongoose";
+import { getTherapistId } from "@/libs/requireTherapist";
+import Earning from "@/models/Earning";
+import config from "@/config";
+
+export const dynamic = "force-dynamic";
+
+// The signed-in therapist's own payout ledger: what's owed, what's been paid out.
+export async function GET() {
+  const therapistId = await getTherapistId();
+  if (!therapistId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    await connectMongo();
+    const tid = new mongoose.Types.ObjectId(therapistId);
+
+    const [totals, recent] = await Promise.all([
+      Earning.aggregate([
+        { $match: { therapist: tid } },
+        { $group: { _id: "$status", amount: { $sum: "$therapistAmount" }, count: { $sum: 1 } } },
+      ]),
+      Earning.find({ therapist: tid })
+        .sort({ receivedAt: -1 })
+        .limit(50)
+        .select("planName grossAmount platformFee therapistAmount currency receivedAt status paidOutAt payoutReference")
+        .lean(),
+    ]);
+
+    const byStatus = Object.fromEntries(totals.map((t) => [t._id, t]));
+    return NextResponse.json({
+      platformFeePercent: config.payouts?.platformFeePercent ?? 10,
+      due: byStatus.due?.amount || 0,
+      paidOut: byStatus.paid_out?.amount || 0,
+      entries: recent.map((e) => ({
+        id: String(e._id),
+        planName: e.planName,
+        grossAmount: e.grossAmount,
+        platformFee: e.platformFee,
+        therapistAmount: e.therapistAmount,
+        currency: e.currency,
+        receivedAt: e.receivedAt,
+        status: e.status,
+        paidOutAt: e.paidOutAt || null,
+        payoutReference: e.payoutReference || null,
+      })),
+    });
+  } catch (error) {
+    console.error("Error loading earnings:", error);
+    return NextResponse.json({ error: "Failed to load earnings" }, { status: 500 });
+  }
+}

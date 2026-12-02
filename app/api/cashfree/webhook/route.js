@@ -9,6 +9,7 @@ import {
   findUserBySubscription,
   markOrderFailed,
   markOrderPaid,
+  recordEarning,
 } from "@/libs/payments";
 
 // Reject events older than this so a captured webhook can't be replayed later.
@@ -35,7 +36,12 @@ function isFresh(timestamp) {
   return Number.isFinite(ms) && Math.abs(Date.now() - ms) <= MAX_EVENT_AGE_MS;
 }
 
-const subIdOf = (data) => data?.subscription_id || data?.subscription?.subscription_id || null;
+// Cashfree's 2025-01-01 payloads nest subscription fields under data.subscription_details.
+const subIdOf = (data) =>
+  data?.subscription_id ||
+  data?.subscription_details?.subscription_id ||
+  data?.subscription?.subscription_id ||
+  null;
 
 const STOPPED = new Set([
   "CANCELLED", "CUSTOMER_CANCELLED", "EXPIRED", "COMPLETED", "ON_HOLD", "PAUSED", "CUSTOMER_PAUSED", "LINK_EXPIRED",
@@ -85,7 +91,10 @@ export async function POST(req) {
     }
 
     if (type === "SUBSCRIPTION_STATUS_CHANGED" || type === "SUBSCRIPTION_STATUS_CHANGE") {
-      const status = data?.subscription_status || data?.subscription?.subscription_status;
+      const status =
+        data?.subscription_status ||
+        data?.subscription_details?.subscription_status ||
+        data?.subscription?.subscription_status;
       user.subscriptionStatus = status;
       await user.save();
 
@@ -99,6 +108,14 @@ export async function POST(req) {
 
     if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
       const { booking } = await activateSubscription(user, subscriptionId, data?.plan_details?.plan_name);
+
+      // Each successful monthly charge is money received for the therapist's client.
+      if (booking) {
+        const paymentId =
+          data?.cf_payment_id || data?.payment?.cf_payment_id || data?.payment_id || new Date().toISOString().slice(0, 7);
+        const amount = data?.payment_amount ?? data?.payment?.payment_amount ?? booking.amount;
+        await recordEarning({ key: `sub:${subscriptionId}:${paymentId}`, booking, amount });
+      }
 
       // New billing month for Advanced Care: refill sessions (not on the first charge).
       if (booking && booking.planType === "advanced") {

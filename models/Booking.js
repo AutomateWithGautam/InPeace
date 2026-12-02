@@ -65,6 +65,10 @@ const bookingSchema = mongoose.Schema(
     sessionsResetAt: {
       type: Date,
     },
+    // Subscription bookings: once cancelled, sessions can be scheduled only until this date.
+    accessEndsAt: {
+      type: Date,
+    },
     // SHA-256 of the per-booking secret handed to the browser at creation.
     // Lets guest-checkout pages read/update their own booking before sign-in.
     accessTokenHash: {

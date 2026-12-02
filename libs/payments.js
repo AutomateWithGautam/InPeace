@@ -4,6 +4,7 @@
 import config from "@/config";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
+import Earning from "@/models/Earning";
 import {
   sendOnboardingEmail,
   sendPaymentConfirmationEmail,
@@ -20,6 +21,37 @@ export const isTherapyPlan = (plan) => plan?.name === "Starter Care" || plan?.na
 export const includesCommunity = (plan) => plan?.name === "Community Care" || plan?.name === "Advanced Care";
 
 const displayName = (user) => user.name || user.email.split("@")[0];
+
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/**
+ * Payout ledger entry for money received on a therapy booking: the platform keeps
+ * config.payouts.platformFeePercent, the rest is owed to the therapist.
+ * Idempotent on `key` — the same payment reported twice is recorded once.
+ */
+export async function recordEarning({ key, booking, amount }) {
+  if (!booking?.therapist || !(Number(amount) > 0)) return null;
+  const pct = config.payouts?.platformFeePercent ?? 10;
+  const gross = round2(Number(amount));
+  const platformFee = round2((gross * pct) / 100);
+  try {
+    return await Earning.create({
+      key,
+      therapist: booking.therapist._id || booking.therapist,
+      booking: booking._id,
+      user: booking.user?._id || booking.user,
+      planName: booking.planName,
+      currency: booking.currency || "INR",
+      grossAmount: gross,
+      platformFeePercent: pct,
+      platformFee,
+      therapistAmount: round2(gross - platformFee),
+    });
+  } catch (e) {
+    if (e?.code === 11000) return null; // already recorded
+    throw e;
+  }
+}
 
 export function findUserBySubscription(subId) {
   const id = String(subId);
@@ -66,6 +98,8 @@ export async function markOrderPaid(order) {
   booking.paymentStatus = "paid";
   await booking.save();
 
+  await recordEarning({ key: `order:${orderId}`, booking, amount: order.order_amount });
+
   const user = await User.findById(booking.user);
   if (user) {
     user.planName = booking.planName;
@@ -98,6 +132,7 @@ export async function activateSubscription(user, subId, planName) {
   user.subscriptionId = id;
   if (user.pendingSubscriptionId === id) user.pendingSubscriptionId = undefined;
   user.subscriptionStatus = "ACTIVE";
+  user.accessEndsAt = undefined;
   if (plan) user.planName = plan.name;
   if (includesCommunity(plan)) user.hasAccess = true;
   await user.save();
@@ -120,12 +155,19 @@ export async function activateSubscription(user, subId, planName) {
   return { booking, plan };
 }
 
-/** Subscription stopped (cancelled, expired, paused, on hold, payment failed). */
+/**
+ * Subscription stopped (cancelled, expired, paused, on hold, payment failed).
+ * If the member cancelled themselves, access runs until the end of the period they paid
+ * for (user.accessEndsAt) and expireAccessIfDue() switches it off later. Otherwise now.
+ */
 export async function deactivateSubscription(user, subId, { failed = false } = {}) {
   const id = String(subId);
   if (user.subscriptionId !== id) return; // an old/other subscription; leave the live one alone
 
+  if (!failed && user.accessEndsAt && user.accessEndsAt > new Date()) return;
+
   user.hasAccess = false;
+  user.accessEndsAt = undefined;
   await user.save();
 
   const booking = await Booking.findOne({ orderId: id, user: user._id });
@@ -134,4 +176,17 @@ export async function deactivateSubscription(user, subId, { failed = false } = {
     booking.status = "cancelled";
     await booking.save();
   }
+}
+
+/** Ends access for a cancelled subscription once its paid period is over. Returns true if it did. */
+export async function expireAccessIfDue(user) {
+  if (!user?.accessEndsAt || user.accessEndsAt > new Date()) return false;
+  await User.updateOne({ _id: user._id }, { $set: { hasAccess: false }, $unset: { accessEndsAt: 1 } });
+  if (user.subscriptionId) {
+    await Booking.updateOne(
+      { orderId: String(user.subscriptionId), user: user._id, status: { $ne: "cancelled" } },
+      { $set: { status: "cancelled" } }
+    );
+  }
+  return true;
 }

@@ -458,6 +458,185 @@ function ClientsPanel() {
   );
 }
 
+const inr = (n) =>
+  `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+const CARD = "rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm";
+
+function EarningsPanel() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/therapist/earnings");
+        const json = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(json.error || "Couldn't load your earnings.");
+          setData({ entries: [] });
+          return;
+        }
+        setData(json);
+      } catch {
+        if (!cancelled) {
+          setError("Network error. Please try refreshing the page.");
+          setData({ entries: [] });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (data === null) {
+    return (
+      <div className="flex justify-center py-16">
+        <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-100 border-t-emerald-600" />
+      </div>
+    );
+  }
+
+  const pct = data.platformFeePercent ?? 10;
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className={`${CARD} px-6 py-5`}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#5c6e6a]/70">Due to you</p>
+          <p className={`${display.className} mt-1 text-3xl font-semibold text-emerald-700`}>{inr(data.due)}</p>
+          <p className="mt-1 text-xs text-[#5c6e6a]/70">Paid to your bank/UPI by the Reliefy team.</p>
+        </div>
+        <div className={`${CARD} px-6 py-5`}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#5c6e6a]/70">Paid out so far</p>
+          <p className={`${display.className} mt-1 text-3xl font-semibold text-[#1e2d2a]`}>{inr(data.paidOut)}</p>
+          <p className="mt-1 text-xs text-[#5c6e6a]/70">
+            You keep {100 - pct}% of every payment; Reliefy keeps {pct}%.
+          </p>
+        </div>
+      </div>
+
+      <div className={`${CARD} overflow-hidden`}>
+        <div className="border-b border-emerald-900/5 px-6 py-4 sm:px-8">
+          <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>Payments from your clients</h2>
+        </div>
+        {error || !data.entries?.length ? (
+          <p className="px-6 py-12 text-center text-sm text-[#5c6e6a]/70 sm:px-8">
+            {error || "No payments yet. When a client pays for a plan with you, it shows up here."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-emerald-900/5">
+            {data.entries.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 sm:px-8">
+                <div>
+                  <p className="text-sm font-medium text-[#1e2d2a]">{e.planName}</p>
+                  <p className="text-xs text-[#5c6e6a]/70">
+                    {new Date(e.receivedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                    {" · "}paid {inr(e.grossAmount)} − fee {inr(e.platformFee)}
+                    {e.payoutReference ? ` · ref ${e.payoutReference}` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-semibold text-[#1e2d2a]">{inr(e.therapistAmount)}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      e.status === "paid_out" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    {e.status === "paid_out" ? "Paid out" : "Due"}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const SETUP_STEPS = [
+  {
+    title: "Create a free Calendly account",
+    body: "Sign up at calendly.com with the Google account you'll run sessions from. The free plan is all you need — don't start a paid trial.",
+  },
+  {
+    title: "Connect your Google Calendar",
+    body: "In Calendly → Availability / Calendar sync, connect Google Calendar so clients can only pick times you're actually free.",
+  },
+  {
+    title: "Make one 40-minute event and set the location to Google Meet",
+    body: "Edit your event type: duration 40 min, Location → Google Meet. Every booking then gets its own private Meet link, sent to you and the client automatically.",
+  },
+  {
+    title: "Set your working hours",
+    body: "Add the days and hours you want to take sessions, plus a short buffer between sessions if you like.",
+  },
+  {
+    title: "Paste your Calendly link into your profile",
+    body: "Copy the event link (it looks like https://calendly.com/your-name/40min) and add it under Profile → Edit → Booking link. Clients only see it after they've paid.",
+  },
+];
+
+function SessionSetupPanel({ calendly, onEdit }) {
+  const ready = Boolean(calendly);
+  return (
+    <div className={`${CARD} overflow-hidden`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-900/5 px-6 py-4 sm:px-8">
+        <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>How your sessions work</h2>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-medium ${
+            ready ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+          }`}
+        >
+          {ready ? "Booking link connected" : "Booking link missing"}
+        </span>
+      </div>
+      <div className="px-6 py-6 sm:px-8">
+        <p className="text-sm leading-relaxed text-[#5c6e6a]">
+          Clients pay on Reliefy, then pick a time on your Calendly. Calendly creates a private Google Meet link for each
+          session and emails it to both of you. Your Google Calendar shows every booking. All of this is free.
+        </p>
+        <ol className="mt-6 space-y-4">
+          {SETUP_STEPS.map((step, i) => {
+            const done = i === SETUP_STEPS.length - 1 && ready;
+            return (
+              <li key={step.title} className="flex gap-4">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                    done ? "bg-emerald-600 text-white" : "bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  {done ? "✓" : i + 1}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-[#1e2d2a]">{step.title}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-[#5c6e6a]/80">{step.body}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50/60 px-4 py-3">
+          <p className="flex-1 break-all text-sm text-[#1e2d2a]">
+            {ready ? calendly : "Clients can't pick a time with you until you add your Calendly link."}
+          </p>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            {ready ? "Change link" : "Add your link"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function TherapistDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -620,6 +799,9 @@ export default function TherapistDashboard() {
     { id: "schedule", label: "Schedule", icon: (
       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
     )},
+    { id: "earnings", label: "Earnings", icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
+    )},
   ];
 
   return (
@@ -727,6 +909,18 @@ export default function TherapistDashboard() {
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                 </div>
                 <p className="text-sm font-medium text-emerald-800">{saveMsg}</p>
+              </motion.div>
+            )}
+            {/* ===== EARNINGS TAB ===== */}
+            {activeTab === "earnings" && (
+              <motion.div
+                key="earnings"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                <EarningsPanel />
               </motion.div>
             )}
           </AnimatePresence>
@@ -1359,22 +1553,7 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
-                <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-emerald-900/5 px-6 py-4 sm:px-8">
-                    <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>
-                      Sessions &amp; Schedule
-                    </h2>
-                  </div>
-                  <div className="flex flex-col items-center justify-center px-6 py-20 sm:px-8">
-                    <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100/50">
-                      <svg className="h-10 w-10 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /><line x1="10" y1="14" x2="14" y2="14" /><line x1="12" y1="12" x2="12" y2="16" /></svg>
-                    </div>
-                    <h3 className="text-lg font-semibold text-[#1e2d2a]">No sessions yet</h3>
-                    <p className="mt-2 max-w-xs text-center text-sm leading-relaxed text-[#5c6e6a]/60">
-                      Once clients start booking, your upcoming and past sessions will appear here.
-                    </p>
-                  </div>
-                </div>
+                <SessionSetupPanel calendly={profile?.calendly} onEdit={startEdit} />
               </motion.div>
             )}
           </AnimatePresence>

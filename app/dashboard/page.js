@@ -400,6 +400,85 @@ function CommunityCard({ hasCommunity, inviteUrl }) {
   );
 }
 
+function PlanCard({ subscription, onChanged }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const endsOn = subscription.accessEndsAt
+    ? new Date(subscription.accessEndsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long" })
+    : null;
+
+  const cancel = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/me/subscription", { method: "DELETE" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || "Couldn't cancel. Please try again.");
+        return;
+      }
+      setConfirming(false);
+      await onChanged();
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Your plan">
+      <p className="font-medium text-[#1e2d2a]">{subscription.planName || "Monthly plan"}</p>
+      {subscription.canCancel ? (
+        <>
+          <p className="mt-1 text-sm text-[#5c6e6a]">Renews monthly. Cancel anytime — no further charges.</p>
+          {!confirming ? (
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className="mt-4 text-sm font-semibold text-[#5c6e6a] underline underline-offset-4 hover:text-red-700"
+            >
+              Cancel plan
+            </button>
+          ) : (
+            <div className="mt-4 rounded-2xl bg-red-50/70 p-4">
+              <p className="text-sm text-[#1e2d2a]">
+                Cancel your plan? You won&apos;t be charged again, and you keep everything you&apos;ve paid for until
+                your next billing date.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={cancel}
+                  className="rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+                >
+                  {busy ? "Cancelling…" : "Yes, cancel"}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirming(false)}
+                  className="rounded-full px-4 py-2 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-700/30 hover:bg-emerald-50"
+                >
+                  Keep my plan
+                </button>
+              </div>
+            </div>
+          )}
+          {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-[#5c6e6a]">
+          Cancelled. {endsOn ? `You still have access until ${endsOn}.` : "Your access has ended."} You won&apos;t be
+          charged again.
+        </p>
+      )}
+    </Card>
+  );
+}
+
 function DashboardContent() {
   const { data: session } = useSession();
   const router = useRouter();
@@ -488,6 +567,7 @@ function DashboardContent() {
             <div className="space-y-5">
               <TherapistCard therapist={data.therapist} plan={data.plan} sessionsCompleted={data.sessionsCompleted} user={data.user} />
               <CommunityCard hasCommunity={data.user.hasCommunity} inviteUrl={data.user.communityInviteUrl} />
+              {data.subscription && <PlanCard subscription={data.subscription} onChanged={load} />}
             </div>
           </div>
         )}

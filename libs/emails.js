@@ -394,10 +394,10 @@ export async function sendWelcomeEmail(to, name, planName, therapistName, bookin
       <td style="padding:0 32px 20px;">
         <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:${C.muted};">What's included</p>
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-          ${bulletRow("3 therapy sessions per month")}
-          ${bulletRow("Personalized wellness plan")}
-          ${bulletRow("Coach-moderated async chat")}
-          ${bulletRow("Monthly progress report")}
+          ${bulletRow("3 private sessions per month on Google Meet")}
+          ${bulletRow("Summary and next steps after every session")}
+          ${bulletRow("Mood tracking on your dashboard")}
+          ${bulletRow("Access to the private support community")}
         </table>
       </td>
     </tr>
@@ -603,9 +603,9 @@ export async function sendRenewalEmail(to, name, planName, amount) {
             <td style="padding:22px 24px;">
               <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:18px;font-weight:600;color:${C.primary};">Your new month</p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                ${bulletRow("3 fresh therapy sessions available")}
-                ${bulletRow("Continued access to async chat")}
-                ${bulletRow("Monthly progress report upcoming")}
+                ${bulletRow("3 fresh sessions available to book")}
+                ${bulletRow("Your session notes stay on your dashboard")}
+                ${bulletRow("Continued community access")}
               </table>
               <div style="margin-top:16px;">
                 ${ctaButton(`${siteUrl}/signin?callbackUrl=/dashboard`, "Book a session")}

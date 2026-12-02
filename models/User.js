@@ -39,6 +39,10 @@ const userSchema = mongoose.Schema(
     subscriptionStatus: {
       type: String,
     },
+    // Set when the member cancels: paid features stay on until this date, then switch off.
+    accessEndsAt: {
+      type: Date,
+    },
     onboardingEmailSent: {
       type: Boolean,
       default: false,

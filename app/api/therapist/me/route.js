@@ -55,7 +55,29 @@ export async function PATCH(req) {
     return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
   }
 
+  // The scheduling link is shown to clients as a link/embed: only real Calendly URLs.
+  if (filtered.calendly !== undefined && filtered.calendly !== "") {
+    const ok = /^https:\/\/(www\.)?calendly\.com\/[A-Za-z0-9._~\-/]+$/.test(String(filtered.calendly).trim());
+    if (!ok) {
+      return NextResponse.json(
+        { error: "Please use your Calendly link, e.g. https://calendly.com/your-name/session" },
+        { status: 400 }
+      );
+    }
+    filtered.calendly = String(filtered.calendly).trim();
+  }
+
   await connectMongo();
+
+  // A new licence number needs to be checked again before clients can book.
+  const current = await Therapist.findById(token.id).select("license status").lean();
+  if (!current) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  if (filtered.license !== undefined && String(filtered.license).trim() !== String(current.license || "").trim()) {
+    filtered.status = "pending";
+  }
+
   const therapist = await Therapist.findByIdAndUpdate(
     token.id,
     { $set: filtered },
