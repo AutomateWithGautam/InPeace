@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import connectMongo from "@/libs/mongoose";
-import { getTherapistId } from "@/libs/requireTherapist";
+import { requireApprovedTherapist } from "@/libs/requireTherapist";
 import Booking from "@/models/Booking";
 import { serializeBooking } from "@/libs/therapistBookings";
 import MoodCheckin from "@/models/MoodCheckin";
@@ -12,10 +12,9 @@ import "@/models/User";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const therapistId = await getTherapistId();
-  if (!therapistId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApprovedTherapist();
+  if (auth.response) return auth.response;
+  const therapistId = auth.id;
 
   try {
     await connectMongo();

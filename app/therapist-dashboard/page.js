@@ -424,11 +424,29 @@ function ClientNoteCard({ booking, onSaved }) {
   );
 }
 
-function ClientsPanel() {
+function ReviewNotice({ status, what }) {
+  const rejected = status === "rejected";
+  return (
+    <div className="rounded-[28px] bg-white px-6 py-16 text-center shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)] sm:px-8">
+      <p className="text-3xl">{rejected ? "✏️" : "⏳"}</p>
+      <h3 className="mt-3 text-lg font-semibold text-[#1e2d2a]">
+        {rejected ? "Your profile needs a few changes" : "Your profile is under review"}
+      </h3>
+      <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#5c6e6a]">
+        {rejected
+          ? `Update your profile and we'll review it again. Your ${what} will appear here once you're approved.`
+          : `We're checking your credentials. Once you're approved, members can book you and your ${what} will appear here.`}
+      </p>
+    </div>
+  );
+}
+
+function ClientsPanel({ approved = true, reviewStatus }) {
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!approved) return;
     let cancelled = false;
     (async () => {
       try {
@@ -451,10 +469,12 @@ function ClientsPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [approved]);
 
   const replaceBooking = (updated) =>
     setBookings((prev) => prev.map((b) => (b.id === updated.id ? { ...updated, checkins: b.checkins } : b)));
+
+  if (!approved) return <ReviewNotice status={reviewStatus} what="members" />;
 
   if (bookings === null) {
     return (
@@ -494,11 +514,12 @@ const inr = (n) =>
 
 const CARD = "rounded-[28px] bg-white shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)]";
 
-function EarningsPanel() {
+function EarningsPanel({ approved = true, reviewStatus }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!approved) return;
     let cancelled = false;
     (async () => {
       try {
@@ -521,7 +542,9 @@ function EarningsPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [approved]);
+
+  if (!approved) return <ReviewNotice status={reviewStatus} what="earnings" />;
 
   if (data === null) {
     return (
@@ -1379,7 +1402,7 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
-                <EarningsPanel />
+                <EarningsPanel approved={approved} reviewStatus={reviewStatus} />
               </motion.div>
             )}
 
@@ -1881,7 +1904,7 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
-                <ClientsPanel />
+                <ClientsPanel approved={approved} reviewStatus={reviewStatus} />
               </motion.div>
             )}
 
