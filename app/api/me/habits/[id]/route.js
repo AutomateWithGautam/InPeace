@@ -10,9 +10,10 @@ export const dynamic = "force-dynamic";
 
 // { action: "toggle", day? } (today or yesterday), { action: "restart" }, { action: "archive" }
 export async function PATCH(req, { params }) {
+  const { id } = await params;
   const userId = await getClientUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!mongoose.Types.ObjectId.isValid(params.id)) {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -21,7 +22,7 @@ export async function PATCH(req, { params }) {
 
   try {
     await connectMongo();
-    const habit = await Habit.findOne({ _id: params.id, user: userId, archived: false });
+    const habit = await Habit.findOne({ _id: id, user: userId, archived: false });
     if (!habit) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     if (body.action === "toggle") {
