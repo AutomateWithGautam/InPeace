@@ -100,6 +100,12 @@ export default function ConfirmBooking() {
         return;
       }
 
+      if (!phone) {
+        setError("We need your phone number for payment. Please complete the short intake form first.");
+        setSubmitting(false);
+        return;
+      }
+
       const bookingRes = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
