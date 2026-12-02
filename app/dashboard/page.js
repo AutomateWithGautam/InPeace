@@ -12,6 +12,7 @@ import HabitsPanel from "@/components/dashboard/HabitsPanel";
 import InsightsPanel from "@/components/dashboard/InsightsPanel";
 import CompanionCard from "@/components/dashboard/CompanionCard";
 import CompanionWidget, { openCompanion } from "@/components/dashboard/CompanionWidget";
+import ProfileMenu from "@/components/dashboard/ProfileMenu";
 
 
 const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" };
@@ -1165,9 +1166,7 @@ function DashboardContent() {
               </h1>
               <p className="mt-1 text-[#5f6f68]">{todayLong()} · This is your space. Take what you need today.</p>
             </div>
-            <div className="hidden h-12 w-12 items-center justify-center rounded-full bg-[#24382e] text-lg font-semibold text-white sm:flex" aria-hidden>
-              {(firstName || data?.user.email || "?").charAt(0).toUpperCase()}
-            </div>
+            <ProfileMenu name={name} email={data?.user.email || session?.user?.email} avatarUrl={session?.user?.image} />
           </header>
 
           {error && <p className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
