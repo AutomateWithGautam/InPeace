@@ -186,6 +186,51 @@ export function renderMagicLinkEmail({ url, expiresInMinutes }) {
   };
 }
 
+/** Password reset link for a therapist account. Expires in 1 hour. */
+export async function sendTherapistPasswordResetEmail(to, firstName, url) {
+  const send = await getSendEmail();
+  if (!send) throw new Error("Email sending is not configured");
+  const safeUrl = escapeHtml(url);
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+  const inner = `
+  ${emailHeader({ eyebrow: config.appName, title: "Reset your password" })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px 8px;">
+        <p style="margin:0 0 20px;font-family:${font};font-size:16px;line-height:1.6;color:${C.text};">
+          Hi ${escapeHtml(firstName || "there")}, tap the button below to choose a new password for your therapist account.
+        </p>
+        ${ctaButton(safeUrl, "Choose a new password")}
+        <p style="margin:24px 0 0;font-family:${font};font-size:13px;line-height:1.6;color:${C.muted};">
+          This link works once and expires in 1 hour.
+        </p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:20px 32px 28px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:14px;">
+          <tr>
+            <td style="padding:14px 16px;font-family:${font};font-size:12px;line-height:1.6;color:${C.muted};">
+              Button not working? Copy this link into your browser:<br>
+              <a href="${safeUrl}" style="color:${C.primary};word-break:break-all;">${safeUrl}</a>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:18px 0 0;font-family:${font};font-size:12px;line-height:1.6;color:${C.muted};">
+          Didn&rsquo;t ask for this? You can ignore this email. Your password won&rsquo;t change.
+        </p>
+      </td>
+    </tr>
+  </table>`;
+  await send({
+    from: config.resend.fromNoReply,
+    to,
+    subject: `Reset your ${config.appName} password`,
+    html: emailShell({ preheader: "Choose a new password. The link expires in 1 hour.", children: inner }),
+    text: `Hi ${firstName || "there"},\n\nChoose a new password for your ${config.appName} therapist account (link works once, expires in 1 hour):\n${url}\n\nDidn't ask for this? You can ignore this email.`,
+  });
+}
+
 /** Tells the therapist a member has paid and may book through their calendar. */
 export async function sendTherapistNewBookingEmail(to, firstName, planName) {
   const send = await getSendEmail();

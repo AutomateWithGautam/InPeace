@@ -250,14 +250,11 @@ function SuccessContent() {
               transition={{ delay: 0.55, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
               className="mt-4"
             >
-              <Image
-                src="https://cdn.dribbble.com/userupload/13699651/file/original-94a7295388c54008d79a9bee8ca5c0d4.png?resize=1504x1504&vertical=center"
-                alt="Payment success celebration"
-                width={140}
-                height={140}
-                className="mx-auto h-auto w-[120px] sm:w-[140px]"
-                priority
-              />
+              <div className="relative mx-auto flex h-[120px] w-[120px] items-center justify-center sm:h-[140px] sm:w-[140px]" aria-hidden>
+                <span className="absolute inset-0 rounded-full bg-emerald-100/70" />
+                <span className="absolute inset-4 rounded-full bg-emerald-50 ring-1 ring-emerald-200/60" />
+                <span className="relative text-5xl sm:text-6xl">🌿</span>
+              </div>
             </motion.div>
           </div>
 

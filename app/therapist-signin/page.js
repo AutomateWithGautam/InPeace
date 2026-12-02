@@ -76,15 +76,13 @@ export default function TherapistSignIn() {
     <main className="flex min-h-screen bg-[#fafbfa]">
       {/* ─── Left panel — Image ─── */}
       <div className="relative hidden w-1/2 shrink-0 lg:block">
-        <Image
-          src="https://framerusercontent.com/images/xhNHhlM1XPgv0oqR8favspbnBso.jpg"
-          alt="Therapy session illustration"
-          fill
-          className="object-cover"
-          priority
-          unoptimized
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1a2b28]/85 via-[#1a2b28]/30 to-transparent" />
+        {/* Brand panel (no third-party image). */}
+        <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#24382e] via-[#1f3a31] to-[#152520]" aria-hidden>
+          <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl" />
+          <div className="absolute -bottom-32 -left-16 h-[28rem] w-[28rem] rounded-full bg-[#9cb88a]/20 blur-3xl" />
+          <div className="absolute right-12 top-1/3 h-40 w-40 rounded-full border border-white/10" />
+          <div className="absolute right-24 top-[42%] h-64 w-64 rounded-full border border-white/5" />
+        </div>
 
         <div className="relative z-10 flex h-full flex-col justify-between p-10 lg:p-12">
           {/* Logo + back to home */}

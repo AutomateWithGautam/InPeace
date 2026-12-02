@@ -14,8 +14,8 @@ const howItWorksSteps = [
   {
     title: "Share what you’re carrying",
     description:
-      "A short intake helps us understand your goals, schedule, and comfort level — so we’re not guessing.",
-    benefit: "Matched to fit you — not a one-size-fits-all queue.",
+      "A short questionnaire helps us understand what you’re going through, so you can find the right fit.",
+    benefit: "Pick a therapist who fits you, not a one-size-fits-all queue.",
     icon: (
       <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
         <path
@@ -29,7 +29,7 @@ const howItWorksSteps = [
   {
     title: "Meet someone who gets it",
     description:
-      "Licensed therapists and coaches who work online — video, audio, or messaging — whatever feels sustainable.",
+      "Verified therapists who meet you in private, 40-minute Google Meet sessions, from wherever you feel comfortable.",
     benefit: "Professional care without the clinic anxiety.",
     icon: (
       <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -44,7 +44,7 @@ const howItWorksSteps = [
   {
     title: "Build momentum — on your calendar",
     description:
-      "Book sessions when you can, message between them, and tap community support when you need a lifeline.",
+      "Book sessions on your therapist’s calendar, use daily check-ins and guided habits between them, and lean on the community when you need it.",
     benefit: "Healing that flexes with your life — not against it.",
     icon: (
       <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">

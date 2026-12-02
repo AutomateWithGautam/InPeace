@@ -31,7 +31,7 @@ const PrivacyPolicy = () => {
 
         <div className="leading-relaxed space-y-6">
           <p className="text-sm text-base-content/60">
-            Last Updated: March 6, 2026
+            Last Updated: December 2, 2026
           </p>
 
           <p>Welcome to {config.appName}.</p>
@@ -173,8 +173,14 @@ const PrivacyPolicy = () => {
               operate parts of the platform, including:
             </p>
             <ul className="list-disc list-inside mt-2">
-              <li>Payment processors</li>
+              <li>Payment processors (Cashfree)</li>
               <li>Email communication providers</li>
+              <li>Google, if you choose Google sign-in, and Google Meet for therapy sessions</li>
+              <li>
+                Anthropic, our AI provider, if you use the optional AI wellness companion. Your messages, and the
+                check-ins and habits you agree to share with it, are sent to Anthropic to write replies. The companion
+                is off until you agree, and you can delete the conversation at any time.
+              </li>
               <li>Analytics services</li>
               <li>Community platforms</li>
             </ul>

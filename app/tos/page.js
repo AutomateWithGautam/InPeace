@@ -32,7 +32,7 @@ const TOS = () => {
         </h1>
 
         <div className="leading-relaxed space-y-6">
-          <p className="text-sm text-base-content/60">Last Updated: February 2026</p>
+          <p className="text-sm text-base-content/60">Last Updated: December 2, 2026</p>
           
           <p>Welcome to {config.appName}.</p>
           
@@ -129,7 +129,7 @@ const TOS = () => {
           <div>
             <h2 className="font-bold text-lg mb-2">11. Contact</h2>
             <p>If you have questions about these Terms, contact us at:</p>
-            <p className="mt-1">gautamkhattri07@gmail.com</p>
+            <p className="mt-1">{config.resend.supportEmail}</p>
           </div>
 
           <p className="mt-4">Thank you for using {config.appName}.</p>

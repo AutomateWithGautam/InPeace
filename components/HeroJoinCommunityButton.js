@@ -19,7 +19,7 @@ export default function HeroJoinCommunityButton({ subscriptionLine }) {
     <button
       type="button"
       onClick={goToCommunityPricing}
-      className="btn btn-primary h-auto min-h-12 rounded-full border-0 px-8 py-3 shadow-lg shadow-primary/20 transition hover:shadow-xl hover:shadow-primary/25"
+      className="btn h-auto min-h-12 rounded-full border-0 bg-[#24382e] px-8 py-3 text-white shadow-lg shadow-emerald-900/20 transition hover:bg-[#1a2a22] hover:shadow-xl hover:shadow-emerald-900/25"
       aria-label="Join community — view Community Care pricing"
     >
       <span className="flex flex-col items-center gap-0.5 leading-tight sm:items-start">

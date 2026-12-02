@@ -203,11 +203,9 @@ export default function Pricing() {
                     <p className={`mt-4 text-center text-[11px] font-medium ${
                       isFeatured ? "text-white/25" : "text-[#5c6e6a]/35"
                     }`}>
-                      {plan.name === COMMUNITY_PLAN_NAME
+                      {plan.isSubscription
                         ? "Monthly subscription · Cancel anytime"
-                        : plan.name === "Advanced Care"
-                          ? "Subscription or one-time"
-                          : "One-time payment · No commitment"}
+                        : "One-time payment · No commitment"}
                     </p>
                   </div>
                 </div>
@@ -231,9 +229,9 @@ export default function Pricing() {
               </svg>
             </div>
             <div>
-              <p className="text-sm font-semibold text-[#1a2b28]">7-day money-back guarantee</p>
+              <p className="text-sm font-semibold text-[#1a2b28]">Fair refunds on sessions</p>
               <p className="mt-1 text-[13px] leading-relaxed text-[#5c6e6a]">
-                Not the right fit? No worries. Request a full refund within 7 days — no questions asked.
+                Cancel at least 24 hours before a session, or if your therapist can’t make it, and you get your money back.
               </p>
             </div>
           </div>

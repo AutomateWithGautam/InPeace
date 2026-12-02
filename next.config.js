@@ -14,24 +14,16 @@ const nextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // The starter template's demo blog was removed; send old links home instead of a 404.
+  async redirects() {
+    return [
+      { source: "/blog", destination: "/", permanent: true },
+      { source: "/blog/:path*", destination: "/", permanent: true },
+    ];
+  },
+  // All images are served from /public; no third-party image hosts are allowed.
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "www.mrporter.com",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "cdn.dribbble.com",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "framerusercontent.com",
-        pathname: "/**",
-      },
-    ],
+    remotePatterns: [],
   },
 };
 

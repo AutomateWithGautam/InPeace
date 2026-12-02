@@ -30,8 +30,9 @@ export default function Home() {
       </main>
       <div className="border-y border-amber-200/40 bg-gradient-to-r from-amber-50/95 via-amber-100/50 to-amber-50/95 px-4 py-3 text-center text-sm leading-relaxed text-amber-950/85">
         <strong className="font-semibold">Not a crisis service.</strong> If you are in
-        immediate danger or experiencing suicidal thoughts, please contact your local
-        emergency services or a crisis helpline.
+        immediate danger or having suicidal thoughts, call Tele-MANAS{" "}
+        <a href="tel:14416" className="font-semibold underline">14416</a> (free, 24×7) or{" "}
+        <a href="tel:112" className="font-semibold underline">112</a>.
       </div>
       <Footer />
     </>
