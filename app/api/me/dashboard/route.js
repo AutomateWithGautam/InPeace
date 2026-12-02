@@ -4,12 +4,14 @@ import { getClientUserId } from "@/libs/requireClient";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
 import MoodCheckin from "@/models/MoodCheckin";
+import DailyRitual from "@/models/DailyRitual";
+import { kindNoteForDay, promptForDay } from "@/lib/dailyRitual";
 import { expireAccessIfDue } from "@/libs/payments";
 import { lastNDays } from "@/lib/moodDay";
 
 export const dynamic = "force-dynamic";
 
-const MOOD_WINDOW_DAYS = 14;
+const MOOD_WINDOW_DAYS = 28;
 
 export async function GET() {
   const userId = await getClientUserId();
@@ -25,7 +27,7 @@ export async function GET() {
     // A cancelled plan stays on until its paid period ends; switch it off once that's passed.
     await expireAccessIfDue(await User.findById(userId).select("accessEndsAt subscriptionId").lean());
 
-    const [user, bookings, moods] = await Promise.all([
+    const [user, bookings, moods, rituals] = await Promise.all([
       User.findById(userId)
         .select("name email phone planName subscriptionId subscriptionStatus hasAccess accessEndsAt")
         .lean(),
@@ -39,6 +41,9 @@ export async function GET() {
       MoodCheckin.find({ user: userId, day: { $gte: days[0] } })
         .select("day mood note")
         .sort({ day: 1 })
+        .lean(),
+      DailyRitual.find({ user: userId, day: { $gte: days[0] } })
+        .select("day breathedAt reflection")
         .lean(),
     ]);
 
@@ -115,6 +120,19 @@ export async function GET() {
         days,
         entries: moods.map((m) => ({ day: m.day, mood: m.mood, note: m.note || "" })),
       },
+      ritual: (() => {
+        const today = days[days.length - 1];
+        const t = rituals.find((r) => r.day === today);
+        return {
+          today,
+          prompt: promptForDay(today),
+          kindNote: kindNoteForDay(today),
+          breathed: Boolean(t?.breathedAt),
+          reflection: t?.reflection || "",
+          // Days with any ritual step (the mood check-in days are in moods.entries).
+          days: rituals.filter((r) => r.breathedAt || r.reflection).map((r) => r.day),
+        };
+      })(),
     });
   } catch (error) {
     console.error("Error loading dashboard:", error);
