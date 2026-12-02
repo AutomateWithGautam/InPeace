@@ -110,9 +110,9 @@ function SignInContent() {
             </div>
           ) : (
             <>
-              <h1 className={`${display.className} text-[1.75rem] leading-tight text-[#1e2d2a]`}>Welcome back</h1>
+              <h1 className={`${display.className} text-[1.75rem] leading-tight text-[#1e2d2a]`}>Sign in to {config.appName}</h1>
               <p className="mt-2 text-sm leading-relaxed text-[#5c6e6a]">
-                Use the email you booked with. Continue with Google, or we&apos;ll email you a link — no password needed.
+                Continue with Google, or we&apos;ll email you a sign-in link. No password needed. If you&apos;ve booked a plan, use the same email.
               </p>
 
               <div className="mt-7">
