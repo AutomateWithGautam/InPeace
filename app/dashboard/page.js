@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
@@ -521,6 +521,35 @@ function prepareTherapistSelection(user) {
   }
 }
 
+// Shows it's working straight away: the therapist list can take a moment to load.
+function FindTherapistButton({ user }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  useEffect(() => {
+    router.prefetch("/therapist-selection");
+  }, [router]);
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => {
+        prepareTherapistSelection(user);
+        startTransition(() => router.push("/therapist-selection"));
+      }}
+      className="relative z-[1] mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#24382e] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1a2a22] disabled:cursor-wait disabled:opacity-80"
+    >
+      {pending ? (
+        <>
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
+          Opening…
+        </>
+      ) : (
+        <>Find a therapist {Icon.arrow()}</>
+      )}
+    </button>
+  );
+}
+
 const HOMEWORK_OPTIONS = [
   { key: "done", label: "Done", emoji: "✅" },
   { key: "tried", label: "Tried some", emoji: "🌓" },
@@ -579,13 +608,7 @@ function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e7efe0] text-[#24382e]">{Icon.chat("h-6 w-6")}</span>
           <p className="mt-4 font-semibold text-[#1f2d27]">Talk to someone who gets it</p>
           <p className="mt-1 text-sm text-[#5f6f68]">40-minute private sessions on Google Meet, with a licensed therapist.</p>
-          <Link
-            href="/therapist-selection"
-            onClick={() => prepareTherapistSelection(user)}
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#24382e] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1a2a22]"
-          >
-            Find a therapist {Icon.arrow()}
-          </Link>
+          <FindTherapistButton user={user} />
         </div>
       </Panel>
     );
@@ -1142,13 +1165,15 @@ function DashboardContent() {
 
   const name = data?.user.name || session?.user?.name || "";
   const firstName = name.split(" ")[0] || null;
+  // Until the session or the dashboard data arrives we don't know who this is: show placeholders, not "?".
+  const identityReady = Boolean(data || session?.user);
 
   return (
     <div className="min-h-[100dvh] bg-[#e9eee6] lg:p-4">
       <div className="mx-auto flex max-w-[1400px] gap-4">
         <Rail />
 
-        <div className="min-w-0 flex-1 bg-[#fbfaf7] px-4 pb-16 pt-5 sm:px-6 lg:rounded-[32px] lg:px-10 lg:pt-9">
+        <div className="min-w-0 flex-1 bg-[#fbfaf7] px-4 pb-28 pt-5 sm:px-6 lg:rounded-[32px] lg:px-10 lg:pt-9">
           {/* Mobile top bar */}
           <div className="mb-5 flex items-center justify-between lg:hidden">
             <Link href="/" className={`${display.className} flex items-center gap-2 text-xl font-semibold text-[#24382e]`}>
@@ -1161,12 +1186,20 @@ function DashboardContent() {
 
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className={`${display.className} text-[2rem] leading-tight text-[#1f2d27] sm:text-[2.6rem]`}>
-                {firstName ? `Hi, ${firstName}` : "Hi there"} <span aria-hidden>🌿</span>
-              </h1>
+              {identityReady ? (
+                <h1 className={`${display.className} text-[2rem] leading-tight text-[#1f2d27] sm:text-[2.6rem]`}>
+                  {firstName ? `Hi, ${firstName}` : "Hi there"} <span aria-hidden>🌿</span>
+                </h1>
+              ) : (
+                <div className="my-1.5 h-9 w-52 animate-pulse rounded-full bg-[#24382e]/[0.07] sm:h-11" aria-label="Loading" />
+              )}
               <p className="mt-1 text-[#5f6f68]">{todayLong()} · This is your space. Take what you need today.</p>
             </div>
-            <ProfileMenu name={name} email={data?.user.email || session?.user?.email} avatarUrl={session?.user?.image} />
+            {identityReady ? (
+              <ProfileMenu name={name} email={data?.user.email || session?.user?.email} avatarUrl={session?.user?.image} />
+            ) : (
+              <div className="h-12 w-12 animate-pulse rounded-full bg-[#24382e]/[0.08]" aria-hidden />
+            )}
           </header>
 
           {error && <p className="mt-6 rounded-2xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
