@@ -21,6 +21,7 @@ export function serializeBooking(b) {
         sessionDate: n.sessionDate || n.createdAt,
         summary: n.summary || "",
         homework: n.homework || "",
+        homeworkStatus: n.homeworkStatus || null,
         createdAt: n.createdAt,
       }))
       .sort((a, z) => new Date(z.sessionDate) - new Date(a.sessionDate)),

@@ -201,6 +201,56 @@ function formatNoteDate(value) {
   });
 }
 
+const HOMEWORK_STATUS = {
+  done: { label: "Client says: done", cls: "bg-emerald-100 text-emerald-800", emoji: "✅" },
+  tried: { label: "Client says: tried some", cls: "bg-amber-100 text-amber-800", emoji: "🌓" },
+  not_yet: { label: "Client says: not yet", cls: "bg-slate-100 text-slate-700", emoji: "⏳" },
+};
+
+function HomeworkBadge({ status }) {
+  const s = HOMEWORK_STATUS[status];
+  return (
+    <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${s ? s.cls : "bg-white text-[#5c6e6a]/60 ring-1 ring-emerald-900/10"}`}>
+      {s ? `${s.emoji} ${s.label}` : "No update from client yet"}
+    </span>
+  );
+}
+
+// Shown only when the client opted in. Averages and tags only; never note text.
+function CheckinSummary({ summary }) {
+  const fmt = (v) => (v == null ? "–" : `${v}/5`);
+  return (
+    <div className="mx-6 mt-5 rounded-2xl bg-[#f6f4ee] px-5 py-4 sm:mx-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5c6e6a]/70">Shared check-ins · last 14 days</p>
+        <span className="text-xs text-[#5c6e6a]">{summary.count} check-in{summary.count === 1 ? "" : "s"}</span>
+      </div>
+      {summary.count === 0 ? (
+        <p className="mt-2 text-sm text-[#5c6e6a]">No check-ins in the last two weeks.</p>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {[
+              ["Mood", summary.mood, "bg-[#e7efe0]"],
+              ["Sleep", summary.sleep, "bg-[#ece9fb]"],
+              ["Energy", summary.energy, "bg-[#fde7d6]"],
+            ].map(([l, v, bg]) => (
+              <div key={l} className={`rounded-xl py-2 ${bg}`}>
+                <p className="text-[11px] text-[#1e2d2a]/70">{l}</p>
+                <p className={`${display.className} text-xl text-[#1e2d2a]`}>{fmt(v)}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-[#5c6e6a]">
+            {summary.lowDays > 0 ? `${summary.lowDays} low day${summary.lowDays === 1 ? "" : "s"}. ` : ""}
+            {summary.topTags.length > 0 ? `On their mind: ${summary.topTags.map((t) => t.label).join(", ")}.` : ""}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ClientNoteCard({ booking, onSaved }) {
   const [sessionDate, setSessionDate] = useState(todayInputValue);
   const [summary, setSummary] = useState("");
@@ -264,6 +314,8 @@ function ClientNoteCard({ booking, onSaved }) {
           {booking.sessionsUsed}/{booking.sessionsTotal} sessions · {sessionsLeft} left
         </span>
       </div>
+
+      {booking.checkins && <CheckinSummary summary={booking.checkins} />}
 
       <div className="grid gap-6 px-6 py-6 sm:px-8 lg:grid-cols-2">
         <form onSubmit={submit} className="space-y-4">
@@ -350,6 +402,7 @@ function ClientNoteCard({ booking, onSaved }) {
                         Try this before next time
                       </p>
                       <p className="mt-0.5 whitespace-pre-line text-sm text-[#5c6e6a]">{n.homework}</p>
+                      <HomeworkBadge status={n.homeworkStatus} />
                     </div>
                   )}
                 </div>
@@ -401,7 +454,7 @@ function ClientsPanel() {
   }, []);
 
   const replaceBooking = (updated) =>
-    setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+    setBookings((prev) => prev.map((b) => (b.id === updated.id ? { ...updated, checkins: b.checkins } : b)));
 
   if (bookings === null) {
     return (

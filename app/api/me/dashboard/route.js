@@ -5,6 +5,10 @@ import User from "@/models/User";
 import Booking from "@/models/Booking";
 import MoodCheckin from "@/models/MoodCheckin";
 import DailyRitual from "@/models/DailyRitual";
+import Habit from "@/models/Habit";
+import CompanionChat from "@/models/CompanionChat";
+import { companionTier, usageFor } from "@/libs/companionAccess";
+import { serializeHabit } from "@/lib/habits";
 import { kindNoteForDay, promptForDay } from "@/lib/dailyRitual";
 import { expireAccessIfDue } from "@/libs/payments";
 import { lastNDays } from "@/lib/moodDay";
@@ -27,9 +31,9 @@ export async function GET() {
     // A cancelled plan stays on until its paid period ends; switch it off once that's passed.
     await expireAccessIfDue(await User.findById(userId).select("accessEndsAt subscriptionId").lean());
 
-    const [user, bookings, moods, rituals] = await Promise.all([
+    const [user, bookings, moods, rituals, habits, companionAccess, companionChat] = await Promise.all([
       User.findById(userId)
-        .select("name email phone planName subscriptionId subscriptionStatus hasAccess accessEndsAt")
+        .select("name email phone planName subscriptionId subscriptionStatus hasAccess accessEndsAt shareCheckinsWithTherapist")
         .lean(),
       Booking.find({ user: userId, paymentStatus: "paid" })
         .sort({ createdAt: -1 })
@@ -39,12 +43,15 @@ export async function GET() {
         })
         .lean(),
       MoodCheckin.find({ user: userId, day: { $gte: days[0] } })
-        .select("day mood note")
+        .select("day mood note sleep energy tags")
         .sort({ day: 1 })
         .lean(),
       DailyRitual.find({ user: userId, day: { $gte: days[0] } })
         .select("day breathedAt reflection")
         .lean(),
+      Habit.find({ user: userId, archived: false }).sort({ createdAt: 1 }).lean(),
+      companionTier(userId),
+      CompanionChat.findOne({ user: userId }).select("consentAt usageDay usageCount trialUsed messages").slice("messages", -1).lean(),
     ]);
 
     if (!user) {
@@ -58,6 +65,7 @@ export async function GET() {
           sessionDate: n.sessionDate || n.createdAt,
           summary: n.summary || "",
           homework: n.homework || "",
+          homeworkStatus: n.homeworkStatus || null,
           therapistName: b.therapist
             ? `${b.therapist.firstName} ${b.therapist.lastName}`.trim()
             : null,
@@ -82,6 +90,7 @@ export async function GET() {
         phone: user.phone || null,
         planName: user.planName || null,
         hasCommunity: Boolean(user.hasAccess),
+        shareCheckins: Boolean(user.shareCheckinsWithTherapist),
         // Served only to members, from a server-only env var (never bundled into client JS).
         communityInviteUrl: user.hasAccess ? process.env.DISCORD_INVITE_LINK || null : null,
       },
@@ -118,7 +127,21 @@ export async function GET() {
       notes: notes.slice(0, 5),
       moods: {
         days,
-        entries: moods.map((m) => ({ day: m.day, mood: m.mood, note: m.note || "" })),
+        entries: moods.map((m) => ({
+          day: m.day,
+          mood: m.mood,
+          note: m.note || "",
+          sleep: m.sleep || null,
+          energy: m.energy || null,
+          tags: m.tags || [],
+        })),
+      },
+      habits: habits.map((h) => serializeHabit(h, days[days.length - 1])),
+      companion: {
+        tier: companionAccess.tier,
+        label: companionAccess.label,
+        ...usageFor(companionAccess, companionChat),
+        started: Boolean(companionChat?.messages?.length),
       },
       ritual: (() => {
         const today = days[days.length - 1];

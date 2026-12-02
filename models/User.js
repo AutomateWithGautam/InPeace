@@ -62,6 +62,11 @@ const userSchema = mongoose.Schema(
       },
     },
     // Used to determine if the user has access to the product—it's turn on/off by the Stripe webhook
+    // Client opted in to showing a 2-week check-in summary (no notes) to their therapist.
+    shareCheckinsWithTherapist: {
+      type: Boolean,
+      default: false,
+    },
     hasAccess: {
       type: Boolean,
       default: false,
