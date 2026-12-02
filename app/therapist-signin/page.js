@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
@@ -8,6 +8,7 @@ import { Fraunces } from "next/font/google";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import config from "@/config";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -29,6 +30,16 @@ export default function TherapistSignIn() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [remember, setRemember] = useState(false);
+
+  // Google sign-in sends therapists back with ?error=… when it can't sign them in.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("error");
+    if (code === "NoTherapistAccount") {
+      setError("There's no therapist account with that Google email. Sign in with your password, or apply to join first.");
+    } else if (code) {
+      setError("Google sign-in didn't work. Please try again or use your password.");
+    }
+  }, []);
 
   const handleSignIn = async (e) => {
     e.preventDefault();
@@ -135,6 +146,12 @@ export default function TherapistSignIn() {
               Sign in to manage sessions and connect with clients.
             </p>
           </div>
+
+          <GoogleSignInButton
+            provider="therapist-google"
+            callbackUrl="/therapist-dashboard"
+            divider="or use your password"
+          />
 
           <form onSubmit={handleSignIn} className="space-y-5">
             <div>

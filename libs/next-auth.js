@@ -1,5 +1,6 @@
 import EmailProvider from "next-auth/providers/email";
 import CredentialsProvider from "next-auth/providers/credentials";
+import GoogleProvider from "next-auth/providers/google";
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
 import bcrypt from "bcryptjs";
 import config from "@/config";
@@ -9,6 +10,35 @@ import Therapist from "@/models/Therapist";
 import { sendMagicLinkEmail } from "@/libs/emails";
 
 const MAGIC_LINK_MAX_AGE_SECONDS = 60 * 60; // 1 hour
+
+// "Continue with Google". One Google OAuth client serves both: "google" signs in
+// clients, "therapist-google" signs in an existing therapist with the same email.
+// Both are only enabled once GOOGLE_ID and GOOGLE_SECRET are set.
+const googleEnabled = Boolean(process.env.GOOGLE_ID && process.env.GOOGLE_SECRET);
+const googleProviders = googleEnabled
+  ? [
+      GoogleProvider({
+        clientId: process.env.GOOGLE_ID,
+        clientSecret: process.env.GOOGLE_SECRET,
+        // Google has verified the address (checked in signIn below), so it may join the
+        // account the same person already made with an email link.
+        allowDangerousEmailAccountLinking: true,
+      }),
+      GoogleProvider({
+        id: "therapist-google",
+        name: "Google (therapists)",
+        clientId: process.env.GOOGLE_ID,
+        clientSecret: process.env.GOOGLE_SECRET,
+        allowDangerousEmailAccountLinking: true,
+      }),
+    ]
+  : [];
+
+async function findTherapistByEmail(email) {
+  if (!email) return null;
+  await connectMongo();
+  return Therapist.findOne({ email: String(email).toLowerCase() }).select("_id email firstName lastName status").lean();
+}
 
 export const authOptions = {
   secret: process.env.NEXTAUTH_SECRET,
@@ -64,10 +94,33 @@ export const authOptions = {
         };
       },
     }),
+    ...googleProviders,
   ],
   adapter: MongoDBAdapter(clientPromise),
   callbacks: {
-    async jwt({ token, user }) {
+    async signIn({ account, profile }) {
+      if (account?.provider !== "google" && account?.provider !== "therapist-google") return true;
+      // Only Google-verified addresses (prevents taking over someone's account by email).
+      if (!profile?.email || profile.email_verified !== true) return "/signin?error=GoogleEmailUnverified";
+      if (account.provider === "therapist-google" && !(await findTherapistByEmail(profile.email))) {
+        return "/therapist-signin?error=NoTherapistAccount";
+      }
+      return true;
+    },
+    async jwt({ token, user, account }) {
+      // A therapist signing in with Google gets their therapist identity, not a client one.
+      if (user && account?.provider === "therapist-google") {
+        const therapist = await findTherapistByEmail(user.email);
+        if (therapist) {
+          token.id = therapist._id.toString();
+          token.email = therapist.email;
+          token.name = `${therapist.firstName} ${therapist.lastName}`.trim();
+          token.role = "therapist";
+          token.therapistStatus = therapist.status;
+          token.hasAccess = false;
+        }
+        return token;
+      }
       if (user) {
         token.id = user.id ?? user._id?.toString();
         token.email = user.email;

@@ -7,6 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Fraunces } from "next/font/google";
 import config from "@/config";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
 
@@ -14,6 +15,11 @@ const display = Fraunces({ subsets: ["latin"], display: "swap" });
 const ERROR_MESSAGES = {
   Verification: "That sign-in link has expired or was already used. Enter your email for a fresh one.",
   EmailSignin: "We couldn't send the email. Please check the address and try again.",
+  GoogleEmailUnverified: "Your Google account's email isn't verified. Use the email link instead.",
+  OAuthAccountNotLinked: "This email is already linked to another sign-in method. Use the email link instead.",
+  OAuthSignin: "Google sign-in didn't start. Please try again, or use the email link.",
+  OAuthCallback: "Google sign-in didn't finish. Please try again, or use the email link.",
+  AccessDenied: "Sign-in was cancelled.",
   default: "Something went wrong signing you in. Please try again.",
 };
 
@@ -106,10 +112,14 @@ function SignInContent() {
             <>
               <h1 className={`${display.className} text-[1.75rem] leading-tight text-[#1e2d2a]`}>Welcome back</h1>
               <p className="mt-2 text-sm leading-relaxed text-[#5c6e6a]">
-                Enter the email you used when booking. We&apos;ll send you a link, no password needed.
+                Use the email you booked with. Continue with Google, or we&apos;ll email you a link — no password needed.
               </p>
 
-              <form onSubmit={send} className="mt-7 space-y-4" noValidate>
+              <div className="mt-7">
+                <GoogleSignInButton callbackUrl={safeCallback(searchParams.get("callbackUrl"))} divider="or use your email" />
+              </div>
+
+              <form onSubmit={send} className="space-y-4" noValidate>
                 <div>
                   <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[#3d4f4c]">Email</label>
                   <input
