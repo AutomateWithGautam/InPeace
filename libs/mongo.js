@@ -17,11 +17,13 @@ if (!uri) {
 let client;
 let clientPromise;
 
-if (!process.env.MONGODB_URI) {
-  throw new Error("Please add your MongoDB URI to .env.local");
-}
-
-if (process.env.NODE_ENV === "development") {
+if (!uri) {
+  // Don't crash at import: `next build` loads this module to collect page data, and a
+  // build (e.g. a Vercel preview without DB settings) shouldn't fail because of it.
+  // Anything that actually needs the database still gets this error when it uses it.
+  clientPromise = Promise.reject(new Error("Please add your MongoDB URI to .env.local"));
+  clientPromise.catch(() => {}); // handled where it's awaited
+} else if (process.env.NODE_ENV === "development") {
   // In development mode, use a global variable to preserve the MongoDB client across module reloads.
   if (!global._mongoClientPromise) {
     client = new MongoClient(uri); // Remove deprecated options
