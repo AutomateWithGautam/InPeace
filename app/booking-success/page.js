@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useRef, useState, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Fraunces } from "next/font/google";
 import { motion } from "framer-motion";
@@ -48,6 +48,7 @@ function SuccessContent() {
   const [loading, setLoading] = useState(true);
   const [calendlyLoaded, setCalendlyLoaded] = useState(false);
   const [sessionBooked, setSessionBooked] = useState(false);
+  const calendlyRef = useRef(null);
 
   const bookingId = searchParams.get("bookingId") || (typeof window !== "undefined" ? sessionStorage.getItem("bookingId") : null);
   const orderId = searchParams.get("order_id");
@@ -58,14 +59,21 @@ function SuccessContent() {
       return;
     }
 
-    (async () => {
+    let cancelled = false;
+    let attempts = 0;
+
+    // Checks the payment with Cashfree (via verify-order), then loads the booking.
+    // Repeats while the payment is still settling, so a slow UPI/bank confirmation
+    // turns into the booking screen without a reload.
+    const check = async () => {
+      attempts += 1;
       try {
         if (orderId) {
-          const verifyRes = await fetch(`/api/cashfree/verify-order?order_id=${orderId}`);
+          const verifyRes = await fetch(`/api/cashfree/verify-order?order_id=${encodeURIComponent(orderId)}`);
           if (verifyRes.ok) {
             const verifyData = await verifyRes.json();
             if (!verifyData.paid && verifyData.status !== "ACTIVE" && verifyData.status !== "PENDING") {
-              router.replace(`/payment-failed?order_id=${orderId}&bookingId=${bookingId}&plan=${encodeURIComponent(verifyData.planName || "")}`);
+              router.replace(`/payment-failed?order_id=${encodeURIComponent(orderId)}&bookingId=${bookingId}&plan=${encodeURIComponent(verifyData.planName || "")}`);
               return;
             }
           }
@@ -74,14 +82,23 @@ function SuccessContent() {
         const res = await fetch(`/api/bookings/${bookingId}`, { headers: bookingHeaders(bookingId) });
         if (res.ok) {
           const data = await res.json();
+          if (cancelled) return;
           setBooking(data);
+          if (data.paymentStatus === "pending" && attempts < 20) {
+            setTimeout(check, 4000);
+          }
         }
       } catch {
         /* ignore */
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    })();
+    };
+
+    check();
+    return () => {
+      cancelled = true;
+    };
   }, [bookingId, orderId, router]);
 
   useEffect(() => {
@@ -108,6 +125,18 @@ function SuccessContent() {
 
   const therapist = booking?.therapist;
   const isAdvanced = booking?.planType === "advanced";
+  const isPaid = booking?.paymentStatus === "paid" && booking?.status !== "cancelled";
+  const isFailed = booking?.paymentStatus === "failed";
+  const sessionsLeft = isPaid ? Math.max((booking.sessionsTotal || 0) - (booking.sessionsUsed || 0), 0) : 0;
+  const showCalendly = isPaid && sessionsLeft > 0 && therapist?.calendly && !sessionBooked;
+
+  // The embed div mounts after the payment check, which can be after widget.js has
+  // already scanned the page, so initialise it explicitly once both are ready.
+  useEffect(() => {
+    const el = calendlyRef.current;
+    if (!showCalendly || !calendlyLoaded || !el || el.childElementCount > 0) return;
+    window.Calendly?.initInlineWidget({ url: therapist.calendly, parentElement: el });
+  }, [showCalendly, calendlyLoaded, therapist?.calendly]);
   const initial = (therapist?.firstName?.charAt(0) || "T").toUpperCase();
   const fullName = therapist ? `${therapist.firstName} ${therapist.lastName}` : "";
 
@@ -131,7 +160,7 @@ function SuccessContent() {
       <FloatingOrb className="-right-24 top-0 h-[26rem] w-[26rem] bg-emerald-200/40" />
       <FloatingOrb className="-left-16 top-1/3 h-72 w-72 bg-sky-200/30" />
 
-      <ConfettiBurst />
+      {isPaid && <ConfettiBurst />}
 
       <Script
         src="https://assets.calendly.com/assets/external/widget.js"
@@ -145,7 +174,8 @@ function SuccessContent() {
         transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 w-full max-w-2xl mt-8"
       >
-        {/* Payment confirmed card */}
+        {/* Payment status card */}
+        {booking && (
         <div className="rounded-3xl border border-emerald-100 bg-white/85 shadow-[0_25px_60px_-15px_rgba(30,60,50,0.2)] ring-1 ring-white/70 backdrop-blur-xl">
           <div className="px-7 pb-1 pt-7 text-center sm:px-8 sm:pt-8">
             <motion.div
@@ -174,10 +204,16 @@ function SuccessContent() {
             </motion.div>
 
             <h1 className={`${display.className} text-[1.25rem] font-semibold tracking-tight text-[#1e2d2a]`}>
-              Payment confirmed
+              {isPaid ? "Payment confirmed" : isFailed ? "Payment didn\u2019t go through" : "Confirming your payment\u2026"}
             </h1>
             <p className="mt-1 text-[13px] text-[#3d4f4c]/65">
-              Your {booking?.planName || "care"} plan is active. Now book your session!
+              {isPaid
+                ? sessionsLeft > 0
+                  ? `Your ${booking?.planName || "care"} plan is active. Now book your session!`
+                  : `Your ${booking?.planName || "care"} session is booked.`
+                : isFailed
+                  ? "No session was booked. You can try again from the pricing page."
+                  : "This usually takes a few seconds. UPI and bank approvals can take a minute. Keep this page open."}
             </p>
           </div>
 
@@ -224,17 +260,18 @@ function SuccessContent() {
               </div>
               <div className="flex justify-between py-[3px]">
                 <span className="text-[#3d4f4c]/70">Status</span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/50">
-                  <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                  Active
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${isPaid ? "bg-emerald-50 text-emerald-700 ring-emerald-200/50" : "bg-amber-50 text-amber-800 ring-amber-200/60"}`}>
+                  <span className={`inline-block h-1.5 w-1.5 animate-pulse rounded-full ${isPaid ? "bg-emerald-500" : "bg-amber-500"}`} />
+                  {isPaid ? "Active" : isFailed ? "Not paid" : "Pending"}
                 </span>
               </div>
             </div>
           </div>
         </div>
+        )}
 
         {/* Calendly embed */}
-        {therapist?.calendly && !sessionBooked && (
+        {showCalendly && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -250,6 +287,7 @@ function SuccessContent() {
               </p>
             </div>
             <div
+              ref={calendlyRef}
               className="calendly-inline-widget"
               data-url={therapist.calendly}
               style={{ minWidth: 320, height: 700 }}
@@ -272,7 +310,7 @@ function SuccessContent() {
             </h2>
             <p className="mt-2 text-sm text-[#5c6e6a]/70">
               {isAdvanced
-                ? `Your first session with ${therapist?.firstName || "your therapist"} is confirmed. You have ${(booking?.sessionsTotal || 3) - 1} more sessions this month.`
+                ? `Your first session with ${therapist?.firstName || "your therapist"} is confirmed. You have ${Math.max(sessionsLeft - 1, 0)} more session${sessionsLeft - 1 === 1 ? "" : "s"} this month.`
                 : `Your session with ${therapist?.firstName || "your therapist"} is confirmed. You'll receive a reminder before your session.`}
             </p>
             <button
@@ -286,7 +324,7 @@ function SuccessContent() {
         )}
 
         {/* No calendly fallback */}
-        {therapist && !therapist.calendly && !sessionBooked && (
+        {isPaid && sessionsLeft > 0 && therapist && !therapist.calendly && !sessionBooked && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -305,15 +343,39 @@ function SuccessContent() {
           </motion.div>
         )}
 
-        {/* No booking fallback */}
-        {!booking && !loading && (
+        {/* Already used */}
+        {isPaid && sessionsLeft === 0 && !sessionBooked && (
+          <div className="mt-6 rounded-3xl border border-emerald-100 bg-white/85 p-7 text-center sm:p-8">
+            <p className="text-sm text-[#3d4f4c]">
+              {isAdvanced
+                ? "You've booked all your sessions for this month. New sessions unlock when your plan renews."
+                : "Your session is already booked. Check your email for the invite."}
+            </p>
+            <Link href="/signin?callbackUrl=/dashboard" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1a2b28] px-5 py-2.5 text-sm font-semibold text-white">
+              Go to your dashboard
+            </Link>
+          </div>
+        )}
+
+        {isFailed && (
           <div className="mt-6 text-center">
-            <p className="text-sm text-[#5c6e6a]">Booking details not found.</p>
+            <Link href="/#pricing" className="inline-flex items-center gap-2 rounded-xl bg-[#1a2b28] px-5 py-2.5 text-sm font-semibold text-white">
+              See plans
+            </Link>
+          </div>
+        )}
+
+        {/* Opened on a different device/browser (e.g. after a UPI app hand-off) */}
+        {!booking && !loading && (
+          <div className="mt-6 rounded-3xl border border-emerald-100 bg-white/85 p-7 text-center sm:p-8">
+            <p className="text-sm text-[#3d4f4c]">
+              We couldn&apos;t open this booking in this browser. If you&apos;ve paid, sign in with the email you used to book your session from your dashboard.
+            </p>
             <Link
-              href="/"
+              href="/signin?callbackUrl=/dashboard"
               className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1a2b28] px-5 py-2.5 text-sm font-semibold text-white"
             >
-              Go Home
+              Sign in to continue
             </Link>
           </div>
         )}

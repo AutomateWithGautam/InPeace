@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import axios from "axios";
 import connectMongo from "@/libs/mongoose";
-import User from "@/models/User";
-import Booking from "@/models/Booking";
-import config from "@/config";
-import { sendOnboardingEmail, sendPaymentConfirmationEmail } from "@/libs/emails";
+import { markOrderFailed, markOrderPaid } from "@/libs/payments";
 
 function getCashfreeConfig() {
   const env = process.env.CASHFREE_ENVIRONMENT || "TEST";
@@ -27,11 +24,14 @@ function getCashfreeConfig() {
   };
 }
 
+// Called by the return pages after a one-time (Starter Care) payment. It only mirrors
+// Cashfree's own record of the order, so it is safe without auth. The webhook does
+// the same work if the browser never comes back.
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const orderId = searchParams.get("order_id");
 
-  // Our order IDs look like order_<userId>_<timestamp> (or sub_… for subscriptions).
+  // Our order IDs look like order_<userId>_<timestamp>.
   if (!orderId || !/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) {
     return NextResponse.json({ error: "Missing or invalid order_id" }, { status: 400 });
   }
@@ -44,76 +44,22 @@ export async function GET(req) {
     );
 
     const orderStatus = order.order_status;
-    const paymentSuccess = orderStatus === "PAID";
+    await connectMongo();
 
-    if (paymentSuccess) {
-      await connectMongo();
-
-      // Only the Community plan unlocks community access. One-time orders are
-      // Starter sessions (subscriptions go through subscription-callback/webhook),
-      // so a paid order must not flip hasAccess on its own.
-      const plan = config.stripe.plans.find((p) => p.name === order.order_note);
-      const customerId = order.customer_details?.customer_id;
-      if (customerId && plan?.name === "Community Care") {
-        const user = await User.findById(customerId);
-        if (user && !user.hasAccess) {
-          user.hasAccess = true;
-          await user.save();
-
-          try {
-            await sendOnboardingEmail(user.email, user.name || user.email.split("@")[0]);
-          } catch { /* email failure is non-critical */ }
-        }
-      }
-
-      const booking = await Booking.findOne({ orderId });
-      if (booking && booking.paymentStatus !== "paid") {
-        booking.status = "paid";
-        booking.paymentStatus = "paid";
-        await booking.save();
-
-        const populatedBooking = await Booking.findById(booking._id)
-          .populate("therapist", "firstName lastName")
-          .lean();
-
-        const user = await User.findById(booking.user);
-        if (user) {
-          try {
-            const therapistName = populatedBooking?.therapist
-              ? `${populatedBooking.therapist.firstName} ${populatedBooking.therapist.lastName}`
-              : "";
-            await sendPaymentConfirmationEmail(
-              user.email,
-              user.name || user.email.split("@")[0],
-              booking.planName,
-              booking.amount,
-              therapistName
-            );
-          } catch { /* email failure is non-critical */ }
-        }
-      }
-    } else if (orderStatus === "ACTIVE" || orderStatus === "PENDING") {
-      // Still processing — not failed yet
-    } else {
-      await connectMongo();
-      const booking = await Booking.findOne({ orderId });
-      if (booking && booking.paymentStatus === "pending") {
-        booking.paymentStatus = "failed";
-        booking.status = "cancelled";
-        await booking.save();
-      }
+    if (orderStatus === "PAID") {
+      await markOrderPaid(order);
+    } else if (orderStatus !== "ACTIVE" && orderStatus !== "PENDING") {
+      await markOrderFailed(orderId);
     }
 
     return NextResponse.json({
       status: orderStatus,
-      paid: paymentSuccess,
+      paid: orderStatus === "PAID",
       orderId,
+      planName: order.order_note || "",
     });
   } catch (e) {
     console.error("Verify order error:", e.message);
-    return NextResponse.json(
-      { error: "Failed to verify order" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to verify order" }, { status: 500 });
   }
 }

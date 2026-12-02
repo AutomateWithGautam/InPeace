@@ -30,6 +30,12 @@ const userSchema = mongoose.Schema(
     subscriptionId: {
       type: String,
     },
+    // A subscription checkout that hasn't been authorised yet. Promoted to
+    // subscriptionId only once Cashfree reports it ACTIVE, so an abandoned or
+    // malicious checkout can't detach the user's live subscription.
+    pendingSubscriptionId: {
+      type: String,
+    },
     subscriptionStatus: {
       type: String,
     },

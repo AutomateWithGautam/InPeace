@@ -181,11 +181,17 @@ function SuccessContent() {
     year: "numeric",
   });
 
-  const steps = [
-    "Check your email for the Discord invite",
-    "Join and get the Community Member role",
-    "Introduce yourself when you\u2019re ready",
-  ];
+  const steps = planName === "Advanced Care"
+    ? [
+        "Check your email for your payment confirmation",
+        "Sign in with the same email to open your dashboard",
+        "Book your first session from there",
+      ]
+    : [
+        "Check your email for your community invite",
+        "Sign in with the same email to find it on your dashboard anytime",
+        "Introduce yourself when you\u2019re ready",
+      ];
 
   return (
     <StatusShell>
@@ -314,16 +320,14 @@ function SuccessContent() {
               transition={{ duration: 0.35 }}
               className="mt-5 flex items-center gap-2.5"
             >
-              {process.env.NEXT_PUBLIC_DISCORD_INVITE_LINK && (
-                <a
-                  href={process.env.NEXT_PUBLIC_DISCORD_INVITE_LINK}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-primary h-auto min-h-10 flex-1 rounded-full border-0 px-5 py-2 text-[13px] shadow-lg shadow-primary/20 transition hover:shadow-xl hover:shadow-primary/25"
-                >
-                  Join Discord
-                </a>
-              )}
+              {/* The Discord invite is only emailed to payers and shown on the signed-in
+                  dashboard; this page is public, so it never shows the link. */}
+              <Link
+                href="/signin?callbackUrl=/dashboard"
+                className="btn btn-primary h-auto min-h-10 flex-1 rounded-full border-0 px-5 py-2 text-[13px] shadow-lg shadow-primary/20 transition hover:shadow-xl hover:shadow-primary/25"
+              >
+                Open your dashboard
+              </Link>
               <Link
                 href="/"
                 className="btn btn-ghost h-auto min-h-10 flex-1 rounded-full px-5 py-2 text-[13px] text-[#3d4f4c] ring-1 ring-emerald-900/[0.08] hover:bg-emerald-50"

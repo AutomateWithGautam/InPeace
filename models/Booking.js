@@ -60,6 +60,11 @@ const bookingSchema = mongoose.Schema(
       type: String,
       default: "INR",
     },
+    // When sessionsUsed was last reset for a new billing month (Advanced Care).
+    // Guards against the first charge (2 days after signup) wiping month 1.
+    sessionsResetAt: {
+      type: Date,
+    },
     // SHA-256 of the per-booking secret handed to the browser at creation.
     // Lets guest-checkout pages read/update their own booking before sign-in.
     accessTokenHash: {

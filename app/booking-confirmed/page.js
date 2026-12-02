@@ -6,7 +6,6 @@ import { Fraunces } from "next/font/google";
 import { motion } from "framer-motion";
 import Link from "next/link";
 
-import config from "@/config";
 import { bookingHeaders } from "@/lib/bookingToken";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
@@ -45,7 +44,9 @@ function ConfirmedContent() {
 
   const therapist = booking?.therapist;
   const isAdvanced = booking?.planType === "advanced";
-  const sessionsLeft = (booking?.sessionsTotal || 1) - (booking?.sessionsUsed || 0) - 1;
+  // sessionsUsed already includes the session just scheduled.
+  const sessionsLeft = (booking?.sessionsTotal || 1) - (booking?.sessionsUsed || 0);
+  const confirmed = booking?.paymentStatus === "paid" && booking?.status === "session_booked";
   const initial = (therapist?.firstName?.charAt(0) || "T").toUpperCase();
   const fullName = therapist ? `${therapist.firstName} ${therapist.lastName}` : "";
 
@@ -57,15 +58,31 @@ function ConfirmedContent() {
     );
   }
 
+  if (!confirmed) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[#f6f9f7] px-4">
+        <div className="w-full max-w-md rounded-3xl border border-emerald-100 bg-white p-8 text-center shadow-sm">
+          <h1 className={`${display.className} text-2xl text-[#1e2d2a]`}>We couldn&apos;t confirm this booking here</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#5c6e6a]">
+            Sign in with the email you used to see your sessions and book from your dashboard.
+          </p>
+          <Link href="/signin?callbackUrl=/dashboard" className="mt-6 inline-flex rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">
+            Go to your dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const starterSteps = [
-    { icon: "mail", text: "You'll receive a session reminder email" },
-    { icon: "clock", text: "Join on time via the link in your calendar invite" },
+    { icon: "mail", text: "Your calendar invite has the private video link" },
+    { icon: "clock", text: "Join a couple of minutes early from a quiet spot" },
     { icon: "doc", text: "After your session, we'll send tips & next steps" },
   ];
   const advancedSteps = [
     { icon: "calendar", text: `You have ${Math.max(sessionsLeft, 0)} more session${sessionsLeft !== 1 ? "s" : ""} remaining this month` },
     { icon: "clock", text: "Book your next session anytime — no rush" },
-    { icon: "chart", text: "Monthly progress reports will be shared with you" },
+    { icon: "chart", text: "Your therapist's notes and next steps appear on your dashboard" },
   ];
   const steps = isAdvanced ? advancedSteps : starterSteps;
 
@@ -216,11 +233,11 @@ function ConfirmedContent() {
                 {/* CTA */}
                 <motion.div variants={fadeUp} className="mt-6">
                   <Link
-                    href="/"
+                    href="/signin?callbackUrl=/dashboard"
                     className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-b from-[#243834] to-[#1a2b28] px-5 py-3.5 text-[14px] font-bold tracking-[0.02em] text-white shadow-[0_4px_16px_-3px_rgba(26,43,40,0.45)] ring-1 ring-white/10 transition-all hover:from-[#2d4540] hover:to-[#1f3330] hover:shadow-[0_8px_28px_-4px_rgba(26,43,40,0.45)]"
                   >
                     <span className="absolute inset-0 translate-x-[-110%] bg-gradient-to-r from-transparent via-white/[0.07] to-transparent transition-transform duration-[600ms] ease-out group-hover:translate-x-[110%]" />
-                    <span className="relative">Back to {config.appName}</span>
+                    <span className="relative">Go to your dashboard</span>
                   </Link>
                 </motion.div>
               </motion.div>

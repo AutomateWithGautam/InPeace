@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 
+const PUBLIC_THERAPIST_FIELDS =
+  "firstName lastName photo bio license yearsOfExperience therapyTypes specialties clientFocus language languageOther country availability";
+
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
@@ -15,8 +18,9 @@ export async function GET(req) {
     if (language) filter.language = language;
 
     const therapists = await Therapist.find(filter)
-      // Public endpoint: never expose login or contact details.
-      .select("-password -email -phone -__v")
+      // Public endpoint: allowlist only what the listing/profile pages show. No contact
+      // details and no scheduling link (that's only given to paying clients).
+      .select(PUBLIC_THERAPIST_FIELDS)
       .sort({ createdAt: -1 })
       .lean();
 

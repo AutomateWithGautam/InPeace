@@ -373,8 +373,13 @@ export default function Questionnaire() {
   useEffect(() => {
     const priceId = sessionStorage.getItem("selectedPriceId");
     const p = config.stripe.plans.find((p) => p.priceId === priceId);
-    setPlanName(p?.name || "Advanced Care");
-  }, []);
+    // No (or an outdated) plan selected, e.g. opened /questionnaire directly: pick a plan first.
+    if (!p) {
+      router.replace("/#pricing");
+      return;
+    }
+    setPlanName(p.name);
+  }, [router]);
 
   const allQuestions = buildQuestions();
   const questions = allQuestions[planName] || allQuestions["Advanced Care"];

@@ -72,13 +72,19 @@ export async function GET() {
         phone: user.phone || null,
         planName: user.planName || null,
         hasCommunity: Boolean(user.hasAccess),
+        // Served only to members, from a server-only env var (never bundled into client JS).
+        communityInviteUrl: user.hasAccess ? process.env.DISCORD_INVITE_LINK || null : null,
       },
       therapist: therapist
         ? {
             id: String(therapist._id),
             name: `${therapist.firstName} ${therapist.lastName}`.trim(),
             photo: therapist.photo || null,
-            calendly: therapist.calendly || null,
+            // Only while a paid session is left to schedule.
+            calendly:
+              activeBooking && activeBooking.therapist && String(activeBooking.therapist._id) === String(therapist._id)
+                ? therapist.calendly || null
+                : null,
             specialties: therapist.specialties || [],
           }
         : null,

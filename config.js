@@ -22,10 +22,8 @@ const config = {
         isFeatured: true,
         // ISO 4217 — must match Stripe/Cashfree currency for this priceId
         currency: "INR",
-        priceId:
-          process.env.NODE_ENV === "development"
-            ? "price_community_dev"
-            : "price_community_prod",
+        // Internal plan key (Cashfree charges by amount). Must be unique per plan.
+        priceId: "price_community",
         name: "Community Care",
         description: "Join a supportive mental health community",
         price: 79,
@@ -40,10 +38,7 @@ const config = {
       {
         // REQUIRED — we use this to find the plan in the webhook (for instance if you want to update the user's credits based on the plan)
         currency: "INR",
-        priceId:
-          process.env.NODE_ENV === "development"
-            ? "price_1Niyy5AxyNprDp7iZIqEyD2h"
-            : "price_456",
+        priceId: "price_starter",
         //  REQUIRED - Name of the plan, displayed on the pricing page
         name: "Starter Care",
         // A friendly description of the plan, displayed on the pricing page. Tip: explain why this plan and not others
@@ -63,10 +58,7 @@ const config = {
       },
       {
         currency: "INR",
-        priceId:
-          process.env.NODE_ENV === "development"
-            ? "price_1O5KtcAxyNprDp7iftKnrrpw"
-            : "price_456",
+        priceId: "price_advanced",
         name: "Advanced Care",
         description: "Best for regular therapy sessions and deeper support",
         price: 4000,

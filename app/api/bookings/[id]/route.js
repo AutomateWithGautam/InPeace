@@ -11,6 +11,14 @@ const PUBLIC_FIELDS =
 const THERAPIST_FIELDS =
   "firstName lastName photo calendly specialties therapyTypes clientFocus language availability yearsOfExperience bio";
 
+function canSchedule(booking) {
+  return (
+    booking.paymentStatus === "paid" &&
+    booking.status !== "cancelled" &&
+    (booking.sessionsUsed || 0) < (booking.sessionsTotal || 0)
+  );
+}
+
 async function loadAuthorized(req, id) {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return { error: NextResponse.json({ error: "Invalid booking ID" }, { status: 400 }) };
@@ -37,6 +45,9 @@ export async function GET(req, { params }) {
       .populate({ path: "therapist", select: THERAPIST_FIELDS })
       .lean();
 
+    // The scheduling link is only handed out while there's a paid session to use.
+    if (booking.therapist && !canSchedule(booking)) delete booking.therapist.calendly;
+
     return NextResponse.json(booking);
   } catch (error) {
     console.error("Error fetching booking:", error);
@@ -44,7 +55,7 @@ export async function GET(req, { params }) {
   }
 }
 
-// The only client-side update is "I scheduled my session in Calendly".
+// The only client-side update is "I scheduled my session in Calendly", which uses one session.
 // Payment status, session counts and order IDs are set server-side by the Cashfree routes.
 export async function PATCH(req, { params }) {
   try {
@@ -57,24 +68,31 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: "Unsupported update" }, { status: 400 });
     }
 
-    const current = await Booking.findById(booking._id).select("paymentStatus status").lean();
-    if (current.paymentStatus !== "paid" || current.status === "cancelled") {
-      return NextResponse.json({ error: "Booking is not paid" }, { status: 409 });
-    }
-
     const calendlyEventUrl =
       typeof body.calendlyEventUrl === "string" && /^https:\/\/api\.calendly\.com\//.test(body.calendlyEventUrl)
         ? body.calendlyEventUrl.slice(0, 500)
         : undefined;
 
-    const updated = await Booking.findByIdAndUpdate(
-      booking._id,
-      { $set: { status: "session_booked", ...(calendlyEventUrl && { calendlyEventUrl }) } },
+    // Scheduling uses up one session. Atomic: only succeeds while a paid session is left,
+    // so one payment can't be turned into several bookings.
+    const updated = await Booking.findOneAndUpdate(
+      {
+        _id: booking._id,
+        paymentStatus: "paid",
+        status: { $ne: "cancelled" },
+        $expr: { $lt: ["$sessionsUsed", "$sessionsTotal"] },
+      },
+      { $set: { status: "session_booked", ...(calendlyEventUrl && { calendlyEventUrl }) }, $inc: { sessionsUsed: 1 } },
       { new: true, runValidators: true }
     )
       .select(PUBLIC_FIELDS)
       .populate({ path: "therapist", select: "firstName lastName photo calendly specialties" })
       .lean();
+
+    if (!updated) {
+      return NextResponse.json({ error: "No paid sessions left on this booking" }, { status: 409 });
+    }
+    if (updated.therapist && !canSchedule(updated)) delete updated.therapist.calendly;
 
     return NextResponse.json(updated);
   } catch (error) {

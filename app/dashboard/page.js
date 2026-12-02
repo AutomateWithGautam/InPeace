@@ -11,7 +11,6 @@ import { MOODS } from "@/lib/moodDay";
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
 
 const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" };
-const DISCORD_LINK = process.env.NEXT_PUBLIC_DISCORD_INVITE_LINK;
 
 function greeting() {
   const hour = Number(
@@ -375,15 +374,15 @@ function SessionNotes({ notes }) {
   );
 }
 
-function CommunityCard({ hasCommunity }) {
+function CommunityCard({ hasCommunity, inviteUrl }) {
   return (
     <Card title="Community">
       {hasCommunity ? (
         <>
           <p className="font-medium text-[#1e2d2a]">You&apos;re part of the {config.appName} community.</p>
           <p className="mt-1 text-sm text-[#5c6e6a]">Drop in whenever you need people who get it.</p>
-          {DISCORD_LINK && (
-            <a href={DISCORD_LINK} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+          {inviteUrl && (
+            <a href={inviteUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
               Open community
             </a>
           )}
@@ -488,7 +487,7 @@ function DashboardContent() {
             </div>
             <div className="space-y-5">
               <TherapistCard therapist={data.therapist} plan={data.plan} sessionsCompleted={data.sessionsCompleted} user={data.user} />
-              <CommunityCard hasCommunity={data.user.hasCommunity} />
+              <CommunityCard hasCommunity={data.user.hasCommunity} inviteUrl={data.user.communityInviteUrl} />
             </div>
           </div>
         )}
