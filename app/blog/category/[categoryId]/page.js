@@ -5,8 +5,9 @@ import { getSEOTags } from "@/libs/seo";
 import config from "@/config";
 
 export async function generateMetadata({ params }) {
+  const { categoryId } = await params;
   const category = categories.find(
-    (category) => category.slug === params.categoryId
+    (category) => category.slug === categoryId
   );
 
   return getSEOTags({
@@ -17,8 +18,9 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function Category({ params }) {
+  const { categoryId } = await params;
   const category = categories.find(
-    (category) => category.slug === params.categoryId
+    (category) => category.slug === categoryId
   );
   const articlesInCategory = articles
     .filter((article) =>
