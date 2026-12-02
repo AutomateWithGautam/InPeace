@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import config from "@/config";
 
-const LOGO_SRC = "/icon.png";
+const LOGO_SRC = "/logo-light.svg";
 
 const Footer = () => {
   return (

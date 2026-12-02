@@ -74,7 +74,7 @@ function SignInContent() {
     <main className="flex min-h-[100dvh] flex-col bg-[#f6f9f7]">
       <header className="mx-auto flex w-full max-w-5xl items-center px-4 py-5 sm:px-6">
         <Link href="/" className="flex items-center gap-2" title={`${config.appName} home`}>
-          <Image src="/icon.png" alt="" width={28} height={28} className="h-7 w-7" />
+          <Image src="/logo.svg" alt="" width={28} height={28} className="h-7 w-7" />
           <span className={`${display.className} text-xl font-semibold text-[#1e2d2a]`}>{config.appName}</span>
         </Link>
       </header>

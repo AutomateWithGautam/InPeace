@@ -8,7 +8,7 @@ import { useSession } from "next-auth/react";
 import ButtonSignin from "./ButtonSignin";
 import config from "@/config";
 
-const LOGO_SRC = "/icon.png";
+const LOGO_SRC = "/logo.svg";
 
 const links = [
   {
