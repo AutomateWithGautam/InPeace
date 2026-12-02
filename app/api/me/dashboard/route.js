@@ -23,7 +23,7 @@ export async function GET() {
 
     const [user, bookings, moods] = await Promise.all([
       User.findById(userId)
-        .select("name email planName subscriptionStatus hasAccess")
+        .select("name email phone planName subscriptionStatus hasAccess")
         .lean(),
       Booking.find({ user: userId, paymentStatus: "paid" })
         .sort({ createdAt: -1 })
@@ -69,6 +69,7 @@ export async function GET() {
       user: {
         name: user.name || null,
         email: user.email,
+        phone: user.phone || null,
         planName: user.planName || null,
         hasCommunity: Boolean(user.hasAccess),
       },

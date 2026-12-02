@@ -239,13 +239,36 @@ function MoodTrend({ days, entries }) {
   );
 }
 
-function TherapistCard({ therapist, plan, sessionsCompleted }) {
+// The booking flow (therapist-selection → confirm-booking) reads the plan, email and
+// phone from sessionStorage, normally filled by the questionnaire. A signed-in client
+// coming from the dashboard skips it, so seed those from their account.
+function prepareTherapistSelection(user) {
+  try {
+    if (!sessionStorage.getItem("selectedPriceId")) {
+      const starter = config.stripe.plans.find((p) => p.name === "Starter Care");
+      if (starter) sessionStorage.setItem("selectedPriceId", starter.priceId);
+    }
+    const raw = sessionStorage.getItem("questionnaireAnswers");
+    const answers = raw ? JSON.parse(raw) : {};
+    if (!answers.email && user?.email) answers.email = user.email;
+    if (!answers.phone && user?.phone) {
+      // Stored phones already include the country code.
+      answers.phone = user.phone;
+      sessionStorage.setItem("phoneCode", "");
+    }
+    sessionStorage.setItem("questionnaireAnswers", JSON.stringify(answers));
+  } catch {
+    /* storage blocked: confirm-booking will ask them to fill the intake form */
+  }
+}
+
+function TherapistCard({ therapist, plan, sessionsCompleted, user }) {
   if (!therapist) {
     return (
       <Card title="Your therapist">
         <p className="font-medium text-[#1e2d2a]">You haven&apos;t booked a session yet.</p>
-        <p className="mt-1 text-sm text-[#5c6e6a]">Answer a few questions and we&apos;ll match you with someone who fits.</p>
-        <Link href="/#pricing" className="mt-4 inline-flex rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+        <p className="mt-1 text-sm text-[#5c6e6a]">Browse our therapists and pick someone who feels right.</p>
+        <Link href="/therapist-selection" onClick={() => prepareTherapistSelection(user)} className="mt-4 inline-flex rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
           Find a therapist
         </Link>
       </Card>
@@ -464,7 +487,7 @@ function DashboardContent() {
               <SessionNotes notes={data.notes} />
             </div>
             <div className="space-y-5">
-              <TherapistCard therapist={data.therapist} plan={data.plan} sessionsCompleted={data.sessionsCompleted} />
+              <TherapistCard therapist={data.therapist} plan={data.plan} sessionsCompleted={data.sessionsCompleted} user={data.user} />
               <CommunityCard hasCommunity={data.user.hasCommunity} />
             </div>
           </div>
