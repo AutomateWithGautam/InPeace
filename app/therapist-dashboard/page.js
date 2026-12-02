@@ -6,6 +6,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { Fraunces } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import ProfileMenu from "@/components/dashboard/ProfileMenu";
 import { CERTIFICATE_MAX_BYTES, CERTIFICATE_MIME_TYPES, LICENCE_TYPES, licenceType } from "@/lib/licenceTypes";
 import {
   COUNTRY_OPTIONS,
@@ -1101,13 +1102,6 @@ export default function TherapistDashboard() {
   const [saveMsg, setSaveMsg] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
 
-  const greeting = useMemo(() => {
-    const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 17) return "Good afternoon";
-    return "Good evening";
-  }, []);
-
   const todayStr = useMemo(() => {
     return new Date().toLocaleDateString("en-US", {
       weekday: "long",
@@ -1317,7 +1311,7 @@ export default function TherapistDashboard() {
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className={`${display.className} text-[2rem] leading-tight text-[#1f2d27] sm:text-[2.6rem]`}>
-                {greeting}, {firstName} <span aria-hidden>🌿</span>
+                {firstName ? `Hi, ${firstName}` : "Hi there"} <span aria-hidden>🌿</span>
               </h1>
               <p className="mt-1 text-[#5f6f68]">{todayStr} · Here&apos;s your practice today.</p>
             </div>
@@ -1328,14 +1322,7 @@ export default function TherapistDashboard() {
               >
                 Edit profile
               </button>
-              {avatarUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover ring-2 ring-white" />
-              ) : (
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#24382e] text-lg font-semibold text-white" aria-hidden>
-                  {initial}
-                </div>
-              )}
+              <ProfileMenu name={therapistName} email={profile?.email || session.user?.email} avatarUrl={avatarUrl} />
             </div>
           </header>
 

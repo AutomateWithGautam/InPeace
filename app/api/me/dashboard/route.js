@@ -28,10 +28,9 @@ export async function GET() {
 
     const days = lastNDays(MOOD_WINDOW_DAYS);
 
-    // A cancelled plan stays on until its paid period ends; switch it off once that's passed.
-    await expireAccessIfDue(await User.findById(userId).select("accessEndsAt subscriptionId").lean());
-
-    const [user, bookings, moods, rituals, habits, companionAccess, companionChat] = await Promise.all([
+    // Everything is read in one parallel batch (one round trip to the database).
+    // eslint-disable-next-line prefer-const
+    let [user, bookings, moods, rituals, habits, companionAccess, companionChat] = await Promise.all([
       User.findById(userId)
         .select("name email phone planName subscriptionId subscriptionStatus hasAccess accessEndsAt shareCheckinsWithTherapist")
         .lean(),
@@ -56,6 +55,17 @@ export async function GET() {
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    // A cancelled plan stays on until its paid period ends; switch it off once that's passed.
+    // Rare, so re-read only what it changes instead of doing this check before every load.
+    if (await expireAccessIfDue(user)) {
+      user = { ...user, hasAccess: false, accessEndsAt: undefined };
+      companionAccess = await companionTier(userId);
+      bookings = await Booking.find({ user: userId, paymentStatus: "paid" })
+        .sort({ createdAt: -1 })
+        .populate({ path: "therapist", select: "firstName lastName photo calendly specialties language" })
+        .lean();
     }
 
     const notes = bookings

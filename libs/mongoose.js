@@ -10,6 +10,8 @@ function applyOptionalMongoDnsServers() {
   if (servers.length) dns.setServers(servers);
 }
 
+let connecting = null;
+
 const connectMongo = async () => {
   if (!process.env.MONGODB_URI) {
     throw new Error(
@@ -21,14 +23,19 @@ const connectMongo = async () => {
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
+  // Several requests can arrive while the first connection is still opening; share it.
+  if (connecting) return connecting.then(() => mongoose.connection);
 
   applyOptionalMongoDnsServers();
 
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
+    connecting = mongoose.connect(process.env.MONGODB_URI);
+    await connecting;
+    connecting = null;
     console.log("Connected to MongoDB using Mongoose");
     return mongoose.connection;
   } catch (e) {
+    connecting = null;
     console.error("Mongoose Client Error: " + e.message);
     if (e.code === "EREFUSED" && e.syscall === "querySrv") {
       console.error(
