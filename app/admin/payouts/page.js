@@ -69,6 +69,7 @@ export default function AdminPayoutsPage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-10">
+      <Link href="/admin/therapists" className="link text-sm">← Therapist verification</Link>
       <div>
         <h1 className="text-2xl font-bold text-[#1e2d2a]">Therapist payouts</h1>
         <p className="mt-1 text-sm text-[#5c6e6a]">

@@ -7,6 +7,7 @@ import { Fraunces } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { CERTIFICATE_MAX_BYTES, CERTIFICATE_MIME_TYPES, LICENCE_TYPES, licenceType } from "@/lib/licenceTypes";
 import {
   COUNTRY_OPTIONS,
   LANGUAGE_OPTIONS,
@@ -637,6 +638,100 @@ function SessionSetupPanel({ calendly, onEdit }) {
   );
 }
 
+function VerificationCard({ profile, onUpdated }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const type = licenceType(profile?.licenseType);
+  const verified = profile?.status === "approved" && profile?.licenseVerifiedAt;
+
+  const upload = async (file) => {
+    if (!file) return;
+    setMsg("");
+    if (!CERTIFICATE_MIME_TYPES.includes(file.type)) return setMsg("Upload a PDF, JPG, PNG or WEBP file.");
+    if (file.size > CERTIFICATE_MAX_BYTES) return setMsg("The file is over 3 MB. Please upload a smaller scan.");
+    if (
+      profile?.status === "approved" &&
+      !window.confirm("Uploading a new certificate sends your profile back for review, and clients can't book you until it's approved again. Continue?")
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(file);
+      });
+      const res = await fetch("/api/therapist/me/certificate", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataUrl, fileName: file.name }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return setMsg(json.error || "Upload failed. Please try again.");
+      onUpdated(json);
+      setMsg("Certificate uploaded. We'll review it and email you.");
+    } catch {
+      setMsg("Upload failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={`${CARD} mb-5 px-6 py-5 sm:px-8`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className={`${display.className} text-base font-semibold text-[#1e2d2a]`}>Credential verification</h3>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-medium ${
+            verified ? "bg-emerald-50 text-emerald-700" : profile?.status === "rejected" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"
+          }`}
+        >
+          {verified ? "Licence verified" : profile?.status === "rejected" ? "Changes needed" : "Under review"}
+        </span>
+      </div>
+      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+        <div>
+          <dt className="text-xs text-[#5c6e6a]/70">Qualification</dt>
+          <dd className="text-[#1e2d2a]">{type ? type.label : <span className="text-amber-700">Not set — edit your profile</span>}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#5c6e6a]/70">{type?.numberLabel || "Licence"}</dt>
+          <dd className="text-[#1e2d2a]">
+            {profile?.license || "—"}
+            {profile?.licenseIssuer ? ` · ${profile.licenseIssuer}` : ""}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#5c6e6a]/70">Certificate</dt>
+          <dd className="text-[#1e2d2a]">
+            {profile?.certificateUploadedAt
+              ? `Uploaded ${new Date(profile.certificateUploadedAt).toLocaleDateString("en-IN")}`
+              : <span className="text-amber-700">Not uploaded</span>}
+          </dd>
+        </div>
+      </dl>
+      <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-700/30 hover:bg-emerald-50">
+        {busy ? "Uploading…" : profile?.certificateUploadedAt ? "Replace certificate" : "Upload certificate"}
+        <input
+          type="file"
+          className="hidden"
+          disabled={busy}
+          accept={CERTIFICATE_MIME_TYPES.join(",")}
+          onChange={(e) => {
+            upload(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      <p className="mt-2 text-xs text-[#5c6e6a]/70">
+        {msg || "PDF or photo, up to 3 MB. Only the Reliefy team can see it."}
+      </p>
+    </div>
+  );
+}
+
 export default function TherapistDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -694,6 +789,8 @@ export default function TherapistDashboard() {
       country: profile?.country || "",
       countryOther: profile?.countryOther || "",
       license: profile?.license || "",
+      licenseType: profile?.licenseType || "",
+      licenseIssuer: profile?.licenseIssuer || "",
       yearsOfExperience: profile?.yearsOfExperience ?? "",
       therapyTypes: profile?.therapyTypes || [],
       specialties: profile?.specialties || [],
@@ -728,6 +825,8 @@ export default function TherapistDashboard() {
     try {
       const payload = {
         ...form,
+        // Older profiles may not have picked a type yet; don't block other edits on it.
+        licenseType: form.licenseType || undefined,
         yearsOfExperience: form.yearsOfExperience
           ? Number(form.yearsOfExperience)
           : undefined,
@@ -778,7 +877,10 @@ export default function TherapistDashboard() {
   if (!session) return null;
 
   const therapistName = session.user?.name || "Therapist";
-  const isPending = session.user?.therapistStatus === "pending";
+  // Status from the database (the login token can be out of date after a review).
+  const reviewStatus = profile?.status || session.user?.therapistStatus;
+  const isPending = reviewStatus === "pending";
+  const isRejected = reviewStatus === "rejected";
   const initial = (therapistName.charAt(0) || "T").toUpperCase();
   const avatarUrl = profile?.photo || session.user?.image;
   const firstName = therapistName.split(" ")[0];
@@ -889,10 +991,23 @@ export default function TherapistDashboard() {
                   Application under review
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-amber-800/70">
-                  Our team is reviewing your credentials. You&apos;ll receive
-                  an email once approved. This usually takes 1-2 business days.
+                  We&apos;re checking your credentials against the official register. You&apos;ll get
+                  an email once you&apos;re approved.
+                  {!profile?.certificateUploadedAt && " Upload your certificate in the Profile tab so we can verify you."}
                 </p>
               </div>
+            </motion.div>
+          )}
+
+          {isRejected && (
+            <motion.div
+              variants={sectionFade}
+              transition={{ duration: 0.4 }}
+              className="mb-6 rounded-2xl border border-red-200/60 bg-red-50/80 px-6 py-5 shadow-sm"
+            >
+              <p className="text-sm font-semibold text-red-900">We couldn&apos;t verify your profile yet</p>
+              {profile?.reviewNote && <p className="mt-1 text-sm leading-relaxed text-red-800/80">{profile.reviewNote}</p>}
+              <p className="mt-1 text-sm text-red-800/80">Update your details or certificate in the Profile tab and we&apos;ll review it again.</p>
             </motion.div>
           )}
 
@@ -1082,6 +1197,7 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
+                <VerificationCard profile={profile} onUpdated={setProfile} />
                 <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
                   {/* Profile header bar */}
                   <div className="flex items-center justify-between border-b border-emerald-900/5 px-6 py-4 sm:px-8">
@@ -1216,7 +1332,22 @@ export default function TherapistDashboard() {
                         <div className="mb-5 grid gap-5 sm:grid-cols-2">
                           <div>
                             <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
-                              License number
+                              Qualification
+                            </label>
+                            <select
+                              className={inputClass}
+                              value={form.licenseType}
+                              onChange={(e) => setField("licenseType", e.target.value)}
+                            >
+                              <option value="">Select…</option>
+                              {LICENCE_TYPES.map((t) => (
+                                <option key={t.id} value={t.id}>{t.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              {licenceType(form.licenseType)?.numberLabel || "License number"}
                             </label>
                             <input
                               className={inputClass}
@@ -1224,6 +1355,21 @@ export default function TherapistDashboard() {
                               onChange={(e) => setField("license", e.target.value)}
                             />
                           </div>
+                          {licenceType(form.licenseType)?.issuerLabel && (
+                            <div>
+                              <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                                {licenceType(form.licenseType).issuerLabel}
+                              </label>
+                              <input
+                                className={inputClass}
+                                value={form.licenseIssuer}
+                                onChange={(e) => setField("licenseIssuer", e.target.value)}
+                              />
+                            </div>
+                          )}
+                          <p className="text-xs text-amber-700 sm:col-span-2">
+                            Changing your qualification details sends your profile back for review.
+                          </p>
                           <div>
                             <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
                               Years of experience

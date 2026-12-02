@@ -695,3 +695,35 @@ export async function sendPaymentFailureEmail(to, name) {
 
   return send({ to, subject, html });
 }
+
+export async function sendTherapistReviewEmail(to, firstName, { approved, note }) {
+  const send = await getSendEmail();
+  if (!send) return;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+  const dashboard = `${siteUrl}/therapist-signin`;
+  const title = approved ? "Your profile is approved" : "Your profile needs a change";
+  const body = approved
+    ? `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we've verified your credentials and your profile is now live. Clients can find and book you.</p>
+       <p style="margin:0 0 20px;">Before your first booking, make sure your Calendly link (set to Google Meet) is added in your dashboard.</p>`
+    : `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we couldn't verify your profile yet. Here's what we need:</p>
+       <p style="margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#f6f9f7;">${escapeHtml(note || "")}</p>
+       <p style="margin:0 0 20px;">Update your details in your dashboard and we'll review it again.</p>`;
+  const inner = `
+  ${emailHeader({ eyebrow: "Profile review", title })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px;font-family:${font};font-size:15px;line-height:1.65;color:${C.text};">
+        ${body}
+        ${ctaButton(dashboard, "Open your dashboard")}
+      </td>
+    </tr>
+  </table>`;
+  await send({
+    to,
+    subject: `${config.appName}: ${title.toLowerCase()}`,
+    html: emailShell({ preheader: title, children: inner }),
+    text: approved
+      ? `Hi ${firstName || "there"},\n\nYour Reliefy profile is approved and live. Add your Calendly link in your dashboard: ${dashboard}`
+      : `Hi ${firstName || "there"},\n\nWe couldn't verify your profile yet:\n\n${note || ""}\n\nUpdate your details here: ${dashboard}`,
+  });
+}

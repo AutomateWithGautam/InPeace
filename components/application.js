@@ -37,12 +37,6 @@ const questions = [
     required: true,
   },
   {
-    id: "license",
-    question: "License number",
-    type: "text",
-    required: true,
-  },
-  {
     id: "yearsOfExperience",
     question: "Years of experience",
     type: "number",

@@ -2,8 +2,13 @@ import { NextResponse } from "next/server";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 
+export const dynamic = "force-dynamic";
+
 const PUBLIC_THERAPIST_FIELDS =
-  "firstName lastName photo bio license yearsOfExperience therapyTypes specialties clientFocus language languageOther country availability";
+  "firstName lastName photo bio license yearsOfExperience therapyTypes specialties clientFocus language languageOther country availability licenseType licenseIssuer licenseVerifiedAt";
+
+// Clients see whether the credential was checked, not who checked it or when.
+const toPublic = ({ licenseVerifiedAt, ...t }) => ({ ...t, licenseVerified: Boolean(licenseVerifiedAt) });
 
 export async function GET(req) {
   try {
@@ -24,7 +29,7 @@ export async function GET(req) {
       .sort({ createdAt: -1 })
       .lean();
 
-    return NextResponse.json(therapists);
+    return NextResponse.json(therapists.map(toPublic));
   } catch (error) {
     console.error("Error fetching therapists:", error);
     return NextResponse.json(

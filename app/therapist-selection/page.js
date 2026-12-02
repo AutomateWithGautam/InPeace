@@ -74,6 +74,12 @@ function TherapistCard({ therapist, recommended, planName, onSelect, onViewProfi
           <h3 className="text-base font-semibold text-[#1e2d2a] truncate">
             {therapist.firstName} {therapist.lastName}
           </h3>
+          {therapist.licenseVerified && (
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 align-middle text-[11px] font-medium text-emerald-700" title="Reliefy checked this therapist's licence">
+              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden><polyline points="20 6 9 17 4 12" /></svg>
+              Licence verified
+            </span>
+          )}
           {therapist.yearsOfExperience != null && (
             <p className="text-xs text-[#5c6e6a]/70">{therapist.yearsOfExperience} years experience</p>
           )}

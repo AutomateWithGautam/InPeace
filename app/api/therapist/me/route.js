@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
+import { licenceType } from "@/lib/licenceTypes";
 
 export async function GET(req) {
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
@@ -25,6 +26,8 @@ const ALLOWED_FIELDS = [
   "country",
   "countryOther",
   "license",
+  "licenseType",
+  "licenseIssuer",
   "yearsOfExperience",
   "therapyTypes",
   "specialties",
@@ -69,13 +72,21 @@ export async function PATCH(req) {
 
   await connectMongo();
 
-  // A new licence number needs to be checked again before clients can book.
-  const current = await Therapist.findById(token.id).select("license status").lean();
+  if (filtered.licenseType !== undefined && !licenceType(filtered.licenseType)) {
+    return NextResponse.json({ error: "Choose your type of licence" }, { status: 400 });
+  }
+
+  // A changed credential needs to be checked again before clients can book.
+  const current = await Therapist.findById(token.id).select("license licenseType licenseIssuer status").lean();
   if (!current) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  if (filtered.license !== undefined && String(filtered.license).trim() !== String(current.license || "").trim()) {
+  const changed = (k) =>
+    filtered[k] !== undefined && String(filtered[k] ?? "").trim() !== String(current[k] ?? "").trim();
+  if (changed("license") || changed("licenseType") || changed("licenseIssuer")) {
     filtered.status = "pending";
+    filtered.licenseVerifiedAt = null;
+    filtered.licenseVerifiedBy = null;
   }
 
   const therapist = await Therapist.findByIdAndUpdate(
