@@ -83,6 +83,9 @@ const bookingSchema = mongoose.Schema(
           sessionDate: { type: Date },
           summary: { type: String, trim: true, maxlength: 2000 },
           homework: { type: String, trim: true, maxlength: 1000 },
+          // Set by the client: how the homework went. Shown to the therapist.
+          homeworkStatus: { type: String, enum: ["done", "tried", "not_yet"] },
+          homeworkUpdatedAt: { type: Date },
           createdAt: { type: Date, default: Date.now },
         },
       ],

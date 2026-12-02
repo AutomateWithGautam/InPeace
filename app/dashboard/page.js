@@ -4,11 +4,14 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
-import { Fraunces } from "next/font/google";
 import config from "@/config";
 import { MOODS } from "@/lib/moodDay";
+import { CHECKIN_TAGS } from "@/lib/checkinTags";
+import { Icon, Panel, display } from "@/components/dashboard/ui";
+import HabitsPanel from "@/components/dashboard/HabitsPanel";
+import InsightsPanel from "@/components/dashboard/InsightsPanel";
+import CompanionCard from "@/components/dashboard/CompanionCard";
 
-const display = Fraunces({ subsets: ["latin"], display: "swap" });
 
 const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" };
 
@@ -41,47 +44,11 @@ function dayLabel(day, style = "narrow") {
 
 /* ───────────────────────── Icons ───────────────────────── */
 
-const Icon = {
-  leaf: (c = "h-6 w-6") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></svg>
-  ),
-  sun: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-  ),
-  chart: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 3v18h18" /><path d="m7 15 4-4 3 3 5-6" /></svg>
-  ),
-  chat: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-  ),
-  people: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-  ),
-  card: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
-  ),
-  out: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></svg>
-  ),
-  arrow: (c = "h-4 w-4") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-  ),
-  check: (c = "h-4 w-4") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>
-  ),
-  wind: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2" /></svg>
-  ),
-  pen: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
-  ),
-  heart: (c = "h-5 w-5") => (
-    <svg className={c} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /></svg>
-  ),
-};
 
 const NAV = [
   { href: "#today", label: "Today", icon: Icon.sun },
+  { href: "#habits", label: "Habits", icon: Icon.flame },
+  { href: "/dashboard/companion", label: "Companion", icon: Icon.sparkle },
   { href: "#journey", label: "Journey", icon: Icon.chart },
   { href: "#sessions", label: "Sessions", icon: Icon.chat },
   { href: "#community", label: "Community", icon: Icon.people },
@@ -90,19 +57,6 @@ const NAV = [
 
 /* ─────────────────────── Building blocks ─────────────────────── */
 
-function Panel({ id, title, action, children, className = "" }) {
-  return (
-    <section id={id} className={`scroll-mt-6 rounded-[28px] bg-white p-6 shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)] ${className}`}>
-      {(title || action) && (
-        <div className="mb-5 flex items-center justify-between gap-3">
-          {title && <h2 className={`${display.className} text-xl text-[#1f2d27]`}>{title}</h2>}
-          {action}
-        </div>
-      )}
-      {children}
-    </section>
-  );
-}
 
 function ProgressRing({ value, total, size = 112 }) {
   const r = size / 2 - 9;
@@ -137,9 +91,41 @@ function ProgressRing({ value, total, size = 112 }) {
 
 /* ─────────────────────── Ritual steps ─────────────────────── */
 
+function ScalePicker({ label, low, high, value, onChange, icons }) {
+  return (
+    <div>
+      <p className="text-xs font-medium text-[#5f6f68]">{label}</p>
+      <div className="mt-2 flex gap-1.5" role="radiogroup" aria-label={label}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            aria-label={`${n} of 5`}
+            onClick={() => onChange(value === n ? null : n)}
+            className={`flex h-10 flex-1 items-center justify-center rounded-xl text-base transition ${
+              value === n ? "bg-white shadow ring-2 ring-[#24382e]" : value && n < value ? "bg-[#e7efe0]" : "bg-white/60 hover:bg-white"
+            }`}
+          >
+            <span aria-hidden>{icons[n - 1]}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] text-[#5f6f68]/80">
+        <span>{low}</span>
+        <span>{high}</span>
+      </div>
+    </div>
+  );
+}
+
 function MoodStep({ today, onSaved }) {
   const [mood, setMood] = useState(today?.mood || null);
   const [note, setNote] = useState(today?.note || "");
+  const [sleep, setSleep] = useState(today?.sleep || null);
+  const [energy, setEnergy] = useState(today?.energy || null);
+  const [tags, setTags] = useState(today?.tags || []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -151,7 +137,7 @@ function MoodStep({ today, onSaved }) {
       const res = await fetch("/api/me/mood", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mood, note }),
+        body: JSON.stringify({ mood, note, sleep, energy, tags }),
       });
       if (!res.ok) throw new Error();
       onSaved(await res.json());
@@ -187,6 +173,29 @@ function MoodStep({ today, onSaved }) {
       </div>
       {mood && (
         <>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <ScalePicker label="How did you sleep?" low="Badly" high="Deeply" value={sleep} onChange={setSleep} icons={["😵", "🥱", "😐", "🙂", "😴"]} />
+            <ScalePicker label="Energy right now" low="Drained" high="Buzzing" value={energy} onChange={setEnergy} icons={["🪫", "🔋", "⚡", "⚡", "🚀"]} />
+          </div>
+          <p className="mt-5 text-xs font-medium text-[#5f6f68]">What&apos;s been on your mind? <span className="text-[#5f6f68]/70">(pick any)</span></p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {CHECKIN_TAGS.map((t) => {
+              const on = tags.includes(t.key);
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setTags((prev) => (on ? prev.filter((k) => k !== t.key) : [...prev, t.key].slice(0, 6)))}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                    on ? "bg-[#24382e] text-white" : "bg-white/70 text-[#3c4b44] ring-1 ring-[#24382e]/10 hover:bg-white"
+                  }`}
+                >
+                  <span aria-hidden>{t.emoji}</span> {t.label}
+                </button>
+              );
+            })}
+          </div>
           <textarea
             rows={2}
             maxLength={280}
@@ -519,7 +528,57 @@ function prepareTherapistSelection(user) {
   }
 }
 
-function TherapistCard({ therapist, plan, user, latestNote }) {
+const HOMEWORK_OPTIONS = [
+  { key: "done", label: "Done", emoji: "✅" },
+  { key: "tried", label: "Tried some", emoji: "🌓" },
+  { key: "not_yet", label: "Not yet", emoji: "⏳" },
+];
+
+function HomeworkCheck({ note, onSaved }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async (status) => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/me/homework", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ noteId: note.id, status }),
+      });
+      if (!res.ok) throw new Error();
+      onSaved(note.id, status);
+    } catch {
+      setError("Couldn't save. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-3">
+      <p className="text-[11px] text-[#5f6f68]">How did it go? Your therapist will see this.</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {HOMEWORK_OPTIONS.map((o) => (
+          <button
+            key={o.key}
+            type="button"
+            disabled={busy}
+            aria-pressed={note.homeworkStatus === o.key}
+            onClick={() => save(o.key)}
+            className={`rounded-full px-3 py-1.5 text-xs font-medium transition disabled:opacity-60 ${
+              note.homeworkStatus === o.key ? "bg-[#24382e] text-white" : "bg-[#f6f4ee] text-[#24382e] hover:bg-[#e7efe0]"
+            }`}
+          >
+            <span aria-hidden>{o.emoji}</span> {o.label}
+          </button>
+        ))}
+      </div>
+      {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
   if (!therapist) {
     return (
       <Panel id="sessions" title="Your therapist" className="flex flex-col">
@@ -584,9 +643,10 @@ function TherapistCard({ therapist, plan, user, latestNote }) {
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#24382e]/70">
           {latestNote?.homework ? "Your step for this week" : "Before your next session"}
         </p>
-        <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-[#1f2d27]">
+        <p className="mt-1 line-clamp-4 text-sm leading-relaxed text-[#1f2d27]">
           {latestNote?.homework || "Jot down one or two things you'd like to talk about. Your daily reflections are a good place to start."}
         </p>
+        {latestNote?.homework && <HomeworkCheck note={latestNote} onSaved={onHomework} />}
       </div>
 
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
@@ -826,7 +886,6 @@ function MoodCurve({ days: allDays, entries }) {
           </span>
         )
       }
-      className="lg:col-span-2"
     >
       {pts.length > 0 ? (
         <div className="relative">
@@ -1051,6 +1110,14 @@ function DashboardContent() {
       },
     }));
 
+  const setHabits = (next) =>
+    setData((prev) => ({ ...prev, habits: typeof next === "function" ? next(prev.habits) : next }));
+
+  const onHomework = (noteId, status) =>
+    setData((prev) => ({ ...prev, notes: prev.notes.map((n) => (n.id === noteId ? { ...n, homeworkStatus: status } : n)) }));
+
+  const onShareChange = (shareCheckins) => setData((prev) => ({ ...prev, user: { ...prev.user, shareCheckins } }));
+
   // Steps done per day (mood check-in counts as one; breathing/reflection days add one).
   const activity = useMemo(() => {
     if (!data) return {};
@@ -1111,7 +1178,7 @@ function DashboardContent() {
                   <RitualCard todayMood={todayMood} ritual={data.ritual} onMoodSaved={onMoodSaved} onRitualSaved={onRitualSaved} />
                   {todayMood && todayMood.mood <= 2 && <SupportNudge therapist={data.therapist} />}
                 </div>
-                <TherapistCard therapist={data.therapist} plan={data.plan} user={data.user} latestNote={data.notes[0]} />
+                <TherapistCard therapist={data.therapist} plan={data.plan} user={data.user} latestNote={data.notes[0]} onHomework={onHomework} />
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -1122,7 +1189,23 @@ function DashboardContent() {
               </div>
 
               <div className="grid gap-5 lg:grid-cols-3">
-                <MoodCurve days={data.moods.days} entries={data.moods.entries} />
+                <div className="lg:col-span-2">
+                  <HabitsPanel habits={data.habits} onHabitsChange={setHabits} />
+                </div>
+                <CompanionCard companion={data.companion} />
+              </div>
+
+              <div className="grid gap-5 lg:grid-cols-3">
+                <div className="space-y-5 lg:col-span-2">
+                  <MoodCurve days={data.moods.days} entries={data.moods.entries} />
+                  <InsightsPanel
+                    days={data.moods.days}
+                    entries={data.moods.entries}
+                    hasTherapist={Boolean(data.therapist)}
+                    shareCheckins={data.user.shareCheckins}
+                    onShareChange={onShareChange}
+                  />
+                </div>
                 <div className="space-y-5">
                   <SessionNotes notes={data.notes} />
                   {data.subscription && <PlanCard subscription={data.subscription} onChanged={load} />}

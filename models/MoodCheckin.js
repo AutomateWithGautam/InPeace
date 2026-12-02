@@ -28,6 +28,11 @@ const moodCheckinSchema = mongoose.Schema(
       trim: true,
       maxlength: 280,
     },
+    // Optional extras (check-in 2.0). 1 = poor … 5 = great.
+    sleep: { type: Number, min: 1, max: 5 },
+    energy: { type: Number, min: 1, max: 5 },
+    // Keys from lib/checkinTags.js
+    tags: { type: [String], default: [] },
   },
   {
     timestamps: true,
