@@ -3,6 +3,7 @@ import axios from "axios";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
+import config from "@/config";
 import { sendOnboardingEmail, sendPaymentConfirmationEmail } from "@/libs/emails";
 
 function getCashfreeConfig() {
@@ -30,14 +31,15 @@ export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const orderId = searchParams.get("order_id");
 
-  if (!orderId) {
-    return NextResponse.json({ error: "Missing order_id" }, { status: 400 });
+  // Our order IDs look like order_<userId>_<timestamp> (or sub_… for subscriptions).
+  if (!orderId || !/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) {
+    return NextResponse.json({ error: "Missing or invalid order_id" }, { status: 400 });
   }
 
   try {
     const cf = getCashfreeConfig();
     const { data: order } = await axios.get(
-      `${cf.apiUrl}/orders/${orderId}`,
+      `${cf.apiUrl}/orders/${encodeURIComponent(orderId)}`,
       { headers: cf.headers }
     );
 
@@ -47,8 +49,12 @@ export async function GET(req) {
     if (paymentSuccess) {
       await connectMongo();
 
+      // Only the Community plan unlocks community access. One-time orders are
+      // Starter sessions (subscriptions go through subscription-callback/webhook),
+      // so a paid order must not flip hasAccess on its own.
+      const plan = config.stripe.plans.find((p) => p.name === order.order_note);
       const customerId = order.customer_details?.customer_id;
-      if (customerId) {
+      if (customerId && plan?.name === "Community Care") {
         const user = await User.findById(customerId);
         if (user && !user.hasAccess) {
           user.hasAccess = true;
