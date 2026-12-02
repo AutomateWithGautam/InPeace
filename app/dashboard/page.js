@@ -21,15 +21,6 @@ const C = {
   forest: "#24382e",
 };
 
-function greeting() {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date())
-  );
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 const todayLong = () =>
   new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(new Date());
 
@@ -1170,8 +1161,7 @@ function DashboardContent() {
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className={`${display.className} text-[2rem] leading-tight text-[#1f2d27] sm:text-[2.6rem]`}>
-                {greeting()}
-                {firstName ? `, ${firstName}` : ""} <span aria-hidden>🌿</span>
+                {firstName ? `Hi, ${firstName}` : "Hi there"} <span aria-hidden>🌿</span>
               </h1>
               <p className="mt-1 text-[#5f6f68]">{todayLong()} · This is your space. Take what you need today.</p>
             </div>
