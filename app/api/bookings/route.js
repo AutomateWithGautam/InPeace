@@ -4,6 +4,7 @@ import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
 import config from "@/config";
+import { createBookingToken } from "@/libs/bookingAccess";
 
 export async function POST(req) {
   try {
@@ -49,8 +50,10 @@ export async function POST(req) {
     await user.save();
 
     const isStarter = planName === "Starter Care";
+    const { token, hash } = createBookingToken();
 
     const booking = await Booking.create({
+      accessTokenHash: hash,
       user: user._id,
       therapist: therapistId,
       planName,
@@ -64,7 +67,7 @@ export async function POST(req) {
     });
 
     return NextResponse.json(
-      { bookingId: booking._id, userId: user._id },
+      { bookingId: booking._id, bookingToken: token },
       { status: 201 }
     );
   } catch (error) {

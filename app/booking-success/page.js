@@ -8,6 +8,7 @@ import Script from "next/script";
 import Link from "next/link";
 import confetti from "canvas-confetti";
 import config from "@/config";
+import { bookingHeaders } from "@/lib/bookingToken";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
@@ -49,6 +50,7 @@ function SuccessContent() {
   const [sessionBooked, setSessionBooked] = useState(false);
 
   const bookingId = searchParams.get("bookingId") || (typeof window !== "undefined" ? sessionStorage.getItem("bookingId") : null);
+  const orderId = searchParams.get("order_id");
 
   useEffect(() => {
     if (!bookingId) {
@@ -58,7 +60,18 @@ function SuccessContent() {
 
     (async () => {
       try {
-        const res = await fetch(`/api/bookings/${bookingId}`);
+        if (orderId) {
+          const verifyRes = await fetch(`/api/cashfree/verify-order?order_id=${orderId}`);
+          if (verifyRes.ok) {
+            const verifyData = await verifyRes.json();
+            if (!verifyData.paid && verifyData.status !== "ACTIVE" && verifyData.status !== "PENDING") {
+              router.replace(`/payment-failed?order_id=${orderId}&bookingId=${bookingId}&plan=${encodeURIComponent(verifyData.planName || "")}`);
+              return;
+            }
+          }
+        }
+
+        const res = await fetch(`/api/bookings/${bookingId}`, { headers: bookingHeaders(bookingId) });
         if (res.ok) {
           const data = await res.json();
           setBooking(data);
@@ -69,7 +82,7 @@ function SuccessContent() {
         setLoading(false);
       }
     })();
-  }, [bookingId]);
+  }, [bookingId, orderId, router]);
 
   useEffect(() => {
     function handleCalendlyMessage(e) {
@@ -79,7 +92,7 @@ function SuccessContent() {
         if (bookingId) {
           fetch(`/api/bookings/${bookingId}`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: bookingHeaders(bookingId, { "Content-Type": "application/json" }),
             body: JSON.stringify({
               status: "session_booked",
               calendlyEventUrl: e.data?.payload?.event?.uri || "",

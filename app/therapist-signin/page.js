@@ -251,6 +251,12 @@ export default function TherapistSignIn() {
               Create one
             </Link>
           </p>
+          <p className="mt-2 text-center text-[13px] text-[#5c6e6a]">
+            Looking for your client space?{" "}
+            <Link href="/signin" className="font-semibold text-[#1a2b28] underline-offset-2 hover:underline">
+              Client sign-in
+            </Link>
+          </p>
 
           <motion.div
             initial={{ opacity: 0 }}

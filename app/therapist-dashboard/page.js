@@ -205,6 +205,259 @@ function StatCard({ icon, label, value, accent }) {
   );
 }
 
+const SUMMARY_MAX = 2000;
+const HOMEWORK_MAX = 1000;
+
+function todayInputValue() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function formatNoteDate(value) {
+  if (!value) return "";
+  return new Date(value).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function ClientNoteCard({ booking, onSaved }) {
+  const [sessionDate, setSessionDate] = useState(todayInputValue);
+  const [summary, setSummary] = useState("");
+  const [homework, setHomework] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  const sessionsLeft = Math.max(booking.sessionsTotal - booking.sessionsUsed, 0);
+  const visibleNotes = showAll ? booking.notes : booking.notes.slice(0, 2);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!summary.trim()) {
+      setError("Add a short summary of the session.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    try {
+      const res = await fetch(`/api/therapist/bookings/${booking.id}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionDate, summary, homework }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Couldn't save the note. Please try again.");
+        return;
+      }
+      onSaved(data.booking);
+      setSummary("");
+      setHomework("");
+      setSessionDate(todayInputValue());
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-900/5 px-6 py-4 sm:px-8">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-sm font-bold text-white shadow-sm">
+            {(booking.client.charAt(0) || "C").toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <h3 className={`${display.className} truncate text-lg font-semibold text-[#1e2d2a]`}>
+              {booking.client}
+            </h3>
+            <p className="text-xs text-[#5c6e6a]/60">{booking.planName}</p>
+          </div>
+        </div>
+        <span className="rounded-full bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/50 px-3 py-1 text-xs font-medium text-emerald-700">
+          {booking.sessionsUsed}/{booking.sessionsTotal} sessions · {sessionsLeft} left
+        </span>
+      </div>
+
+      <div className="grid gap-6 px-6 py-6 sm:px-8 lg:grid-cols-2">
+        <form onSubmit={submit} className="space-y-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5c6e6a]/50">
+            Add session note
+          </p>
+          <div>
+            <label htmlFor={`date-${booking.id}`} className="mb-1.5 block text-xs font-medium text-[#5c6e6a]">
+              Session date
+            </label>
+            <input
+              id={`date-${booking.id}`}
+              type="date"
+              value={sessionDate}
+              max={todayInputValue()}
+              onChange={(e) => setSessionDate(e.target.value)}
+              className={inputClass}
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor={`summary-${booking.id}`} className="mb-1.5 flex items-center justify-between text-xs font-medium text-[#5c6e6a]">
+              <span>Summary</span>
+              <span className="text-[#5c6e6a]/40">{summary.length}/{SUMMARY_MAX}</span>
+            </label>
+            <textarea
+              id={`summary-${booking.id}`}
+              rows={4}
+              maxLength={SUMMARY_MAX}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              placeholder="What you explored together, in words your client will understand"
+              className={`${inputClass} resize-y`}
+            />
+          </div>
+          <div>
+            <label htmlFor={`homework-${booking.id}`} className="mb-1.5 flex items-center justify-between text-xs font-medium text-[#5c6e6a]">
+              <span>Try this before next time</span>
+              <span className="text-[#5c6e6a]/40">{homework.length}/{HOMEWORK_MAX}</span>
+            </label>
+            <textarea
+              id={`homework-${booking.id}`}
+              rows={3}
+              maxLength={HOMEWORK_MAX}
+              value={homework}
+              onChange={(e) => setHomework(e.target.value)}
+              placeholder="Optional: a small exercise or reflection"
+              className={`${inputClass} resize-y`}
+            />
+          </div>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition-all duration-200 hover:shadow-lg disabled:opacity-60"
+            >
+              {saving ? "Saving..." : "Save note"}
+            </button>
+            {saved && <span className="text-sm font-medium text-emerald-700">Shared with {booking.client}</span>}
+          </div>
+          <p className="text-xs text-[#5c6e6a]/50">
+            Your client sees this on their dashboard. Saving a note counts one session.
+          </p>
+        </form>
+
+        <div>
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5c6e6a]/50">
+            Past notes
+          </p>
+          {booking.notes.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-emerald-900/10 px-4 py-6 text-center text-sm text-[#5c6e6a]/50">
+              No notes yet for this client.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {visibleNotes.map((n) => (
+                <div key={n.id} className="rounded-xl border border-emerald-100/60 bg-emerald-50/40 px-4 py-3">
+                  <p className="text-xs font-semibold text-emerald-700">{formatNoteDate(n.sessionDate)}</p>
+                  <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[#1e2d2a]">{n.summary}</p>
+                  {n.homework && (
+                    <div className="mt-2 rounded-lg bg-white/80 px-3 py-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5c6e6a]/50">
+                        Try this before next time
+                      </p>
+                      <p className="mt-0.5 whitespace-pre-line text-sm text-[#5c6e6a]">{n.homework}</p>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {booking.notes.length > 2 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAll((v) => !v)}
+                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                >
+                  {showAll ? "Show fewer" : `Show all ${booking.notes.length} notes`}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ClientsPanel() {
+  const [bookings, setBookings] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/therapist/bookings");
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(data.error || "Couldn't load your clients.");
+          setBookings([]);
+          return;
+        }
+        setBookings(data.bookings || []);
+      } catch {
+        if (!cancelled) {
+          setError("Network error. Please try refreshing the page.");
+          setBookings([]);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const replaceBooking = (updated) =>
+    setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+
+  if (bookings === null) {
+    return (
+      <div className="flex justify-center py-16">
+        <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-100 border-t-emerald-600" />
+      </div>
+    );
+  }
+
+  if (error || bookings.length === 0) {
+    return (
+      <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm">
+        <div className="flex flex-col items-center justify-center px-6 py-20 sm:px-8">
+          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100/50">
+            <svg className="h-10 w-10 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+          </div>
+          <h3 className="text-lg font-semibold text-[#1e2d2a]">{error ? "Something went wrong" : "No clients yet"}</h3>
+          <p className="mt-2 max-w-xs text-center text-sm leading-relaxed text-[#5c6e6a]/60">
+            {error || "Once a client books and pays for a plan with you, they'll appear here so you can share session notes."}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {bookings.map((b) => (
+        <ClientNoteCard key={b.id} booking={b} onSaved={replaceBooking} />
+      ))}
+    </div>
+  );
+}
+
 export default function TherapistDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -360,6 +613,9 @@ export default function TherapistDashboard() {
     )},
     { id: "profile", label: "Profile", icon: (
       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+    )},
+    { id: "clients", label: "Clients", icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
     )},
     { id: "schedule", label: "Schedule", icon: (
       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
@@ -1078,6 +1334,19 @@ export default function TherapistDashboard() {
                     )}
                   </AnimatePresence>
                 </div>
+              </motion.div>
+            )}
+
+            {/* ===== CLIENTS TAB ===== */}
+            {activeTab === "clients" && (
+              <motion.div
+                key="clients"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                <ClientsPanel />
               </motion.div>
             )}
 

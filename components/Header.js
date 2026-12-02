@@ -25,7 +25,8 @@ const links = [
   },
 ];
 
-const getSignInHref = () => "/therapist-signin";
+// Clients sign in by email link here; the page links therapists to their password login.
+const getSignInHref = () => "/signin";
 
 const HeaderNav = () => {
   const searchParams = useSearchParams();

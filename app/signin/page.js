@@ -1,0 +1,170 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
+import Link from "next/link";
+import Image from "next/image";
+import { Fraunces } from "next/font/google";
+import config from "@/config";
+
+const display = Fraunces({ subsets: ["latin"], display: "swap" });
+
+// NextAuth sends people back here with ?error=<code> when a link fails.
+const ERROR_MESSAGES = {
+  Verification: "That sign-in link has expired or was already used. Enter your email for a fresh one.",
+  EmailSignin: "We couldn't send the email. Please check the address and try again.",
+  default: "Something went wrong signing you in. Please try again.",
+};
+
+// Only allow same-site paths so ?callbackUrl can't bounce people to another site.
+function safeCallback(raw) {
+  if (!raw) return config.auth.callbackUrl;
+  try {
+    const url = new URL(raw, window.location.origin);
+    if (url.origin !== window.location.origin) return config.auth.callbackUrl;
+    return url.pathname + url.search;
+  } catch {
+    return config.auth.callbackUrl;
+  }
+}
+
+function SignInContent() {
+  const searchParams = useSearchParams();
+  const errorCode = searchParams.get("error");
+
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(
+    errorCode ? ERROR_MESSAGES[errorCode] || ERROR_MESSAGES.default : ""
+  );
+
+  const send = async (e) => {
+    e?.preventDefault();
+    const address = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    setError("");
+    setLoading(true);
+    try {
+      const res = await signIn("email", {
+        email: address,
+        callbackUrl: safeCallback(searchParams.get("callbackUrl")),
+        redirect: false,
+      });
+      if (res?.error) throw new Error(res.error);
+      setSentTo(address);
+    } catch {
+      setError(ERROR_MESSAGES.EmailSignin);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <main className="flex min-h-[100dvh] flex-col bg-[#f6f9f7]">
+      <header className="mx-auto flex w-full max-w-5xl items-center px-4 py-5 sm:px-6">
+        <Link href="/" className="flex items-center gap-2" title={`${config.appName} home`}>
+          <Image src="/icon.png" alt="" width={28} height={28} className="h-7 w-7" />
+          <span className={`${display.className} text-xl font-semibold text-[#1e2d2a]`}>{config.appName}</span>
+        </Link>
+      </header>
+
+      <div className="flex flex-1 items-start justify-center px-4 pb-16 pt-6 sm:items-center sm:pt-0">
+        <div className="w-full max-w-[26rem] rounded-3xl border border-emerald-900/[0.06] bg-white p-7 shadow-[0_12px_40px_-12px_rgba(26,43,40,0.15)] sm:p-9">
+          {sentTo ? (
+            <div className="text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-2xl" aria-hidden>
+                ✉️
+              </div>
+              <h1 className={`${display.className} mt-5 text-2xl text-[#1e2d2a]`}>Check your inbox</h1>
+              <p className="mt-2 text-sm leading-relaxed text-[#5c6e6a]">
+                We sent a sign-in link to <strong className="text-[#1e2d2a]">{sentTo}</strong>. Tap it on this device to
+                open your space. It may take a minute, so check spam too.
+              </p>
+              <div className="mt-6 flex flex-col gap-2">
+                <button
+                  onClick={send}
+                  disabled={loading}
+                  className="rounded-full px-4 py-2.5 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-700/25 hover:bg-emerald-50 disabled:opacity-60"
+                >
+                  {loading ? "Sending…" : "Send it again"}
+                </button>
+                <button
+                  onClick={() => { setSentTo(""); setError(""); }}
+                  className="rounded-full px-4 py-2 text-sm text-[#5c6e6a] hover:bg-emerald-50"
+                >
+                  Use a different email
+                </button>
+              </div>
+              {error && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
+            </div>
+          ) : (
+            <>
+              <h1 className={`${display.className} text-[1.75rem] leading-tight text-[#1e2d2a]`}>Welcome back</h1>
+              <p className="mt-2 text-sm leading-relaxed text-[#5c6e6a]">
+                Enter the email you used when booking. We&apos;ll send you a link, no password needed.
+              </p>
+
+              <form onSubmit={send} className="mt-7 space-y-4" noValidate>
+                <div>
+                  <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[#3d4f4c]">Email</label>
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    autoFocus
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    aria-invalid={Boolean(error)}
+                    className={`w-full rounded-xl border bg-white px-4 py-3.5 text-sm text-[#1e2d2a] outline-none transition placeholder:text-[#5c6e6a]/40 focus:ring-[3px] ${
+                      error
+                        ? "border-red-300 focus:border-red-400 focus:ring-red-400/15"
+                        : "border-[#d5ddd8] hover:border-[#c5cec8] focus:border-emerald-500/50 focus:ring-emerald-500/10"
+                    }`}
+                  />
+                </div>
+                {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full rounded-full bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+                >
+                  {loading ? "Sending link…" : "Email me a sign-in link"}
+                </button>
+              </form>
+
+              <p className="mt-5 text-center text-xs leading-relaxed text-[#5c6e6a]">
+                New to {config.appName}?{" "}
+                <Link href="/#pricing" className="font-semibold text-emerald-800 underline-offset-2 hover:underline">
+                  Find the right plan
+                </Link>{" "}
+                and your account is created when you book.
+              </p>
+
+              <div className="mt-7 border-t border-emerald-900/[0.06] pt-5 text-center text-sm text-[#5c6e6a]">
+                Are you a therapist?{" "}
+                <Link href="/therapist-signin" className="font-semibold text-[#1e2d2a] underline-offset-2 hover:underline">
+                  Sign in here
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense fallback={<main className="min-h-[100dvh] bg-[#f6f9f7]" />}>
+      <SignInContent />
+    </Suspense>
+  );
+}

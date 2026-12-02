@@ -133,6 +133,13 @@ export async function POST(req) {
           user.subscriptionStatus = "PAYMENT_FAILED";
           await user.save();
 
+          const booking = await Booking.findOne({ orderId: String(subscriptionId) });
+          if (booking) {
+            booking.paymentStatus = "failed";
+            booking.status = "cancelled";
+            await booking.save();
+          }
+
           try {
             await sendPaymentFailureEmail(
               user.email,

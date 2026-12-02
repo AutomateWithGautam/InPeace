@@ -4,6 +4,7 @@ import config from "@/config";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
+import { canAccessBooking } from "@/libs/bookingAccess";
 
 function validateInput(body) {
   const { priceId, userInfo } = body;
@@ -43,11 +44,21 @@ export async function POST(req) {
   }
 
   try {
-    const { priceId, userInfo, questionnaireAnswers, bookingId } = body;
+    const { priceId, userInfo, questionnaireAnswers, bookingId, bookingToken } = body;
     const email = String(userInfo.email).toLowerCase().trim();
     const phone = String(userInfo.phone);
 
     await connectMongo();
+
+    // Only the browser that created the booking may attach a payment order to it.
+    if (bookingId) {
+      const booking = /^[a-f0-9]{24}$/i.test(String(bookingId))
+        ? await Booking.findById(bookingId).select("+accessTokenHash user").lean()
+        : null;
+      if (!booking || !(await canAccessBooking(req, booking, bookingToken))) {
+        return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+      }
+    }
 
     let user = await User.findOne({ email });
 

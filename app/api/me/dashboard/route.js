@@ -1,0 +1,103 @@
+import { NextResponse } from "next/server";
+import connectMongo from "@/libs/mongoose";
+import { getClientUserId } from "@/libs/requireClient";
+import User from "@/models/User";
+import Booking from "@/models/Booking";
+import MoodCheckin from "@/models/MoodCheckin";
+import { lastNDays } from "@/lib/moodDay";
+
+export const dynamic = "force-dynamic";
+
+const MOOD_WINDOW_DAYS = 14;
+
+export async function GET() {
+  const userId = await getClientUserId();
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    await connectMongo();
+
+    const days = lastNDays(MOOD_WINDOW_DAYS);
+
+    const [user, bookings, moods] = await Promise.all([
+      User.findById(userId)
+        .select("name email planName subscriptionStatus hasAccess")
+        .lean(),
+      Booking.find({ user: userId, paymentStatus: "paid" })
+        .sort({ createdAt: -1 })
+        .populate({
+          path: "therapist",
+          select: "firstName lastName photo calendly specialties language",
+        })
+        .lean(),
+      MoodCheckin.find({ user: userId, day: { $gte: days[0] } })
+        .select("day mood note")
+        .sort({ day: 1 })
+        .lean(),
+    ]);
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const notes = bookings
+      .flatMap((b) =>
+        (b.sessionNotes || []).map((n) => ({
+          id: String(n._id),
+          sessionDate: n.sessionDate || n.createdAt,
+          summary: n.summary || "",
+          homework: n.homework || "",
+          therapistName: b.therapist
+            ? `${b.therapist.firstName} ${b.therapist.lastName}`.trim()
+            : null,
+        }))
+      )
+      .sort((a, b) => new Date(b.sessionDate) - new Date(a.sessionDate));
+
+    const activeBooking =
+      bookings.find(
+        (b) =>
+          b.status !== "cancelled" &&
+          (b.sessionsTotal || 0) - (b.sessionsUsed || 0) > 0
+      ) || null;
+
+    const therapist = (activeBooking || bookings[0])?.therapist || null;
+
+    return NextResponse.json({
+      user: {
+        name: user.name || null,
+        email: user.email,
+        planName: user.planName || null,
+        hasCommunity: Boolean(user.hasAccess),
+      },
+      therapist: therapist
+        ? {
+            id: String(therapist._id),
+            name: `${therapist.firstName} ${therapist.lastName}`.trim(),
+            photo: therapist.photo || null,
+            calendly: therapist.calendly || null,
+            specialties: therapist.specialties || [],
+          }
+        : null,
+      plan: activeBooking
+        ? {
+            planName: activeBooking.planName,
+            sessionsTotal: activeBooking.sessionsTotal || 0,
+            sessionsUsed: activeBooking.sessionsUsed || 0,
+            isSubscription: activeBooking.planType === "advanced",
+          }
+        : null,
+      sessionsCompleted: bookings.reduce((n, b) => n + (b.sessionsUsed || 0), 0),
+      notes: notes.slice(0, 5),
+      moods: {
+        days,
+        entries: moods.map((m) => ({ day: m.day, mood: m.mood, note: m.note || "" })),
+      },
+    });
+  } catch (error) {
+    console.error("Error loading dashboard:", error);
+    return NextResponse.json({ error: "Failed to load dashboard" }, { status: 500 });
+  }
+}
