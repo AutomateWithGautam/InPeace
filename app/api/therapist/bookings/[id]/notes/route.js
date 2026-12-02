@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectMongo from "@/libs/mongoose";
-import { getTherapistId } from "@/libs/requireTherapist";
+import { requireApprovedTherapist } from "@/libs/requireTherapist";
 import { serializeBooking } from "@/libs/therapistBookings";
 import Booking from "@/models/Booking";
 import "@/models/User";
@@ -13,10 +13,9 @@ const SUMMARY_MAX = 2000;
 const HOMEWORK_MAX = 1000;
 
 export async function POST(req, { params }) {
-  const therapistId = await getTherapistId();
-  if (!therapistId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApprovedTherapist();
+  if (auth.response) return auth.response;
+  const therapistId = auth.id;
 
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) {
