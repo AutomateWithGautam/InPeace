@@ -73,7 +73,7 @@ const questions = [
   },
   {
     id: "clientFocus",
-    question: "Client focus",
+    question: "Who do you work with?",
     type: "checkbox",
     options: [
       "Adults",

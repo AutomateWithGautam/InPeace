@@ -27,7 +27,7 @@ export async function GET() {
       .populate({ path: "user", select: "name email shareCheckinsWithTherapist" })
       .lean();
 
-    // Clients who opted in: a 14-day check-in summary (averages and tags only, never notes).
+    // Members who opted in: a 14-day check-in summary (averages and tags only, never notes).
     const sharing = [...new Set(bookings.filter((b) => b.user?.shareCheckinsWithTherapist).map((b) => String(b.user._id)))];
     const summaries = {};
     if (sharing.length) {

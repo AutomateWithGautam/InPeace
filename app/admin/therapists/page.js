@@ -127,7 +127,7 @@ function Row({ t, onDone }) {
   );
 }
 
-// Internal page: verify therapist credentials before they can take clients.
+// Internal page: verify therapist credentials before they can take members.
 export default function AdminTherapistsPage() {
   const { status } = useSession();
   const [tab, setTab] = useState("pending");
@@ -168,7 +168,7 @@ export default function AdminTherapistsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-[#1e2d2a]">Therapist verification</h1>
-          <p className="mt-1 text-sm text-[#5c6e6a]">Only approved therapists are shown to clients.</p>
+          <p className="mt-1 text-sm text-[#5c6e6a]">Only approved therapists are shown to members.</p>
         </div>
         <Link href="/admin/payouts" className="link text-sm">Payouts →</Link>
       </div>

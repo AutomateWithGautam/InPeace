@@ -186,27 +186,27 @@ export function renderMagicLinkEmail({ url, expiresInMinutes }) {
   };
 }
 
-/** Tells the therapist a client has paid and may book through their calendar. */
+/** Tells the therapist a member has paid and may book through their calendar. */
 export async function sendTherapistNewBookingEmail(to, firstName, planName) {
   const send = await getSendEmail();
   if (!send) return;
   const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
   const inner = `
-  ${emailHeader({ eyebrow: "New client", title: `You have a new ${escapeHtml(planName)} client` })}
+  ${emailHeader({ eyebrow: "New member", title: `You have a new ${escapeHtml(planName)} member` })}
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
     <tr>
       <td style="padding:28px 32px;font-family:${font};font-size:15px;line-height:1.65;color:${C.text};">
-        <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, a client has paid for <strong>${escapeHtml(planName)}</strong> with you. They'll pick a time on your calendar, and the session invite will arrive from your scheduling tool.</p>
-        <p style="margin:0 0 20px;">After each session, add a short summary and next steps in your dashboard. Your client sees them in their space.</p>
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, a member has paid for <strong>${escapeHtml(planName)}</strong> with you. They'll pick a time on your calendar, and the session invite will arrive from your scheduling tool.</p>
+        <p style="margin:0 0 20px;">After each session, add a short summary and next steps in your dashboard. Your member sees them in their space.</p>
         ${ctaButton(`${siteUrl}/therapist-dashboard`, "Open your dashboard")}
       </td>
     </tr>
   </table>`;
   await send({
     to,
-    subject: `${config.appName}: new ${planName} client`,
-    html: emailShell({ preheader: `A new client booked ${planName} with you.`, children: inner }),
-    text: `Hi ${firstName || "there"},\n\nA client has paid for ${planName} with you. They'll pick a time on your calendar.\nAfter each session, add notes in your dashboard: ${siteUrl}/therapist-dashboard`,
+    subject: `${config.appName}: new ${planName} member`,
+    html: emailShell({ preheader: `A new member booked ${planName} with you.`, children: inner }),
+    text: `Hi ${firstName || "there"},\n\nA member has paid for ${planName} with you. They'll pick a time on your calendar.\nAfter each session, add notes in your dashboard: ${siteUrl}/therapist-dashboard`,
   });
 }
 
@@ -703,7 +703,7 @@ export async function sendTherapistReviewEmail(to, firstName, { approved, note }
   const dashboard = `${siteUrl}/therapist-signin`;
   const title = approved ? "Your profile is approved" : "Your profile needs a change";
   const body = approved
-    ? `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we've verified your credentials and your profile is now live. Clients can find and book you.</p>
+    ? `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we've verified your credentials and your profile is now live. Members can find and book you.</p>
        <p style="margin:0 0 20px;">Before your first booking, make sure your Calendly link (set to Google Meet) is added in your dashboard.</p>`
     : `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we couldn't verify your profile yet. Here's what we need:</p>
        <p style="margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#f6f9f7;">${escapeHtml(note || "")}</p>

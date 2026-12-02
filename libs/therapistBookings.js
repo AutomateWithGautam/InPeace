@@ -1,9 +1,9 @@
 // Shapes a lean Booking (with populated user) for the therapist dashboard.
 // Only the client's first name (or email) is exposed.
 export function clientLabel(user) {
-  if (!user) return "Client";
+  if (!user) return "Member";
   const first = (user.name || "").trim().split(/\s+/)[0];
-  return first || user.email || "Client";
+  return first || user.email || "Member";
 }
 
 export function serializeBooking(b) {
