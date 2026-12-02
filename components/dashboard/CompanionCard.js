@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { Icon, display } from "./ui";
+import { openCompanion } from "./CompanionWidget";
 
 // Entry point to the AI wellness companion, with the plan's message allowance.
 export default function CompanionCard({ companion }) {
@@ -26,12 +29,13 @@ export default function CompanionCard({ companion }) {
         {companion.label} · {left}
       </p>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-6">
-        <Link
-          href="/dashboard/companion"
+        <button
+          type="button"
+          onClick={openCompanion}
           className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#4a3fa8] transition hover:bg-white/90"
         >
           {companion.started ? "Continue talking" : "Start talking"} {Icon.arrow()}
-        </Link>
+        </button>
         {free && (
           <Link href="/#pricing" className="rounded-full px-3 py-2.5 text-sm font-medium text-white/90 underline-offset-2 hover:underline">
             See plans

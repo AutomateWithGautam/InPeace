@@ -11,6 +11,7 @@ import { Icon, Panel, display } from "@/components/dashboard/ui";
 import HabitsPanel from "@/components/dashboard/HabitsPanel";
 import InsightsPanel from "@/components/dashboard/InsightsPanel";
 import CompanionCard from "@/components/dashboard/CompanionCard";
+import CompanionWidget, { openCompanion } from "@/components/dashboard/CompanionWidget";
 
 
 const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" };
@@ -48,7 +49,7 @@ function dayLabel(day, style = "narrow") {
 const NAV = [
   { href: "#today", label: "Today", icon: Icon.sun },
   { href: "#habits", label: "Habits", icon: Icon.flame },
-  { href: "/dashboard/companion", label: "Companion", icon: Icon.sparkle },
+  { action: "companion", label: "Companion", icon: Icon.sparkle },
   { href: "#journey", label: "Journey", icon: Icon.chart },
   { href: "#sessions", label: "Sessions", icon: Icon.chat },
   { href: "#community", label: "Community", icon: Icon.people },
@@ -1030,12 +1031,19 @@ function Rail() {
         {Icon.leaf()}
       </Link>
       <nav className="mt-10 flex flex-col items-center gap-3" aria-label="Dashboard sections">
-        {NAV.map((n) => (
-          <a key={n.href} href={n.href} title={n.label} className="group flex flex-col items-center gap-1 rounded-2xl px-2 py-2 text-white/60 transition hover:bg-white/10 hover:text-white">
-            {n.icon()}
-            <span className="text-[10px]">{n.label}</span>
-          </a>
-        ))}
+        {NAV.map((n) =>
+          n.action === "companion" ? (
+            <button key={n.label} type="button" onClick={openCompanion} title={n.label} className="group flex flex-col items-center gap-1 rounded-2xl px-2 py-2 text-white/60 transition hover:bg-white/10 hover:text-white">
+              {n.icon()}
+              <span className="text-[10px]">{n.label}</span>
+            </button>
+          ) : (
+            <a key={n.href} href={n.href} title={n.label} className="group flex flex-col items-center gap-1 rounded-2xl px-2 py-2 text-white/60 transition hover:bg-white/10 hover:text-white">
+              {n.icon()}
+              <span className="text-[10px]">{n.label}</span>
+            </a>
+          )
+        )}
       </nav>
       <button
         onClick={() => signOut({ callbackUrl: "/" })}
@@ -1054,6 +1062,7 @@ function DashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = searchParams.get("order_id");
+  const openChat = searchParams.get("companion") === "open";
 
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -1092,6 +1101,16 @@ function DashboardContent() {
 
   const today = data?.ritual?.today;
   const todayMood = data?.moods.entries.find((e) => e.day === today) || null;
+
+  const onCompanionUsage = useCallback(
+    (access) =>
+      setData((prev) =>
+        prev?.companion
+          ? { ...prev, companion: { ...prev.companion, used: access.used, remaining: access.remaining, limit: access.limit } }
+          : prev
+      ),
+    []
+  );
 
   const onMoodSaved = (entry) =>
     setData((prev) => ({
@@ -1212,6 +1231,15 @@ function DashboardContent() {
                 </div>
               </div>
             </div>
+          )}
+
+          {data?.companion && (
+            <CompanionWidget
+              firstName={firstName}
+              started={data.companion.started}
+              defaultOpen={openChat}
+              onUsage={onCompanionUsage}
+            />
           )}
 
           <p className="mt-12 text-center text-xs leading-relaxed text-[#5f6f68]/90">
