@@ -1,12 +1,11 @@
 "use client";
 
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { Fraunces } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import Link from "next/link";
 import { CERTIFICATE_MAX_BYTES, CERTIFICATE_MIME_TYPES, LICENCE_TYPES, licenceType } from "@/lib/licenceTypes";
 import {
   COUNTRY_OPTIONS,
@@ -51,15 +50,7 @@ const WEEKDAYS = [
   "Sunday",
 ];
 
-const sectionFade = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0 },
-};
 
-const staggerContainer = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.15 } },
-};
 
 const inputClass =
   "w-full rounded-xl border border-emerald-900/10 bg-white px-4 py-3 text-sm text-[#1e2d2a] shadow-sm outline-none transition-all duration-200 placeholder:text-[#5c6e6a]/40 focus:border-emerald-500/50 focus:ring-[3px] focus:ring-emerald-500/15 focus:shadow-md";
@@ -191,20 +182,6 @@ function AvailabilityEditor({ value, onChange }) {
   );
 }
 
-function StatCard({ icon, label, value, accent }) {
-  return (
-    <div
-      className={`group relative overflow-hidden rounded-2xl border border-white/60 bg-white/70 p-5 shadow-sm backdrop-blur-sm transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5`}
-    >
-      <div className={`absolute -right-4 -top-4 h-20 w-20 rounded-full opacity-[0.07] ${accent}`} />
-      <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${accent} bg-opacity-10 text-opacity-80`}>
-        {icon}
-      </div>
-      <p className="text-2xl font-bold text-[#1e2d2a]">{value}</p>
-      <p className="mt-0.5 text-xs font-medium text-[#5c6e6a]/60">{label}</p>
-    </div>
-  );
-}
 
 const SUMMARY_MAX = 2000;
 const HOMEWORK_MAX = 1000;
@@ -270,7 +247,7 @@ function ClientNoteCard({ booking, onSaved }) {
   };
 
   return (
-    <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
+    <div className="rounded-[28px] bg-white shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)] overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-900/5 px-6 py-4 sm:px-8">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-sm font-bold text-white shadow-sm">
@@ -436,7 +413,7 @@ function ClientsPanel() {
 
   if (error || bookings.length === 0) {
     return (
-      <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm">
+      <div className="rounded-[28px] bg-white shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)]">
         <div className="flex flex-col items-center justify-center px-6 py-20 sm:px-8">
           <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100/50">
             <svg className="h-10 w-10 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
@@ -462,7 +439,7 @@ function ClientsPanel() {
 const inr = (n) =>
   `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
-const CARD = "rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm";
+const CARD = "rounded-[28px] bg-white shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)]";
 
 function EarningsPanel() {
   const [data, setData] = useState(null);
@@ -732,6 +709,311 @@ function VerificationCard({ profile, onUpdated }) {
   );
 }
 
+/* ───────────── Overview (dashboard home) ───────────── */
+
+const WEEKDAY_ORDER = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function OvIcon({ d, className = "h-5 w-5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {d}
+    </svg>
+  );
+}
+
+function ReadinessRing({ pct }) {
+  const size = 132;
+  const r = size / 2 - 10;
+  const circ = 2 * Math.PI * r;
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(36,56,46,0.10)" strokeWidth="10" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="#24382e"
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={circ * (1 - pct / 100)}
+          style={{ transition: "stroke-dashoffset 800ms cubic-bezier(.2,.8,.2,1)" }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className={`${display.className} text-3xl text-[#1f2d27]`}>{pct}%</span>
+        <span className="text-[11px] text-[#5f6f68]">ready</span>
+      </div>
+    </div>
+  );
+}
+
+function MiniCalendar({ availability }) {
+  const [offset, setOffset] = useState(0);
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const openDays = new Set((availability || []).map((a) => a.day));
+  const cells = [...Array(first.getDay()).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  const isToday = (d) => offset === 0 && d === now.getDate();
+  const isOpen = (d) => openDays.has(WEEKDAY_ORDER[new Date(first.getFullYear(), first.getMonth(), d).getDay()]);
+
+  return (
+    <div className={`${CARD_V2} p-5`}>
+      <div className="flex items-center justify-between">
+        <p className={`${display.className} text-lg text-[#1f2d27]`}>
+          {first.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
+        </p>
+        <div className="flex gap-1.5">
+          <button onClick={() => setOffset((o) => o - 1)} aria-label="Previous month" className="flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-[#24382e]/15 hover:bg-[#f6f4ee]">‹</button>
+          <button onClick={() => setOffset((o) => o + 1)} aria-label="Next month" className="flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-[#24382e]/15 hover:bg-[#f6f4ee]">›</button>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-7 gap-y-1.5 text-center text-xs">
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+          <span key={i} className="pb-1 font-medium text-[#5f6f68]">{d}</span>
+        ))}
+        {cells.map((d, i) =>
+          d ? (
+            <span
+              key={i}
+              className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full ${
+                isToday(d)
+                  ? "bg-[#ec8a4b] font-semibold text-white"
+                  : isOpen(d)
+                    ? "bg-[#e7efe0] font-medium text-[#24382e]"
+                    : "text-[#5f6f68]/70"
+              }`}
+            >
+              {d}
+            </span>
+          ) : (
+            <span key={i} />
+          )
+        )}
+      </div>
+      <p className="mt-3 flex items-center gap-2 text-xs text-[#5f6f68]">
+        <span className="h-3 w-3 rounded-full bg-[#e7efe0]" /> Days you&apos;re available
+      </p>
+    </div>
+  );
+}
+
+function OvTile({ bg, title, icon, value, sub, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group relative flex min-h-[170px] flex-col overflow-hidden rounded-[28px] p-5 text-left text-white transition hover:-translate-y-0.5 hover:shadow-xl ${bg}`}
+    >
+      <div className="flex w-full items-center justify-between">
+        <span className="text-sm font-semibold">{title}</span>
+        <span className="opacity-80">{icon}</span>
+      </div>
+      <span className="mt-auto flex w-full items-end justify-between gap-3">
+        <span>
+          <span className={`${display.className} block text-[2.5rem] leading-none`}>{value}</span>
+          <span className="mt-1 block text-xs text-white/80">{sub}</span>
+        </span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#24382e] transition group-hover:scale-105">
+          <OvIcon className="h-4 w-4" d={<path d="M5 12h14M13 6l6 6-6 6" />} />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function TherapistOverview({ profile, approved, onEdit, goTo }) {
+  const [bookings, setBookings] = useState(null);
+  const [earnings, setEarnings] = useState(null);
+
+  useEffect(() => {
+    if (!approved) {
+      setBookings([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const [b, e] = await Promise.all([fetch("/api/therapist/bookings"), fetch("/api/therapist/earnings")]);
+        const bj = b.ok ? await b.json() : { bookings: [] };
+        const ej = e.ok ? await e.json() : null;
+        if (!cancelled) {
+          setBookings(bj.bookings || []);
+          setEarnings(ej);
+        }
+      } catch {
+        if (!cancelled) setBookings([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [approved]);
+
+  const list = bookings || [];
+  const active = list.filter((b) => b.status !== "cancelled" && b.sessionsUsed < b.sessionsTotal).length;
+  const sessionsDone = list.reduce((n, b) => n + (b.sessionsUsed || 0), 0);
+  const needNotes = list.filter((b) => (b.sessionsUsed || 0) > (b.notes?.length || 0));
+
+  const checks = [
+    { label: "Profile photo", done: Boolean(profile?.photo), action: onEdit },
+    { label: "Short bio", done: Boolean(profile?.bio), action: onEdit },
+    { label: "Specialties", done: (profile?.specialties?.length || 0) > 0, action: onEdit },
+    { label: "Weekly availability", done: (profile?.availability?.length || 0) > 0, action: onEdit },
+    { label: "Booking link (Calendly + Meet)", done: Boolean(profile?.calendly), action: () => goTo("schedule") },
+    { label: "Licence verified", done: Boolean(profile?.licenseVerifiedAt) && approved, action: () => goTo("profile") },
+  ];
+  const pct = Math.round((checks.filter((c) => c.done).length / checks.length) * 100);
+  const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className={`${CARD_V2} bg-gradient-to-br from-[#e7efe0] via-[#eef3e8] to-[#f6f4ee] p-6 lg:col-span-2`}>
+          <div className="flex flex-wrap items-center justify-between gap-6">
+            <div className="max-w-sm">
+              <p className="inline-flex rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-[#24382e]">Practice readiness</p>
+              <h2 className={`${display.className} mt-3 text-[1.8rem] leading-tight text-[#1f2d27]`}>
+                {pct === 100 ? "You're all set for clients." : "A few steps to a profile clients trust."}
+              </h2>
+              <p className="mt-2 text-sm text-[#5f6f68]">Complete profiles get chosen more often.</p>
+            </div>
+            <ReadinessRing pct={pct} />
+          </div>
+          <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
+            {checks.map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                onClick={c.action}
+                className="flex items-center gap-3 rounded-2xl bg-white/75 px-4 py-3 text-left text-sm transition hover:bg-white"
+              >
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${c.done ? "bg-[#9cb88a] text-white" : "bg-[#ec8a4b]/15 text-[#c96a2c]"}`}>
+                  {c.done ? <OvIcon className="h-3.5 w-3.5" d={<path d="M20 6 9 17l-5-5" />} /> : "!"}
+                </span>
+                <span className={c.done ? "text-[#5f6f68]" : "font-medium text-[#1f2d27]"}>{c.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <MiniCalendar availability={profile?.availability} />
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <OvTile
+          bg="bg-[#8fae7d]"
+          title="Active clients"
+          value={bookings === null ? "…" : active}
+          sub="with sessions left"
+          onClick={() => goTo("clients")}
+          icon={<OvIcon d={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /></>} />}
+        />
+        <OvTile
+          bg="bg-[#ec8a4b]"
+          title="Sessions held"
+          value={bookings === null ? "…" : sessionsDone}
+          sub="all time"
+          onClick={() => goTo("clients")}
+          icon={<OvIcon d={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>} />}
+        />
+        <OvTile
+          bg="bg-[#8d82df]"
+          title="Due to you"
+          value={earnings ? inr(earnings.due) : "₹0"}
+          sub={earnings ? `${inr(earnings.paidOut)} paid out so far` : "after your first client"}
+          onClick={() => goTo("earnings")}
+          icon={<OvIcon d={<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />} />}
+        />
+        <OvTile
+          bg="bg-[#4a3a2c]"
+          title="Notes to write"
+          value={bookings === null ? "…" : needNotes.length}
+          sub={needNotes.length ? "clients waiting for a summary" : "you're all caught up"}
+          onClick={() => goTo("clients")}
+          icon={<OvIcon d={<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>} />}
+        />
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className={`${CARD_V2} p-6 lg:col-span-2`}>
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className={`${display.className} text-xl text-[#1f2d27]`}>Your clients</h3>
+            <button onClick={() => goTo("clients")} className="text-sm font-medium text-[#24382e] underline-offset-4 hover:underline">
+              See all
+            </button>
+          </div>
+          {!approved ? (
+            <p className="rounded-2xl bg-[#f6f4ee] p-5 text-sm text-[#5f6f68]">Clients can book you once your profile is approved.</p>
+          ) : bookings === null ? (
+            <div className="h-24 animate-pulse rounded-2xl bg-[#24382e]/[0.05]" />
+          ) : list.length === 0 ? (
+            <p className="rounded-2xl bg-[#f6f4ee] p-5 text-sm text-[#5f6f68]">
+              No clients yet. Make sure your booking link is set, so clients can pick a time once they pay.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {list.slice(0, 5).map((b) => {
+                const owesNote = (b.sessionsUsed || 0) > (b.notes?.length || 0);
+                return (
+                  <li key={b.id} className="flex items-center gap-4 rounded-2xl bg-[#f6f4ee] px-4 py-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#24382e] text-sm font-semibold text-white">
+                      {String(b.client).charAt(0).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-[#1f2d27]">{b.client}</span>
+                      <span className="block text-xs text-[#5f6f68]">
+                        {b.planName} · {b.sessionsUsed}/{b.sessionsTotal} sessions
+                      </span>
+                    </span>
+                    {owesNote ? (
+                      <button onClick={() => goTo("clients")} className="rounded-full bg-[#ec8a4b] px-3 py-1.5 text-xs font-semibold text-white">
+                        Write note
+                      </button>
+                    ) : (
+                      <span className="rounded-full bg-white px-3 py-1 text-xs text-[#5f6f68]">Up to date</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className={`${CARD_V2} p-6`}>
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className={`${display.className} text-xl text-[#1f2d27]`}>Weekly hours</h3>
+            <button onClick={onEdit} className="text-sm font-medium text-[#24382e] underline-offset-4 hover:underline">
+              Edit
+            </button>
+          </div>
+          {profile?.availability?.length ? (
+            <ul className="space-y-2">
+              {[...profile.availability]
+                .sort((a, z) => ((WEEKDAY_ORDER.indexOf(a.day) + 6) % 7) - ((WEEKDAY_ORDER.indexOf(z.day) + 6) % 7))
+                .map((slot) => (
+                  <li key={slot.day} className="flex items-center gap-3 rounded-xl bg-[#f6f4ee] px-4 py-2.5 text-sm">
+                    <span className="h-2 w-2 rounded-full bg-[#9cb88a]" />
+                    <span className="font-medium text-[#1f2d27]">{slot.day}</span>
+                    <span className="ml-auto text-xs text-[#5f6f68]">
+                      {slot.startTime} – {slot.endTime}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p className="rounded-2xl bg-[#f6f4ee] p-5 text-sm text-[#5f6f68]">Add the days and hours you take sessions.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const CARD_V2 = "rounded-[28px] bg-white shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)]";
+
 export default function TherapistDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -861,15 +1143,11 @@ export default function TherapistDashboard() {
 
   if (status === "loading" || (status === "authenticated" && loading)) {
     return (
-      <main className="relative flex min-h-screen flex-col bg-[#f6f9f7]">
-        <Header />
-        <div className="flex flex-1 items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-emerald-100 border-t-emerald-600" />
-            <p className="text-sm text-[#5c6e6a]/60">Loading your dashboard...</p>
-          </div>
+      <main className="flex min-h-[100dvh] items-center justify-center bg-[#e9eee6]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-[#24382e]/10 border-t-[#24382e]" />
+          <p className="text-sm text-[#5f6f68]">Loading your dashboard…</p>
         </div>
-        <Footer />
       </main>
     );
   }
@@ -885,184 +1163,145 @@ export default function TherapistDashboard() {
   const avatarUrl = profile?.photo || session.user?.image;
   const firstName = therapistName.split(" ")[0];
 
-  const enabledDays = profile?.availability?.length || 0;
-  const specialtyCount = profile?.specialties?.length || 0;
+
+  const approved = reviewStatus === "approved";
+  const goTo = (tab) => {
+    setActiveTab(tab);
+    if (tab !== "profile") setEditing(false);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const TABS = [
-    { id: "overview", label: "Overview", icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-    )},
-    { id: "profile", label: "Profile", icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-    )},
-    { id: "clients", label: "Clients", icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-    )},
-    { id: "schedule", label: "Schedule", icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-    )},
-    { id: "earnings", label: "Earnings", icon: (
-      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
-    )},
+    { id: "overview", label: "Home", icon: <OvIcon d={<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>} /> },
+    { id: "clients", label: "Clients", icon: <OvIcon d={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>} /> },
+    { id: "schedule", label: "Sessions", icon: <OvIcon d={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>} /> },
+    { id: "earnings", label: "Earnings", icon: <OvIcon d={<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />} /> },
+    { id: "profile", label: "Profile", icon: <OvIcon d={<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>} /> },
   ];
 
   return (
-    <main className="relative flex min-h-screen flex-col overflow-hidden bg-[#f6f9f7]">
-      {/* Background decoration */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-        <div className="absolute -right-40 -top-40 h-[500px] w-[500px] rounded-full bg-gradient-to-br from-emerald-200/30 via-teal-100/20 to-transparent blur-3xl" />
-        <div className="absolute -left-32 top-1/4 h-96 w-96 rounded-full bg-gradient-to-br from-sky-100/25 via-blue-50/15 to-transparent blur-3xl" />
-        <div className="absolute bottom-0 right-1/4 h-80 w-80 rounded-full bg-gradient-to-t from-emerald-100/30 to-transparent blur-3xl" />
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[600px] w-[600px] rounded-full bg-gradient-to-br from-teal-50/20 to-transparent blur-3xl" />
-      </div>
-
-      <Header />
-
-      <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8">
-        <motion.div
-          initial="hidden"
-          animate="show"
-          variants={staggerContainer}
-        >
-          {/* Hero welcome banner */}
-          <motion.div
-            variants={sectionFade}
-            transition={{ duration: 0.5 }}
-            className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-emerald-800 to-teal-900 px-6 py-8 shadow-xl shadow-emerald-900/20 sm:px-10 sm:py-10"
-          >
-            <div className="pointer-events-none absolute inset-0" aria-hidden>
-              <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-white/5" />
-              <div className="absolute -bottom-8 -left-8 h-36 w-36 rounded-full bg-white/5" />
-              <div className="absolute right-1/4 top-1/2 h-24 w-24 rounded-full bg-white/[0.03]" />
-              <svg className="absolute right-8 bottom-4 h-32 w-32 text-white/[0.04]" viewBox="0 0 200 200" fill="currentColor">
-                <path d="M100 0C44.8 0 0 44.8 0 100s44.8 100 100 100 100-44.8 100-100S155.2 0 100 0zm0 180c-44.2 0-80-35.8-80-80s35.8-80 80-80 80 35.8 80 80-35.8 80-80 80z" />
-              </svg>
-            </div>
-
-            <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-4 sm:gap-5">
-                {avatarUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={avatarUrl}
-                    alt={therapistName}
-                    className="h-16 w-16 shrink-0 rounded-2xl border-[3px] border-white/20 object-cover shadow-lg sm:h-20 sm:w-20"
-                  />
-                ) : (
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-[3px] border-white/20 bg-white/10 text-2xl font-bold text-white shadow-lg backdrop-blur-sm sm:h-20 sm:w-20 sm:text-3xl">
-                    {initial}
-                  </div>
-                )}
-                <div>
-                  <p className="text-sm font-medium text-emerald-200/80">
-                    {greeting},
-                  </p>
-                  <h1
-                    className={`${display.className} text-2xl font-semibold text-white sm:text-3xl`}
-                  >
-                    {firstName}
-                  </h1>
-                  <p className="mt-1 text-xs text-emerald-200/60">{todayStr}</p>
-                </div>
-              </div>
-
+    <main className="min-h-[100dvh] bg-[#e9eee6] lg:p-4">
+      <div className="mx-auto flex max-w-[1400px] gap-4">
+        {/* Side rail */}
+        <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] w-[88px] shrink-0 flex-col items-center rounded-[28px] bg-[#24382e] py-6 text-white lg:flex">
+          <Link href="/" aria-label="Reliefy home" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-[#c9dcb9]">
+            <OvIcon className="h-6 w-6" d={<><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></>} />
+          </Link>
+          <nav className="mt-10 flex flex-col items-center gap-2" aria-label="Dashboard sections">
+            {TABS.map((tab) => (
               <button
-                onClick={startEdit}
-                className="flex items-center gap-2 self-start rounded-full bg-white/15 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-200 hover:bg-white/25 hover:shadow-lg sm:self-auto"
+                key={tab.id}
+                onClick={() => goTo(tab.id)}
+                aria-current={activeTab === tab.id ? "page" : undefined}
+                className={`flex w-[68px] flex-col items-center gap-1 rounded-2xl py-2.5 transition ${
+                  activeTab === tab.id ? "bg-[#c9dcb9] text-[#24382e]" : "text-white/60 hover:bg-white/10 hover:text-white"
+                }`}
               >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-                Edit Profile
+                {tab.icon}
+                <span className="text-[10px] font-medium">{tab.label}</span>
+              </button>
+            ))}
+          </nav>
+          <button
+            onClick={() => signOut({ callbackUrl: "/" })}
+            title="Sign out"
+            aria-label="Sign out"
+            className="mt-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/20 text-white/70 transition hover:bg-white/10 hover:text-white"
+          >
+            <OvIcon d={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5M21 12H9" /></>} />
+          </button>
+        </aside>
+
+        <div className="min-w-0 flex-1 bg-[#fbfaf7] px-4 pb-16 pt-5 sm:px-6 lg:rounded-[32px] lg:px-10 lg:pt-9">
+          {/* Mobile: top bar + tabs */}
+          <div className="mb-5 lg:hidden">
+            <div className="flex items-center justify-between">
+              <Link href="/" className={`${display.className} text-xl font-semibold text-[#24382e]`}>Reliefy</Link>
+              <button onClick={() => signOut({ callbackUrl: "/" })} className="rounded-full px-3 py-1.5 text-sm text-[#5f6f68] hover:bg-[#e7efe0]">
+                Sign out
               </button>
             </div>
-          </motion.div>
-
-          {/* Pending banner */}
-          {isPending && (
-            <motion.div
-              variants={sectionFade}
-              transition={{ duration: 0.4 }}
-              className="mb-6 flex items-start gap-4 rounded-2xl border border-amber-200/60 bg-gradient-to-r from-amber-50 to-orange-50/50 px-6 py-5 shadow-sm"
-            >
-              <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-amber-900">
-                  Application under review
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-amber-800/70">
-                  We&apos;re checking your credentials against the official register. You&apos;ll get
-                  an email once you&apos;re approved.
-                  {!profile?.certificateUploadedAt && " Upload your certificate in the Profile tab so we can verify you."}
-                </p>
-              </div>
-            </motion.div>
-          )}
-
-          {isRejected && (
-            <motion.div
-              variants={sectionFade}
-              transition={{ duration: 0.4 }}
-              className="mb-6 rounded-2xl border border-red-200/60 bg-red-50/80 px-6 py-5 shadow-sm"
-            >
-              <p className="text-sm font-semibold text-red-900">We couldn&apos;t verify your profile yet</p>
-              {profile?.reviewNote && <p className="mt-1 text-sm leading-relaxed text-red-800/80">{profile.reviewNote}</p>}
-              <p className="mt-1 text-sm text-red-800/80">Update your details or certificate in the Profile tab and we&apos;ll review it again.</p>
-            </motion.div>
-          )}
-
-          {/* Success toast */}
-          <AnimatePresence>
-            {saveMsg && !editing && (
-              <motion.div
-                initial={{ opacity: 0, y: -12, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -12, scale: 0.95 }}
-                className="mb-6 flex items-center gap-3 rounded-2xl border border-emerald-200/50 bg-gradient-to-r from-emerald-50 to-teal-50/80 px-6 py-4 shadow-sm"
-              >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                </div>
-                <p className="text-sm font-medium text-emerald-800">{saveMsg}</p>
-              </motion.div>
-            )}
-            {/* ===== EARNINGS TAB ===== */}
-            {activeTab === "earnings" && (
-              <motion.div
-                key="earnings"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.3 }}
-              >
-                <EarningsPanel />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Tab navigation */}
-          <motion.div
-            variants={sectionFade}
-            transition={{ duration: 0.4 }}
-            className="mb-6"
-          >
-            <div className="flex gap-1 rounded-2xl bg-white/60 p-1.5 shadow-sm backdrop-blur-sm border border-emerald-900/5">
+            <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
               {TABS.map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => { setActiveTab(tab.id); if (tab.id !== "profile") setEditing(false); }}
-                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
-                    activeTab === tab.id
-                      ? "bg-white text-emerald-800 shadow-sm"
-                      : "text-[#5c6e6a]/60 hover:text-[#5c6e6a] hover:bg-white/40"
+                  onClick={() => goTo(tab.id)}
+                  className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${
+                    activeTab === tab.id ? "bg-[#24382e] text-white" : "bg-white text-[#5f6f68]"
                   }`}
                 >
                   {tab.icon}
-                  <span className="hidden sm:inline">{tab.label}</span>
+                  {tab.label}
                 </button>
               ))}
             </div>
-          </motion.div>
+          </div>
+
+          {/* Greeting */}
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className={`${display.className} text-[2rem] leading-tight text-[#1f2d27] sm:text-[2.6rem]`}>
+                {greeting}, {firstName} <span aria-hidden>🌿</span>
+              </h1>
+              <p className="mt-1 text-[#5f6f68]">{todayStr} · Here&apos;s your practice today.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={startEdit}
+                className="rounded-full bg-[#24382e] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1a2a22]"
+              >
+                Edit profile
+              </button>
+              {avatarUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover ring-2 ring-white" />
+              ) : (
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#24382e] text-lg font-semibold text-white" aria-hidden>
+                  {initial}
+                </div>
+              )}
+            </div>
+          </header>
+
+          <div className="mt-7">
+            {isPending && (
+              <div className="mb-5 flex items-start gap-4 rounded-[24px] bg-amber-50 px-6 py-5 ring-1 ring-amber-200/70">
+                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                  <OvIcon d={<><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>} />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-amber-900">Application under review</p>
+                  <p className="mt-1 text-sm leading-relaxed text-amber-800/80">
+                    We&apos;re checking your credentials against the official register. You&apos;ll get an email once you&apos;re approved.
+                    {!profile?.certificateUploadedAt && " Upload your certificate in the Profile tab so we can verify you."}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {isRejected && (
+              <div className="mb-5 rounded-[24px] bg-red-50 px-6 py-5 ring-1 ring-red-200/70">
+                <p className="text-sm font-semibold text-red-900">We couldn&apos;t verify your profile yet</p>
+                {profile?.reviewNote && <p className="mt-1 text-sm leading-relaxed text-red-800/80">{profile.reviewNote}</p>}
+                <p className="mt-1 text-sm text-red-800/80">Update your details or certificate in the Profile tab and we&apos;ll review it again.</p>
+              </div>
+            )}
+
+            <AnimatePresence>
+              {saveMsg && !editing && (
+                <motion.div
+                  initial={{ opacity: 0, y: -12, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -12, scale: 0.97 }}
+                  className="mb-5 flex items-center gap-3 rounded-[24px] bg-[#e7efe0] px-6 py-4"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#9cb88a] text-white">
+                    <OvIcon className="h-4 w-4" d={<path d="M20 6 9 17l-5-5" />} />
+                  </span>
+                  <p className="text-sm font-medium text-[#24382e]">{saveMsg}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
           <AnimatePresence mode="wait">
             {/* ===== OVERVIEW TAB ===== */}
@@ -1074,117 +1313,20 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
-                {/* Stats cards — plain div: stagger+variants under AnimatePresence remount can leave children stuck at opacity 0 */}
-                <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <StatCard
-                    icon={<svg className="h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>}
-                    label="Available days"
-                    value={enabledDays}
-                    accent="bg-emerald-500"
-                  />
-                  <StatCard
-                    icon={<svg className="h-5 w-5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></svg>}
-                    label="Specialties"
-                    value={specialtyCount}
-                    accent="bg-blue-500"
-                  />
-                  <StatCard
-                    icon={<svg className="h-5 w-5 text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>}
-                    label="Client types"
-                    value={profile?.clientFocus?.length || 0}
-                    accent="bg-violet-500"
-                  />
-                  <StatCard
-                    icon={<svg className="h-5 w-5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7" /><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></svg>}
-                    label="Experience"
-                    value={profile?.yearsOfExperience != null ? `${profile.yearsOfExperience}y` : "—"}
-                    accent="bg-amber-500"
-                  />
-                </div>
+                <TherapistOverview profile={profile} approved={approved} onEdit={startEdit} goTo={goTo} />
+              </motion.div>
+            )}
 
-                {/* Quick links */}
-                <div className="grid gap-4 sm:grid-cols-3">
-                  {[
-                    {
-                      title: "Sessions",
-                      description: "View upcoming and past therapy sessions",
-                      gradient: "from-emerald-500 to-teal-600",
-                      bgGlow: "bg-emerald-500",
-                      icon: (
-                        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-                      ),
-                    },
-                    {
-                      title: "Community",
-                      description: "Connect with peers and share insights",
-                      gradient: "from-blue-500 to-indigo-600",
-                      bgGlow: "bg-blue-500",
-                      icon: (
-                        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-                      ),
-                    },
-                    {
-                      title: "Resources",
-                      description: "Access training materials and guides",
-                      gradient: "from-violet-500 to-purple-600",
-                      bgGlow: "bg-violet-500",
-                      icon: (
-                        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
-                      ),
-                    },
-                  ].map((link) => (
-                    <motion.div
-                      key={link.title}
-                      variants={sectionFade}
-                      initial="hidden"
-                      animate="show"
-                      className="group relative cursor-pointer overflow-hidden rounded-2xl border border-white/60 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-white/80"
-                    >
-                      <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full ${link.bgGlow} opacity-[0.06] transition-all duration-500 group-hover:opacity-[0.1] group-hover:scale-150`} />
-                      <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${link.gradient} text-white shadow-lg shadow-black/10 transition-transform duration-300 group-hover:scale-110`}>
-                        {link.icon}
-                      </div>
-                      <h3 className="text-base font-semibold text-[#1e2d2a]">
-                        {link.title}
-                      </h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[#5c6e6a]/65">
-                        {link.description}
-                      </p>
-                      <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-emerald-700 opacity-0 transition-all duration-300 group-hover:opacity-100 translate-x-0 group-hover:translate-x-1">
-                        Coming soon
-                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-
-                {/* Today's availability */}
-                {profile?.availability?.length > 0 && (
-                  <motion.div
-                    variants={sectionFade}
-                    initial="hidden"
-                    animate="show"
-                    className="mt-6 rounded-2xl border border-white/60 bg-white/70 p-6 shadow-sm backdrop-blur-sm"
-                  >
-                    <h3 className={`${display.className} mb-4 text-lg font-semibold text-[#1e2d2a]`}>
-                      Your weekly availability
-                    </h3>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {profile.availability.map((slot) => (
-                        <div
-                          key={slot.day}
-                          className="flex items-center gap-3 rounded-xl bg-emerald-50/50 border border-emerald-100/60 px-4 py-3"
-                        >
-                          <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                          <span className="text-sm font-medium text-[#1e2d2a]">{slot.day}</span>
-                          <span className="ml-auto text-xs text-[#5c6e6a]/60">
-                            {slot.startTime} – {slot.endTime}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
+            {/* ===== EARNINGS TAB ===== */}
+            {activeTab === "earnings" && (
+              <motion.div
+                key="earnings"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                <EarningsPanel />
               </motion.div>
             )}
 
@@ -1198,7 +1340,7 @@ export default function TherapistDashboard() {
                 transition={{ duration: 0.3 }}
               >
                 <VerificationCard profile={profile} onUpdated={setProfile} />
-                <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
+                <div className="rounded-[28px] bg-white shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)] overflow-hidden">
                   {/* Profile header bar */}
                   <div className="flex items-center justify-between border-b border-emerald-900/5 px-6 py-4 sm:px-8">
                     <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>
@@ -1703,10 +1845,9 @@ export default function TherapistDashboard() {
               </motion.div>
             )}
           </AnimatePresence>
-        </motion.div>
+          </div>
+        </div>
       </div>
-
-      <Footer />
     </main>
   );
 }
