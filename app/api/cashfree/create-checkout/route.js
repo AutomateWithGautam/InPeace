@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import axios from "axios";
-import config from "@/config";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
 import { canAccessBooking } from "@/libs/bookingAccess";
+import { planByPriceId, isTherapyPlan } from "@/libs/payments";
 
 function validateInput(body) {
   const { priceId, userInfo } = body;
@@ -50,32 +50,39 @@ export async function POST(req) {
 
     await connectMongo();
 
-    // Only the browser that created the booking may attach a payment order to it.
+    const plan = planByPriceId(priceId);
+    if (!plan) {
+      return NextResponse.json({ error: "Plan not found" }, { status: 404 });
+    }
+
+    // Therapy plans are always paid through a booking; Community never has one.
+    if (isTherapyPlan(plan) !== Boolean(bookingId)) {
+      return NextResponse.json({ error: "Please choose a therapist first" }, { status: 400 });
+    }
+
+    let booking = null;
     if (bookingId) {
-      const booking = /^[a-f0-9]{24}$/i.test(String(bookingId))
-        ? await Booking.findById(bookingId).select("+accessTokenHash user").lean()
+      // Only the browser that created the booking may attach a payment to it,
+      // and the booking must be for exactly the plan being paid for.
+      booking = /^[a-f0-9]{24}$/i.test(String(bookingId))
+        ? await Booking.findById(bookingId).select("+accessTokenHash user planName paymentStatus").lean()
         : null;
       if (!booking || !(await canAccessBooking(req, booking, bookingToken))) {
         return NextResponse.json({ error: "Booking not found" }, { status: 404 });
       }
+      if (booking.planName !== plan.name || booking.paymentStatus !== "pending") {
+        return NextResponse.json({ error: "This booking can't be paid again" }, { status: 409 });
+      }
     }
 
+    // Unauthenticated: create new users, but never modify an existing user here.
+    // Plan and subscription fields are written only once payment is confirmed.
     let user = await User.findOne({ email });
-
     if (!user) {
-      user = new User({
-        email,
-        phone,
-        questionnaireAnswers,
-        hasAccess: false,
-      });
+      user = await User.create({ email, phone, questionnaireAnswers, hasAccess: false });
     }
-
-    await user.save();
-
-    const plan = config.stripe.plans.find((p) => p.priceId === priceId);
-    if (!plan) {
-      return NextResponse.json({ error: "Plan not found" }, { status: 404 });
+    if (booking && String(booking.user) !== String(user._id)) {
+      return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
 
     const CASHFREE_ENVIRONMENT = process.env.CASHFREE_ENVIRONMENT || "TEST";
@@ -145,9 +152,8 @@ export async function POST(req) {
         }
       );
 
-      user.subscriptionId = subscriptionId;
-      user.planName = plan.name;
-      await user.save();
+      // Bound to the user as their live subscription only once it's ACTIVE.
+      await User.updateOne({ _id: user._id }, { $set: { pendingSubscriptionId: subscriptionId } });
 
       if (bookingId) {
         await Booking.findByIdAndUpdate(bookingId, {
@@ -189,9 +195,6 @@ export async function POST(req) {
         },
       }
     );
-
-    user.planName = plan.name;
-    await user.save();
 
     if (bookingId) {
       await Booking.findByIdAndUpdate(bookingId, {

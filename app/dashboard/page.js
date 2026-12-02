@@ -11,7 +11,6 @@ import { MOODS } from "@/lib/moodDay";
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
 
 const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" };
-const DISCORD_LINK = process.env.NEXT_PUBLIC_DISCORD_INVITE_LINK;
 
 function greeting() {
   const hour = Number(
@@ -375,15 +374,15 @@ function SessionNotes({ notes }) {
   );
 }
 
-function CommunityCard({ hasCommunity }) {
+function CommunityCard({ hasCommunity, inviteUrl }) {
   return (
     <Card title="Community">
       {hasCommunity ? (
         <>
           <p className="font-medium text-[#1e2d2a]">You&apos;re part of the {config.appName} community.</p>
           <p className="mt-1 text-sm text-[#5c6e6a]">Drop in whenever you need people who get it.</p>
-          {DISCORD_LINK && (
-            <a href={DISCORD_LINK} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+          {inviteUrl && (
+            <a href={inviteUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
               Open community
             </a>
           )}
@@ -396,6 +395,85 @@ function CommunityCard({ hasCommunity }) {
             Join the community
           </Link>
         </>
+      )}
+    </Card>
+  );
+}
+
+function PlanCard({ subscription, onChanged }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const endsOn = subscription.accessEndsAt
+    ? new Date(subscription.accessEndsAt).toLocaleDateString("en-IN", { day: "numeric", month: "long" })
+    : null;
+
+  const cancel = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/me/subscription", { method: "DELETE" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || "Couldn't cancel. Please try again.");
+        return;
+      }
+      setConfirming(false);
+      await onChanged();
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Your plan">
+      <p className="font-medium text-[#1e2d2a]">{subscription.planName || "Monthly plan"}</p>
+      {subscription.canCancel ? (
+        <>
+          <p className="mt-1 text-sm text-[#5c6e6a]">Renews monthly. Cancel anytime — no further charges.</p>
+          {!confirming ? (
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              className="mt-4 text-sm font-semibold text-[#5c6e6a] underline underline-offset-4 hover:text-red-700"
+            >
+              Cancel plan
+            </button>
+          ) : (
+            <div className="mt-4 rounded-2xl bg-red-50/70 p-4">
+              <p className="text-sm text-[#1e2d2a]">
+                Cancel your plan? You won&apos;t be charged again, and you keep everything you&apos;ve paid for until
+                your next billing date.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={cancel}
+                  className="rounded-full bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+                >
+                  {busy ? "Cancelling…" : "Yes, cancel"}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirming(false)}
+                  className="rounded-full px-4 py-2 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-700/30 hover:bg-emerald-50"
+                >
+                  Keep my plan
+                </button>
+              </div>
+            </div>
+          )}
+          {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+        </>
+      ) : (
+        <p className="mt-1 text-sm text-[#5c6e6a]">
+          Cancelled. {endsOn ? `You still have access until ${endsOn}.` : "Your access has ended."} You won&apos;t be
+          charged again.
+        </p>
       )}
     </Card>
   );
@@ -488,7 +566,8 @@ function DashboardContent() {
             </div>
             <div className="space-y-5">
               <TherapistCard therapist={data.therapist} plan={data.plan} sessionsCompleted={data.sessionsCompleted} user={data.user} />
-              <CommunityCard hasCommunity={data.user.hasCommunity} />
+              <CommunityCard hasCommunity={data.user.hasCommunity} inviteUrl={data.user.communityInviteUrl} />
+              {data.subscription && <PlanCard subscription={data.subscription} onChanged={load} />}
             </div>
           </div>
         )}

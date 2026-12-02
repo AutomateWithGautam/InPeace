@@ -1,5 +1,6 @@
 "use client";
 
+import { licenceType } from "@/lib/licenceTypes";
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Fraunces } from "next/font/google";
@@ -145,6 +146,12 @@ export default function TherapistProfile() {
                     <h1 className={`${display.className} text-2xl font-semibold text-white sm:text-3xl`}>
                       {fullName}
                     </h1>
+                    {therapist.licenseVerified && (
+                      <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white" title="Reliefy checked this therapist's licence against the official register or certificate">
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden><polyline points="20 6 9 17 4 12" /></svg>
+                        Licence verified
+                      </span>
+                    )}
                     {therapist.yearsOfExperience != null && (
                       <p className="mt-1 text-sm text-emerald-200/70">{therapist.yearsOfExperience} years of experience</p>
                     )}
@@ -200,7 +207,17 @@ export default function TherapistProfile() {
                       label="License"
                       icon={<svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>}
                     >
-                      {therapist.license || <span className="text-[#5c6e6a]/40 italic">Not provided</span>}
+                      {therapist.license ? (
+                        <>
+                          {licenceType(therapist.licenseType)?.label && (
+                            <span className="block text-xs text-[#5c6e6a]/70">{licenceType(therapist.licenseType).label}</span>
+                          )}
+                          {therapist.license}
+                          {therapist.licenseIssuer ? ` · ${therapist.licenseIssuer}` : ""}
+                        </>
+                      ) : (
+                        <span className="text-[#5c6e6a]/40 italic">Not provided</span>
+                      )}
                     </InfoSection>
 
                     <InfoSection

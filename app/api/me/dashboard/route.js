@@ -4,6 +4,7 @@ import { getClientUserId } from "@/libs/requireClient";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
 import MoodCheckin from "@/models/MoodCheckin";
+import { expireAccessIfDue } from "@/libs/payments";
 import { lastNDays } from "@/lib/moodDay";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +22,12 @@ export async function GET() {
 
     const days = lastNDays(MOOD_WINDOW_DAYS);
 
+    // A cancelled plan stays on until its paid period ends; switch it off once that's passed.
+    await expireAccessIfDue(await User.findById(userId).select("accessEndsAt subscriptionId").lean());
+
     const [user, bookings, moods] = await Promise.all([
       User.findById(userId)
-        .select("name email phone planName subscriptionStatus hasAccess")
+        .select("name email phone planName subscriptionId subscriptionStatus hasAccess accessEndsAt")
         .lean(),
       Booking.find({ user: userId, paymentStatus: "paid" })
         .sort({ createdAt: -1 })
@@ -60,6 +64,7 @@ export async function GET() {
       bookings.find(
         (b) =>
           b.status !== "cancelled" &&
+          (!b.accessEndsAt || new Date(b.accessEndsAt) > new Date()) &&
           (b.sessionsTotal || 0) - (b.sessionsUsed || 0) > 0
       ) || null;
 
@@ -72,13 +77,27 @@ export async function GET() {
         phone: user.phone || null,
         planName: user.planName || null,
         hasCommunity: Boolean(user.hasAccess),
+        // Served only to members, from a server-only env var (never bundled into client JS).
+        communityInviteUrl: user.hasAccess ? process.env.DISCORD_INVITE_LINK || null : null,
       },
+      subscription:
+        user.subscriptionId && (user.subscriptionStatus === "ACTIVE" || user.accessEndsAt)
+          ? {
+              planName: user.planName || null,
+              canCancel: user.subscriptionStatus === "ACTIVE",
+              accessEndsAt: user.subscriptionStatus === "ACTIVE" ? null : user.accessEndsAt || null,
+            }
+          : null,
       therapist: therapist
         ? {
             id: String(therapist._id),
             name: `${therapist.firstName} ${therapist.lastName}`.trim(),
             photo: therapist.photo || null,
-            calendly: therapist.calendly || null,
+            // Only while a paid session is left to schedule.
+            calendly:
+              activeBooking && activeBooking.therapist && String(activeBooking.therapist._id) === String(therapist._id)
+                ? therapist.calendly || null
+                : null,
             specialties: therapist.specialties || [],
           }
         : null,

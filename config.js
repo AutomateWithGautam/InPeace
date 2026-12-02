@@ -22,28 +22,24 @@ const config = {
         isFeatured: true,
         // ISO 4217 — must match Stripe/Cashfree currency for this priceId
         currency: "INR",
-        priceId:
-          process.env.NODE_ENV === "development"
-            ? "price_community_dev"
-            : "price_community_prod",
+        // Internal plan key (Cashfree charges by amount). Must be unique per plan.
+        priceId: "price_community",
         name: "Community Care",
         description: "Join a supportive mental health community",
         price: 79,
         isSubscription: true,
         subscriptionInterval: "MONTH",
         features: [
-          { name: "Private, anonymous, moderated community" },
+          { name: "Private, moderated community (use a nickname)" },
           { name: "Topic-based support channels" },
-          { name: "Book 1:1 sessions anytime" },
+          { name: "Daily mood check-ins on your dashboard" },
+          { name: "Add a 1:1 therapist session whenever you're ready" },
         ],
       },
       {
         // REQUIRED — we use this to find the plan in the webhook (for instance if you want to update the user's credits based on the plan)
         currency: "INR",
-        priceId:
-          process.env.NODE_ENV === "development"
-            ? "price_1Niyy5AxyNprDp7iZIqEyD2h"
-            : "price_456",
+        priceId: "price_starter",
         //  REQUIRED - Name of the plan, displayed on the pricing page
         name: "Starter Care",
         // A friendly description of the plan, displayed on the pricing page. Tip: explain why this plan and not others
@@ -54,19 +50,16 @@ const config = {
         priceAnchor: 2000,
         features: [
           {
-            name: "1 session (40 min)",
+            name: "1 private session (40 min) on Google Meet",
           },
-          { name: "Post-session email with tips & next steps" },
-          { name: "Free mental health guide" },
-          { name: "No ongoing chat access" },
+          { name: "Pick a time that suits you" },
+          { name: "Session summary & next steps from your therapist" },
+          { name: "Daily mood check-ins on your dashboard" },
         ],
       },
       {
         currency: "INR",
-        priceId:
-          process.env.NODE_ENV === "development"
-            ? "price_1O5KtcAxyNprDp7iftKnrrpw"
-            : "price_456",
+        priceId: "price_advanced",
         name: "Advanced Care",
         description: "Best for regular therapy sessions and deeper support",
         price: 4000,
@@ -75,16 +68,20 @@ const config = {
         subscriptionInterval: "MONTH",
         features: [
           {
-            name: "3 sessions/month",
+            name: "3 private sessions/month (40 min) on Google Meet",
           },
-          { name: "Personalized Wellness Plan" },
-          { name: "Coach-moderated chat (non-crisis, async)" },
-          { name: "Extra support sessions (scheduled)" },
-          { name: "Access to private support community" },
-          { name: "Monthly progress report" },
+          { name: "Same therapist every month" },
+          { name: "Summary & next steps after every session" },
+          { name: "Mood tracking to spot patterns between sessions" },
+          { name: "Access to the private support community" },
+          { name: "Cancel anytime from your dashboard" },
         ],
       },
     ],
+  },
+  payouts: {
+    // Reliefy keeps this share of every therapy payment; the rest is owed to the therapist.
+    platformFeePercent: 10,
   },
   resend: {
     // REQUIRED — Email 'From' field to be used when sending magic login links

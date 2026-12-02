@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import axios from "axios";
+import mongoose from "mongoose";
 import connectMongo from "@/libs/mongoose";
-import User from "@/models/User";
 import Booking from "@/models/Booking";
-import { sendOnboardingEmail, sendPaymentConfirmationEmail } from "@/libs/emails";
+import { activateSubscription, findUserBySubscription } from "@/libs/payments";
 
 function getCashfreeConfig() {
   const env = process.env.CASHFREE_ENVIRONMENT || "TEST";
@@ -26,132 +26,76 @@ function getCashfreeConfig() {
   };
 }
 
+const FAILED_STATUSES = new Set(["CANCELLED", "CUSTOMER_CANCELLED", "EXPIRED", "FAILED", "COMPLETED"]);
+
+// Where Cashfree sends the browser after the subscription mandate step.
+// The browser can hit this with any query string, so everything is re-checked
+// against Cashfree and against which booking this subscription was created for.
 export async function POST(req) {
   const url = new URL(req.url);
   const subId = url.searchParams.get("sub_id");
-  const bookingId = url.searchParams.get("bookingId");
+  const rawBookingId = url.searchParams.get("bookingId");
+  const redirect = (path) => NextResponse.redirect(new URL(path, req.url));
 
-  if (!subId) {
-    return NextResponse.redirect(
-      new URL("/subscription-success?status=error", req.url)
-    );
+  if (!subId || !/^[A-Za-z0-9_-]{1,80}$/.test(subId)) {
+    return redirect("/subscription-success?status=error");
   }
 
   try {
     await connectMongo();
 
-    const user = await User.findOne({ subscriptionId: subId });
-    if (!user) {
-      return NextResponse.redirect(
-        new URL("/subscription-success?status=error", req.url)
-      );
-    }
+    const user = await findUserBySubscription(subId);
+    if (!user) return redirect("/subscription-success?status=error");
+
+    // Only the booking this subscription was created for, owned by this user.
+    const booking =
+      rawBookingId && mongoose.Types.ObjectId.isValid(rawBookingId)
+        ? await Booking.findOne({ _id: rawBookingId, orderId: subId, user: user._id })
+        : null;
+    const bookingId = booking ? String(booking._id) : null;
 
     const cf = getCashfreeConfig();
     const { data: subscription } = await axios.get(
-      `${cf.apiUrl}/subscriptions/${subId}`,
+      `${cf.apiUrl}/subscriptions/${encodeURIComponent(subId)}`,
       { headers: cf.headers }
     );
-
     const status = subscription.subscription_status;
+    const planName = subscription.plan_details?.plan_name || subscription.plan_name || "";
 
-    if (status === "ACTIVE" || status === "BANK_APPROVAL_PENDING") {
-      user.hasAccess = true;
-      user.subscriptionStatus = status;
-      await user.save();
+    if (status === "ACTIVE") {
+      const { plan } = await activateSubscription(user, subId, planName);
+      if (bookingId) return redirect(`/booking-success?bookingId=${bookingId}`);
 
-      if (bookingId) {
-        const booking = await Booking.findByIdAndUpdate(bookingId, {
-          $set: { status: "paid", paymentStatus: "paid", orderId: subId },
-        }, { new: true }).populate("therapist", "firstName lastName");
-
-        try {
-          const therapistName = booking?.therapist
-            ? `${booking.therapist.firstName} ${booking.therapist.lastName}`
-            : "";
-          await sendPaymentConfirmationEmail(
-            user.email,
-            user.name || user.email.split("@")[0],
-            booking?.planName || "Advanced Care",
-            booking?.amount,
-            therapistName
-          );
-        } catch (emailErr) {
-          console.error("Failed to send payment confirmation email:", emailErr.message);
-        }
-
-        return NextResponse.redirect(
-          new URL(`/booking-success?bookingId=${bookingId}`, req.url)
-        );
+      const params = new URLSearchParams({ status: "success", sub_id: subId });
+      if (plan) {
+        params.set("plan", plan.name);
+        params.set("amount", String(plan.price));
       }
-
-      try {
-        await sendOnboardingEmail(user.email, user.name || user.email.split("@")[0]);
-      } catch (emailErr) {
-        console.error("Failed to send onboarding email:", emailErr.message);
-      }
-
-      const plan = subscription.plan_name || subscription.subscription_plan_name || "";
-      const amount = subscription.subscription_first_charge_amount
-        ?? subscription.first_charge_amount
-        ?? "";
-
-      const successParams = new URLSearchParams({
-        status: "success",
-        email: user.email,
-        ...(plan && { plan }),
-        ...(amount && { amount: String(amount) }),
-        sub_id: subId,
-      });
-
-      return NextResponse.redirect(
-        new URL(`/subscription-success?${successParams.toString()}`, req.url)
-      );
+      return redirect(`/subscription-success?${params.toString()}`);
     }
 
-    user.subscriptionStatus = status;
-    await user.save();
-
-    if (status === "CANCELLED" || status === "EXPIRED" || status === "FAILED") {
-      if (bookingId) {
-        await Booking.findByIdAndUpdate(bookingId, {
-          $set: { paymentStatus: "failed", status: "cancelled" },
-        });
+    if (FAILED_STATUSES.has(status)) {
+      if (booking && booking.paymentStatus === "pending") {
+        booking.paymentStatus = "failed";
+        booking.status = "cancelled";
+        await booking.save();
       }
-
-      const failParams = new URLSearchParams({
+      const params = new URLSearchParams({
         reason: "cancelled",
-        plan: user.planName || "Advanced Care",
+        plan: booking?.planName || planName || "",
+        order_id: subId,
         ...(bookingId && { bookingId }),
-        ...(subId && { order_id: subId }),
       });
-
-      return NextResponse.redirect(
-        new URL(`/payment-failed?${failParams.toString()}`, req.url)
-      );
+      return redirect(`/payment-failed?${params.toString()}`);
     }
 
-    if (bookingId) {
-      return NextResponse.redirect(
-        new URL(`/booking-success?bookingId=${bookingId}&status=pending`, req.url)
-      );
-    }
-
-    return NextResponse.redirect(
-      new URL(`/subscription-success?status=pending`, req.url)
-    );
+    // BANK_APPROVAL_PENDING / INITIALIZED: the bank hasn't approved the mandate yet.
+    // No access until the webhook reports ACTIVE.
+    if (bookingId) return redirect(`/booking-success?bookingId=${bookingId}&status=pending`);
+    return redirect("/subscription-success?status=pending");
   } catch (e) {
     console.error("Subscription callback error:", e.message);
-
-    const failParams = new URLSearchParams({
-      reason: "default",
-      ...(bookingId && { bookingId }),
-      ...(subId && { order_id: subId }),
-    });
-
-    return NextResponse.redirect(
-      new URL(`/payment-failed?${failParams.toString()}`, req.url)
-    );
+    return redirect(`/payment-failed?${new URLSearchParams({ reason: "default", order_id: subId }).toString()}`);
   }
 }
 

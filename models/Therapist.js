@@ -41,6 +41,35 @@ const therapistSchema = mongoose.Schema(
       type: String,
       trim: true,
       required: true,
+      maxlength: 160,
+    },
+    // See lib/licenceTypes.js. Older profiles may not have one yet.
+    licenseType: {
+      type: String,
+      enum: ["rci", "medical", "counsellor", "other"],
+    },
+    // Issuing council/body where the type needs one (medical council, foreign regulator).
+    licenseIssuer: {
+      type: String,
+      trim: true,
+      maxlength: 160,
+    },
+    // The certificate file itself lives in TherapistDocument (never sent to clients).
+    certificateUploadedAt: {
+      type: Date,
+    },
+    // Set by an admin after checking the credential against the register/certificate.
+    licenseVerifiedAt: {
+      type: Date,
+    },
+    licenseVerifiedBy: {
+      type: String,
+    },
+    // Admin's note to the therapist when a profile is rejected (what to fix).
+    reviewNote: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
     },
     yearsOfExperience: {
       type: Number,

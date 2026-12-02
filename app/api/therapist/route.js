@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
+import { licenceType } from "@/lib/licenceTypes";
 
 export async function POST(req) {
   try {
@@ -16,6 +17,8 @@ export async function POST(req) {
       country,
       countryOther,
       license,
+      licenseType,
+      licenseIssuer,
       yearsOfExperience,
       therapyTypes,
       specialties,
@@ -33,6 +36,14 @@ export async function POST(req) {
         { error: "Missing required fields" },
         { status: 400 }
       );
+    }
+
+    const type = licenceType(licenseType);
+    if (!type) {
+      return NextResponse.json({ error: "Choose your type of licence" }, { status: 400 });
+    }
+    if (type.issuerLabel && !String(licenseIssuer || "").trim()) {
+      return NextResponse.json({ error: `${type.issuerLabel} is required` }, { status: 400 });
     }
 
     let availability = [];
@@ -71,7 +82,9 @@ export async function POST(req) {
       phone,
       country,
       countryOther: countryOther || undefined,
-      license,
+      license: String(license).trim().slice(0, 160),
+      licenseType: type.id,
+      licenseIssuer: type.issuerLabel ? String(licenseIssuer).trim().slice(0, 160) : undefined,
       yearsOfExperience: yearsOfExperience ?? undefined,
       therapyTypes: therapyTypes || [],
       specialties: specialties || [],

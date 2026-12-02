@@ -109,7 +109,7 @@ function FailedContent() {
               Payment didn&apos;t go through
             </h1>
             <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-white/55 md:mx-0">
-              {displayReason} Don&apos;t worry — no amount has been charged. You can try again anytime.
+              {displayReason} If money was deducted, it&apos;s usually returned to your account automatically by your bank. Write to us if it isn&apos;t, or if you think the payment did go through. You can try again anytime.
             </p>
           </motion.div>
         </div>

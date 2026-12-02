@@ -3,6 +3,12 @@ import mongoose from "mongoose";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 
+const PUBLIC_THERAPIST_FIELDS =
+  "firstName lastName photo bio license yearsOfExperience therapyTypes specialties clientFocus language languageOther country availability licenseType licenseIssuer licenseVerifiedAt";
+
+// Clients see whether the credential was checked, not who checked it or when.
+const toPublic = ({ licenseVerifiedAt, ...t }) => ({ ...t, licenseVerified: Boolean(licenseVerifiedAt) });
+
 export async function GET(_req, { params }) {
   try {
     const { id } = await params;
@@ -20,8 +26,9 @@ export async function GET(_req, { params }) {
       _id: id,
       status: "approved",
     })
-      // Public endpoint: never expose login or contact details.
-      .select("-password -email -phone -__v")
+      // Public endpoint: allowlist only what the listing/profile pages show. No contact
+      // details and no scheduling link (that's only given to paying clients).
+      .select(PUBLIC_THERAPIST_FIELDS)
       .lean();
 
     if (!therapist) {
@@ -31,7 +38,7 @@ export async function GET(_req, { params }) {
       );
     }
 
-    return NextResponse.json(therapist);
+    return NextResponse.json(toPublic(therapist));
   } catch (error) {
     console.error("Error fetching therapist:", error);
     return NextResponse.json(

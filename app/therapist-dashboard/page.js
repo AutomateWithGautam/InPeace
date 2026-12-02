@@ -7,6 +7,7 @@ import { Fraunces } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { CERTIFICATE_MAX_BYTES, CERTIFICATE_MIME_TYPES, LICENCE_TYPES, licenceType } from "@/lib/licenceTypes";
 import {
   COUNTRY_OPTIONS,
   LANGUAGE_OPTIONS,
@@ -458,6 +459,279 @@ function ClientsPanel() {
   );
 }
 
+const inr = (n) =>
+  `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+const CARD = "rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm";
+
+function EarningsPanel() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/therapist/earnings");
+        const json = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(json.error || "Couldn't load your earnings.");
+          setData({ entries: [] });
+          return;
+        }
+        setData(json);
+      } catch {
+        if (!cancelled) {
+          setError("Network error. Please try refreshing the page.");
+          setData({ entries: [] });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (data === null) {
+    return (
+      <div className="flex justify-center py-16">
+        <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-100 border-t-emerald-600" />
+      </div>
+    );
+  }
+
+  const pct = data.platformFeePercent ?? 10;
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className={`${CARD} px-6 py-5`}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#5c6e6a]/70">Due to you</p>
+          <p className={`${display.className} mt-1 text-3xl font-semibold text-emerald-700`}>{inr(data.due)}</p>
+          <p className="mt-1 text-xs text-[#5c6e6a]/70">Paid to your bank/UPI by the Reliefy team.</p>
+        </div>
+        <div className={`${CARD} px-6 py-5`}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#5c6e6a]/70">Paid out so far</p>
+          <p className={`${display.className} mt-1 text-3xl font-semibold text-[#1e2d2a]`}>{inr(data.paidOut)}</p>
+          <p className="mt-1 text-xs text-[#5c6e6a]/70">
+            You keep {100 - pct}% of every payment; Reliefy keeps {pct}%.
+          </p>
+        </div>
+      </div>
+
+      <div className={`${CARD} overflow-hidden`}>
+        <div className="border-b border-emerald-900/5 px-6 py-4 sm:px-8">
+          <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>Payments from your clients</h2>
+        </div>
+        {error || !data.entries?.length ? (
+          <p className="px-6 py-12 text-center text-sm text-[#5c6e6a]/70 sm:px-8">
+            {error || "No payments yet. When a client pays for a plan with you, it shows up here."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-emerald-900/5">
+            {data.entries.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 sm:px-8">
+                <div>
+                  <p className="text-sm font-medium text-[#1e2d2a]">{e.planName}</p>
+                  <p className="text-xs text-[#5c6e6a]/70">
+                    {new Date(e.receivedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                    {" · "}paid {inr(e.grossAmount)} − fee {inr(e.platformFee)}
+                    {e.payoutReference ? ` · ref ${e.payoutReference}` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-semibold text-[#1e2d2a]">{inr(e.therapistAmount)}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      e.status === "paid_out" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    {e.status === "paid_out" ? "Paid out" : "Due"}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const SETUP_STEPS = [
+  {
+    title: "Create a free Calendly account",
+    body: "Sign up at calendly.com with the Google account you'll run sessions from. The free plan is all you need — don't start a paid trial.",
+  },
+  {
+    title: "Connect your Google Calendar",
+    body: "In Calendly → Availability / Calendar sync, connect Google Calendar so clients can only pick times you're actually free.",
+  },
+  {
+    title: "Make one 40-minute event and set the location to Google Meet",
+    body: "Edit your event type: duration 40 min, Location → Google Meet. Every booking then gets its own private Meet link, sent to you and the client automatically.",
+  },
+  {
+    title: "Set your working hours",
+    body: "Add the days and hours you want to take sessions, plus a short buffer between sessions if you like.",
+  },
+  {
+    title: "Paste your Calendly link into your profile",
+    body: "Copy the event link (it looks like https://calendly.com/your-name/40min) and add it under Profile → Edit → Booking link. Clients only see it after they've paid.",
+  },
+];
+
+function SessionSetupPanel({ calendly, onEdit }) {
+  const ready = Boolean(calendly);
+  return (
+    <div className={`${CARD} overflow-hidden`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-900/5 px-6 py-4 sm:px-8">
+        <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>How your sessions work</h2>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-medium ${
+            ready ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+          }`}
+        >
+          {ready ? "Booking link connected" : "Booking link missing"}
+        </span>
+      </div>
+      <div className="px-6 py-6 sm:px-8">
+        <p className="text-sm leading-relaxed text-[#5c6e6a]">
+          Clients pay on Reliefy, then pick a time on your Calendly. Calendly creates a private Google Meet link for each
+          session and emails it to both of you. Your Google Calendar shows every booking. All of this is free.
+        </p>
+        <ol className="mt-6 space-y-4">
+          {SETUP_STEPS.map((step, i) => {
+            const done = i === SETUP_STEPS.length - 1 && ready;
+            return (
+              <li key={step.title} className="flex gap-4">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                    done ? "bg-emerald-600 text-white" : "bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  {done ? "✓" : i + 1}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-[#1e2d2a]">{step.title}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-[#5c6e6a]/80">{step.body}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50/60 px-4 py-3">
+          <p className="flex-1 break-all text-sm text-[#1e2d2a]">
+            {ready ? calendly : "Clients can't pick a time with you until you add your Calendly link."}
+          </p>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            {ready ? "Change link" : "Add your link"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function VerificationCard({ profile, onUpdated }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const type = licenceType(profile?.licenseType);
+  const verified = profile?.status === "approved" && profile?.licenseVerifiedAt;
+
+  const upload = async (file) => {
+    if (!file) return;
+    setMsg("");
+    if (!CERTIFICATE_MIME_TYPES.includes(file.type)) return setMsg("Upload a PDF, JPG, PNG or WEBP file.");
+    if (file.size > CERTIFICATE_MAX_BYTES) return setMsg("The file is over 3 MB. Please upload a smaller scan.");
+    if (
+      profile?.status === "approved" &&
+      !window.confirm("Uploading a new certificate sends your profile back for review, and clients can't book you until it's approved again. Continue?")
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(file);
+      });
+      const res = await fetch("/api/therapist/me/certificate", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataUrl, fileName: file.name }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return setMsg(json.error || "Upload failed. Please try again.");
+      onUpdated(json);
+      setMsg("Certificate uploaded. We'll review it and email you.");
+    } catch {
+      setMsg("Upload failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={`${CARD} mb-5 px-6 py-5 sm:px-8`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className={`${display.className} text-base font-semibold text-[#1e2d2a]`}>Credential verification</h3>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-medium ${
+            verified ? "bg-emerald-50 text-emerald-700" : profile?.status === "rejected" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"
+          }`}
+        >
+          {verified ? "Licence verified" : profile?.status === "rejected" ? "Changes needed" : "Under review"}
+        </span>
+      </div>
+      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+        <div>
+          <dt className="text-xs text-[#5c6e6a]/70">Qualification</dt>
+          <dd className="text-[#1e2d2a]">{type ? type.label : <span className="text-amber-700">Not set — edit your profile</span>}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#5c6e6a]/70">{type?.numberLabel || "Licence"}</dt>
+          <dd className="text-[#1e2d2a]">
+            {profile?.license || "—"}
+            {profile?.licenseIssuer ? ` · ${profile.licenseIssuer}` : ""}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[#5c6e6a]/70">Certificate</dt>
+          <dd className="text-[#1e2d2a]">
+            {profile?.certificateUploadedAt
+              ? `Uploaded ${new Date(profile.certificateUploadedAt).toLocaleDateString("en-IN")}`
+              : <span className="text-amber-700">Not uploaded</span>}
+          </dd>
+        </div>
+      </dl>
+      <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-700/30 hover:bg-emerald-50">
+        {busy ? "Uploading…" : profile?.certificateUploadedAt ? "Replace certificate" : "Upload certificate"}
+        <input
+          type="file"
+          className="hidden"
+          disabled={busy}
+          accept={CERTIFICATE_MIME_TYPES.join(",")}
+          onChange={(e) => {
+            upload(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      <p className="mt-2 text-xs text-[#5c6e6a]/70">
+        {msg || "PDF or photo, up to 3 MB. Only the Reliefy team can see it."}
+      </p>
+    </div>
+  );
+}
+
 export default function TherapistDashboard() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -515,6 +789,8 @@ export default function TherapistDashboard() {
       country: profile?.country || "",
       countryOther: profile?.countryOther || "",
       license: profile?.license || "",
+      licenseType: profile?.licenseType || "",
+      licenseIssuer: profile?.licenseIssuer || "",
       yearsOfExperience: profile?.yearsOfExperience ?? "",
       therapyTypes: profile?.therapyTypes || [],
       specialties: profile?.specialties || [],
@@ -549,6 +825,8 @@ export default function TherapistDashboard() {
     try {
       const payload = {
         ...form,
+        // Older profiles may not have picked a type yet; don't block other edits on it.
+        licenseType: form.licenseType || undefined,
         yearsOfExperience: form.yearsOfExperience
           ? Number(form.yearsOfExperience)
           : undefined,
@@ -599,7 +877,10 @@ export default function TherapistDashboard() {
   if (!session) return null;
 
   const therapistName = session.user?.name || "Therapist";
-  const isPending = session.user?.therapistStatus === "pending";
+  // Status from the database (the login token can be out of date after a review).
+  const reviewStatus = profile?.status || session.user?.therapistStatus;
+  const isPending = reviewStatus === "pending";
+  const isRejected = reviewStatus === "rejected";
   const initial = (therapistName.charAt(0) || "T").toUpperCase();
   const avatarUrl = profile?.photo || session.user?.image;
   const firstName = therapistName.split(" ")[0];
@@ -619,6 +900,9 @@ export default function TherapistDashboard() {
     )},
     { id: "schedule", label: "Schedule", icon: (
       <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+    )},
+    { id: "earnings", label: "Earnings", icon: (
+      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
     )},
   ];
 
@@ -707,10 +991,23 @@ export default function TherapistDashboard() {
                   Application under review
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-amber-800/70">
-                  Our team is reviewing your credentials. You&apos;ll receive
-                  an email once approved. This usually takes 1-2 business days.
+                  We&apos;re checking your credentials against the official register. You&apos;ll get
+                  an email once you&apos;re approved.
+                  {!profile?.certificateUploadedAt && " Upload your certificate in the Profile tab so we can verify you."}
                 </p>
               </div>
+            </motion.div>
+          )}
+
+          {isRejected && (
+            <motion.div
+              variants={sectionFade}
+              transition={{ duration: 0.4 }}
+              className="mb-6 rounded-2xl border border-red-200/60 bg-red-50/80 px-6 py-5 shadow-sm"
+            >
+              <p className="text-sm font-semibold text-red-900">We couldn&apos;t verify your profile yet</p>
+              {profile?.reviewNote && <p className="mt-1 text-sm leading-relaxed text-red-800/80">{profile.reviewNote}</p>}
+              <p className="mt-1 text-sm text-red-800/80">Update your details or certificate in the Profile tab and we&apos;ll review it again.</p>
             </motion.div>
           )}
 
@@ -727,6 +1024,18 @@ export default function TherapistDashboard() {
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                 </div>
                 <p className="text-sm font-medium text-emerald-800">{saveMsg}</p>
+              </motion.div>
+            )}
+            {/* ===== EARNINGS TAB ===== */}
+            {activeTab === "earnings" && (
+              <motion.div
+                key="earnings"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                <EarningsPanel />
               </motion.div>
             )}
           </AnimatePresence>
@@ -888,6 +1197,7 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
+                <VerificationCard profile={profile} onUpdated={setProfile} />
                 <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
                   {/* Profile header bar */}
                   <div className="flex items-center justify-between border-b border-emerald-900/5 px-6 py-4 sm:px-8">
@@ -1022,7 +1332,22 @@ export default function TherapistDashboard() {
                         <div className="mb-5 grid gap-5 sm:grid-cols-2">
                           <div>
                             <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
-                              License number
+                              Qualification
+                            </label>
+                            <select
+                              className={inputClass}
+                              value={form.licenseType}
+                              onChange={(e) => setField("licenseType", e.target.value)}
+                            >
+                              <option value="">Select…</option>
+                              {LICENCE_TYPES.map((t) => (
+                                <option key={t.id} value={t.id}>{t.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                              {licenceType(form.licenseType)?.numberLabel || "License number"}
                             </label>
                             <input
                               className={inputClass}
@@ -1030,6 +1355,21 @@ export default function TherapistDashboard() {
                               onChange={(e) => setField("license", e.target.value)}
                             />
                           </div>
+                          {licenceType(form.licenseType)?.issuerLabel && (
+                            <div>
+                              <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
+                                {licenceType(form.licenseType).issuerLabel}
+                              </label>
+                              <input
+                                className={inputClass}
+                                value={form.licenseIssuer}
+                                onChange={(e) => setField("licenseIssuer", e.target.value)}
+                              />
+                            </div>
+                          )}
+                          <p className="text-xs text-amber-700 sm:col-span-2">
+                            Changing your qualification details sends your profile back for review.
+                          </p>
                           <div>
                             <label className="mb-2 block text-xs font-medium text-[#1e2d2a]/70">
                               Years of experience
@@ -1359,22 +1699,7 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
-                <div className="rounded-2xl border border-white/60 bg-white/70 shadow-sm backdrop-blur-sm overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-emerald-900/5 px-6 py-4 sm:px-8">
-                    <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>
-                      Sessions &amp; Schedule
-                    </h2>
-                  </div>
-                  <div className="flex flex-col items-center justify-center px-6 py-20 sm:px-8">
-                    <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100/50">
-                      <svg className="h-10 w-10 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /><line x1="10" y1="14" x2="14" y2="14" /><line x1="12" y1="12" x2="12" y2="16" /></svg>
-                    </div>
-                    <h3 className="text-lg font-semibold text-[#1e2d2a]">No sessions yet</h3>
-                    <p className="mt-2 max-w-xs text-center text-sm leading-relaxed text-[#5c6e6a]/60">
-                      Once clients start booking, your upcoming and past sessions will appear here.
-                    </p>
-                  </div>
-                </div>
+                <SessionSetupPanel calendly={profile?.calendly} onEdit={startEdit} />
               </motion.div>
             )}
           </AnimatePresence>

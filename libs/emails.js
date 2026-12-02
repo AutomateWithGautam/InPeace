@@ -1,7 +1,7 @@
 import config from "@/config";
 
-const DISCORD_INVITE_LINK =
-  process.env.DISCORD_INVITE_LINK || "https://discord.gg/your-invite";
+// Server-only (never NEXT_PUBLIC_): the invite is sent only to people who paid.
+const DISCORD_INVITE_LINK = process.env.DISCORD_INVITE_LINK || "";
 
 /** Inline palette — matches site mood; safe for major email clients. */
 const C = {
@@ -126,6 +126,90 @@ function ctaButton(href, label) {
   </table>`;
 }
 
+/**
+ * Magic-link sign-in email (used by NextAuth's EmailProvider).
+ * Subject and preview deliberately say nothing about therapy — phones are often shared.
+ * Throws if sending fails so NextAuth can show an error instead of "check your inbox".
+ */
+export async function sendMagicLinkEmail({ to, url, expiresInMinutes }) {
+  const send = await getSendEmail();
+  if (!send) throw new Error("Email sending is not configured");
+  const { subject, html, text } = renderMagicLinkEmail({ url, expiresInMinutes });
+  await send({ from: config.resend.fromNoReply, to, subject, html, text });
+}
+
+export function renderMagicLinkEmail({ url, expiresInMinutes }) {
+  const safeUrl = escapeHtml(url);
+  const expiry =
+    expiresInMinutes >= 60 * 24
+      ? `${Math.round(expiresInMinutes / (60 * 24))} day${expiresInMinutes >= 60 * 48 ? "s" : ""}`
+      : expiresInMinutes >= 60
+        ? `${Math.round(expiresInMinutes / 60)} hour${expiresInMinutes >= 120 ? "s" : ""}`
+        : `${expiresInMinutes} minutes`;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+
+  const inner = `
+  ${emailHeader({ eyebrow: config.appName, title: "Your sign-in link" })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px 8px;">
+        <p style="margin:0 0 20px;font-family:${font};font-size:16px;line-height:1.6;color:${C.text};">
+          Tap the button below to sign in to your ${escapeHtml(config.appName)} space. No password needed.
+        </p>
+        ${ctaButton(safeUrl, `Sign in to ${escapeHtml(config.appName)}`)}
+        <p style="margin:24px 0 0;font-family:${font};font-size:13px;line-height:1.6;color:${C.muted};">
+          This link works once and expires in ${expiry}. Open it on the device where you want to be signed in.
+        </p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:20px 32px 28px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:14px;">
+          <tr>
+            <td style="padding:14px 16px;font-family:${font};font-size:12px;line-height:1.6;color:${C.muted};">
+              Button not working? Copy this link into your browser:<br>
+              <a href="${safeUrl}" style="color:${C.primary};word-break:break-all;">${safeUrl}</a>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:18px 0 0;font-family:${font};font-size:12px;line-height:1.6;color:${C.muted};">
+          Didn&rsquo;t ask for this? You can safely ignore this email. Nobody can sign in without this link.
+        </p>
+      </td>
+    </tr>
+  </table>`;
+
+  return {
+    subject: `Your ${config.appName} sign-in link`,
+    html: emailShell({ preheader: `Your sign-in link. It expires in ${expiry}.`, children: inner }),
+    text: `Sign in to ${config.appName}\n\nOpen this link to sign in (works once, expires in ${expiry}):\n${url}\n\nDidn't ask for this? You can ignore this email.\n\n${config.domainName}`,
+  };
+}
+
+/** Tells the therapist a client has paid and may book through their calendar. */
+export async function sendTherapistNewBookingEmail(to, firstName, planName) {
+  const send = await getSendEmail();
+  if (!send) return;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+  const inner = `
+  ${emailHeader({ eyebrow: "New client", title: `You have a new ${escapeHtml(planName)} client` })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px;font-family:${font};font-size:15px;line-height:1.65;color:${C.text};">
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, a client has paid for <strong>${escapeHtml(planName)}</strong> with you. They'll pick a time on your calendar, and the session invite will arrive from your scheduling tool.</p>
+        <p style="margin:0 0 20px;">After each session, add a short summary and next steps in your dashboard. Your client sees them in their space.</p>
+        ${ctaButton(`${siteUrl}/therapist-dashboard`, "Open your dashboard")}
+      </td>
+    </tr>
+  </table>`;
+  await send({
+    to,
+    subject: `${config.appName}: new ${planName} client`,
+    html: emailShell({ preheader: `A new client booked ${planName} with you.`, children: inner }),
+    text: `Hi ${firstName || "there"},\n\nA client has paid for ${planName} with you. They'll pick a time on your calendar.\nAfter each session, add notes in your dashboard: ${siteUrl}/therapist-dashboard`,
+  });
+}
+
 export async function sendOnboardingEmail(to, name) {
   const send = await getSendEmail();
   if (!send) return;
@@ -153,9 +237,9 @@ export async function sendOnboardingEmail(to, name) {
               <p style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:${C.muted};">
                 Private, moderated Discord — introduce yourself when you’re ready.
               </p>
-              ${ctaButton(DISCORD_INVITE_LINK, "Join Discord")}
+              ${DISCORD_INVITE_LINK ? ctaButton(DISCORD_INVITE_LINK, "Join Discord") : ctaButton(`${siteUrl}/signin?callbackUrl=/dashboard`, "Open your dashboard")}
               <p style="margin:16px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.5;color:${C.muted};">
-                After you join, you’ll get the <strong style="color:${C.text};">Community Member</strong> role automatically.
+                You can always find the community link on your dashboard.
               </p>
             </td>
           </tr>
@@ -251,7 +335,7 @@ export async function sendPaymentConfirmationEmail(to, name, planName, amount, t
         <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:${C.muted};">
           Your next step: book your session using the link below.
         </p>
-        ${ctaButton(`${siteUrl}/dashboard`, "Book your session")}
+        ${ctaButton(`${siteUrl}/signin?callbackUrl=/dashboard`, "Book your session")}
       </td>
     </tr>
     <tr>
@@ -300,7 +384,7 @@ export async function sendWelcomeEmail(to, name, planName, therapistName, bookin
               <p style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:${C.muted};">
                 Choose a time that works best for you. You have 3 sessions available this month.
               </p>
-              ${ctaButton(bookingLink || `${siteUrl}/dashboard`, "Book a session")}
+              ${ctaButton(bookingLink || `${siteUrl}/signin?callbackUrl=/dashboard`, "Book a session")}
             </td>
           </tr>
         </table>
@@ -310,10 +394,10 @@ export async function sendWelcomeEmail(to, name, planName, therapistName, bookin
       <td style="padding:0 32px 20px;">
         <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:${C.muted};">What's included</p>
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-          ${bulletRow("3 therapy sessions per month")}
-          ${bulletRow("Personalized wellness plan")}
-          ${bulletRow("Coach-moderated async chat")}
-          ${bulletRow("Monthly progress report")}
+          ${bulletRow("3 private sessions per month on Google Meet")}
+          ${bulletRow("Summary and next steps after every session")}
+          ${bulletRow("Mood tracking on your dashboard")}
+          ${bulletRow("Access to the private support community")}
         </table>
       </td>
     </tr>
@@ -415,7 +499,10 @@ export async function sendPostSessionEmail(to, name, sessionsLeft, rebookLink) {
               <p style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:24px;font-weight:700;color:${C.text};">
                 ${sessionsLeft != null ? sessionsLeft : "—"} session${sessionsLeft !== 1 ? "s" : ""} left
               </p>
-              ${sessionsLeft > 0 ? ctaButton(rebookLink || `${siteUrl}/dashboard`, "Book next session") : ""}
+              ${sessionsLeft > 0 ? ctaButton(rebookLink || `${siteUrl}/signin?callbackUrl=/dashboard`, "Book next session") : ctaButton(`${siteUrl}/signin?callbackUrl=/dashboard`, "See your notes")}
+              <p style="margin:16px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.5;color:${C.muted};">
+                Your therapist&rsquo;s summary and next steps are waiting in your ${escapeHtml(config.appName)} space.
+              </p>
             </td>
           </tr>
         </table>
@@ -516,12 +603,12 @@ export async function sendRenewalEmail(to, name, planName, amount) {
             <td style="padding:22px 24px;">
               <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:18px;font-weight:600;color:${C.primary};">Your new month</p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                ${bulletRow("3 fresh therapy sessions available")}
-                ${bulletRow("Continued access to async chat")}
-                ${bulletRow("Monthly progress report upcoming")}
+                ${bulletRow("3 fresh sessions available to book")}
+                ${bulletRow("Your session notes stay on your dashboard")}
+                ${bulletRow("Continued community access")}
               </table>
               <div style="margin-top:16px;">
-                ${ctaButton(`${siteUrl}/dashboard`, "Book a session")}
+                ${ctaButton(`${siteUrl}/signin?callbackUrl=/dashboard`, "Book a session")}
               </div>
             </td>
           </tr>
@@ -577,7 +664,7 @@ export async function sendPaymentFailureEmail(to, name) {
               <p style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;font-weight:600;color:${C.text};">What this means</p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 ${bulletRow("Community access is paused until payment succeeds", { icon: "•", iconColor: C.danger })}
-                ${bulletRow("Your Discord role is removed temporarily — it returns automatically after a successful charge", { icon: "•", iconColor: C.danger })}
+                ${bulletRow("Community and session access pause until the payment goes through", { icon: "•", iconColor: C.danger })}
                 ${bulletRow("If you already updated your card, we’ll retry — no extra step needed", { icon: "•", iconColor: C.danger })}
               </table>
             </td>
@@ -607,4 +694,36 @@ export async function sendPaymentFailureEmail(to, name) {
   });
 
   return send({ to, subject, html });
+}
+
+export async function sendTherapistReviewEmail(to, firstName, { approved, note }) {
+  const send = await getSendEmail();
+  if (!send) return;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+  const dashboard = `${siteUrl}/therapist-signin`;
+  const title = approved ? "Your profile is approved" : "Your profile needs a change";
+  const body = approved
+    ? `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we've verified your credentials and your profile is now live. Clients can find and book you.</p>
+       <p style="margin:0 0 20px;">Before your first booking, make sure your Calendly link (set to Google Meet) is added in your dashboard.</p>`
+    : `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we couldn't verify your profile yet. Here's what we need:</p>
+       <p style="margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#f6f9f7;">${escapeHtml(note || "")}</p>
+       <p style="margin:0 0 20px;">Update your details in your dashboard and we'll review it again.</p>`;
+  const inner = `
+  ${emailHeader({ eyebrow: "Profile review", title })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px;font-family:${font};font-size:15px;line-height:1.65;color:${C.text};">
+        ${body}
+        ${ctaButton(dashboard, "Open your dashboard")}
+      </td>
+    </tr>
+  </table>`;
+  await send({
+    to,
+    subject: `${config.appName}: ${title.toLowerCase()}`,
+    html: emailShell({ preheader: title, children: inner }),
+    text: approved
+      ? `Hi ${firstName || "there"},\n\nYour Reliefy profile is approved and live. Add your Calendly link in your dashboard: ${dashboard}`
+      : `Hi ${firstName || "there"},\n\nWe couldn't verify your profile yet:\n\n${note || ""}\n\nUpdate your details here: ${dashboard}`,
+  });
 }

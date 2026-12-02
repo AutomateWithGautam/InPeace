@@ -5,6 +5,7 @@ import { getTherapistId } from "@/libs/requireTherapist";
 import { serializeBooking } from "@/libs/therapistBookings";
 import Booking from "@/models/Booking";
 import "@/models/User";
+import { sendPostSessionEmail } from "@/libs/emails";
 
 export const dynamic = "force-dynamic";
 
@@ -79,15 +80,25 @@ export async function POST(req, { params }) {
       { $push: { sessionNotes: { sessionDate, summary, homework } } },
       { runValidators: true }
     );
-    // Each note marks a session held; count it without exceeding the plan.
-    await Booking.updateOne(
-      { ...ownerFilter, $expr: { $lt: ["$sessionsUsed", "$sessionsTotal"] } },
-      { $inc: { sessionsUsed: 1 } }
-    );
+    // Sessions are counted when the client schedules them (PATCH /api/bookings/[id]),
+    // not here, so notes don't double-count.
 
     const updated = await Booking.findOne(ownerFilter)
       .populate({ path: "user", select: "name email" })
       .lean();
+
+    // The promised "post-session email with next steps" goes out with the note.
+    if (updated?.user?.email) {
+      try {
+        await sendPostSessionEmail(
+          updated.user.email,
+          updated.user.name || updated.user.email.split("@")[0],
+          Math.max((updated.sessionsTotal || 0) - (updated.sessionsUsed || 0), 0)
+        );
+      } catch (e) {
+        console.error("Post-session email failed:", e.message);
+      }
+    }
 
     return NextResponse.json({ booking: serializeBooking(updated) }, { status: 201 });
   } catch (error) {

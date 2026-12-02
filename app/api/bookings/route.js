@@ -3,60 +3,63 @@ import mongoose from "mongoose";
 import connectMongo from "@/libs/mongoose";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
-import config from "@/config";
+import Therapist from "@/models/Therapist";
 import { createBookingToken } from "@/libs/bookingAccess";
+import { planByPriceId, isTherapyPlan } from "@/libs/payments";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { therapistId, planName, priceId, userEmail, userPhone, questionnaireAnswers } = body;
+    const { therapistId, priceId, userEmail, userPhone, questionnaireAnswers } = body;
 
-    if (!therapistId || !planName || !priceId || !userEmail || !userPhone) {
-      return NextResponse.json(
-        { error: "Missing required fields" },
-        { status: 400 }
-      );
+    if (!therapistId || !priceId || !userEmail || !userPhone) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
-
     if (!mongoose.Types.ObjectId.isValid(therapistId)) {
-      return NextResponse.json(
-        { error: "Invalid therapist ID" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid therapist ID" }, { status: 400 });
     }
 
-    const plan = config.stripe.plans.find((p) => p.priceId === priceId);
-    if (!plan) {
+    // The plan (name, sessions, price) comes only from the priceId — never from the client.
+    const plan = planByPriceId(priceId);
+    if (!plan || !isTherapyPlan(plan)) {
       return NextResponse.json({ error: "Plan not found" }, { status: 404 });
     }
 
     const email = String(userEmail).toLowerCase().trim();
+    const phone = String(userPhone).trim();
+    if (!EMAIL_RE.test(email) || phone.replace(/\D/g, "").length < 8) {
+      return NextResponse.json({ error: "Please enter a valid email and phone number" }, { status: 400 });
+    }
 
     await connectMongo();
 
+    const therapist = await Therapist.exists({ _id: therapistId, status: "approved" });
+    if (!therapist) {
+      return NextResponse.json({ error: "This therapist isn't available" }, { status: 404 });
+    }
+
+    // Unauthenticated endpoint: create the user if new, but never overwrite an
+    // existing user's details (only fill in what's missing).
     let user = await User.findOne({ email });
     if (!user) {
-      user = new User({
-        email,
-        phone: userPhone,
-        questionnaireAnswers,
-        hasAccess: false,
-      });
+      user = await User.create({ email, phone, questionnaireAnswers, hasAccess: false });
     } else {
-      user.phone = userPhone;
-      if (questionnaireAnswers) user.questionnaireAnswers = questionnaireAnswers;
+      let changed = false;
+      if (!user.phone) { user.phone = phone; changed = true; }
+      if (!user.questionnaireAnswers && questionnaireAnswers) { user.questionnaireAnswers = questionnaireAnswers; changed = true; }
+      if (changed) await user.save();
     }
-    user.planName = planName;
-    await user.save();
 
-    const isStarter = planName === "Starter Care";
+    const isStarter = plan.name === "Starter Care";
     const { token, hash } = createBookingToken();
 
     const booking = await Booking.create({
       accessTokenHash: hash,
       user: user._id,
       therapist: therapistId,
-      planName,
+      planName: plan.name,
       planType: isStarter ? "starter" : "advanced",
       status: "pending_payment",
       sessionsTotal: isStarter ? 1 : 3,
@@ -66,15 +69,9 @@ export async function POST(req) {
       paymentStatus: "pending",
     });
 
-    return NextResponse.json(
-      { bookingId: booking._id, bookingToken: token },
-      { status: 201 }
-    );
+    return NextResponse.json({ bookingId: booking._id, bookingToken: token }, { status: 201 });
   } catch (error) {
     console.error("Error creating booking:", error);
-    return NextResponse.json(
-      { error: "Failed to create booking" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to create booking" }, { status: 500 });
   }
 }

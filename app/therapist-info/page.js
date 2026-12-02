@@ -9,6 +9,15 @@ import { motion } from "framer-motion";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { COUNTRY_OPTIONS, PHONE_COUNTRY_CODES, validatePhone, phoneDigitHint } from "@/lib/therapistSignupConstants";
+import { CERTIFICATE_MAX_BYTES, CERTIFICATE_MIME_TYPES, LICENCE_TYPES, licenceType } from "@/lib/licenceTypes";
+
+const readAsDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -38,6 +47,8 @@ export default function TherapistInfo() {
     phoneCode: "+91",
     phoneDigits: "",
     license: "",
+    licenseType: "",
+    licenseIssuer: "",
     termsAgreed: false,
   });
   const [passwordStrength, setPasswordStrength] = useState("");
@@ -46,6 +57,8 @@ export default function TherapistInfo() {
   const [apiError, setApiError] = useState("");
   const [success, setSuccess] = useState(false);
   const [therapistName, setTherapistName] = useState("");
+  const [certificate, setCertificate] = useState(null);
+  const [certWarning, setCertWarning] = useState("");
 
   useEffect(() => {
     try {
@@ -131,8 +144,22 @@ export default function TherapistInfo() {
       if (phoneErr) newErrors.phone = phoneErr;
     }
 
-    if (!userInfo.license) {
-      newErrors.license = "License is required";
+    const type = licenceType(userInfo.licenseType);
+    if (!type) {
+      newErrors.licenseType = "Choose your type of licence";
+    }
+    if (!userInfo.license.trim()) {
+      newErrors.license = "This is required";
+    }
+    if (type?.issuerLabel && !userInfo.licenseIssuer.trim()) {
+      newErrors.licenseIssuer = "This is required";
+    }
+    if (!certificate) {
+      newErrors.certificate = "Upload your certificate so we can verify you";
+    } else if (!CERTIFICATE_MIME_TYPES.includes(certificate.type)) {
+      newErrors.certificate = "Upload a PDF, JPG, PNG or WEBP file";
+    } else if (certificate.size > CERTIFICATE_MAX_BYTES) {
+      newErrors.certificate = "The file is over 3 MB. Please upload a smaller scan.";
     }
 
     if (!userInfo.termsAgreed) {
@@ -160,7 +187,9 @@ export default function TherapistInfo() {
         phone: `${userInfo.phoneCode}${userInfo.phoneDigits.replace(/\D/g, "")}`,
         country: userInfo.country === "Other" ? userInfo.countryOther : userInfo.country,
         countryOther: userInfo.country === "Other" ? userInfo.countryOther : undefined,
-        license: userInfo.license,
+        license: userInfo.license.trim(),
+        licenseType: userInfo.licenseType,
+        licenseIssuer: type?.issuerLabel ? userInfo.licenseIssuer.trim() : undefined,
         yearsOfExperience: questionnaire.yearsOfExperience ?? undefined,
         therapyTypes: questionnaire.therapyTypes || [],
         specialties: questionnaire.specialties || [],
@@ -202,6 +231,21 @@ export default function TherapistInfo() {
         password: userInfo.password,
         redirect: false,
       });
+
+      // The account exists now; upload the certificate for review.
+      try {
+        const up = await fetch("/api/therapist/me/certificate", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dataUrl: await readAsDataUrl(certificate), fileName: certificate.name }),
+        });
+        if (!up.ok) {
+          const j = await up.json().catch(() => ({}));
+          setCertWarning(`${j.error || "Your certificate didn't upload."} You can upload it again from your dashboard.`);
+        }
+      } catch {
+        setCertWarning("Your certificate didn't upload. You can upload it again from your dashboard.");
+      }
 
       sessionStorage.removeItem("therapistSignupAnswers");
       setSuccess(true);
@@ -316,9 +360,12 @@ export default function TherapistInfo() {
                   transition={{ duration: 0.4 }}
                   className="mt-4 max-w-[280px] text-xs leading-relaxed text-[#5c6e6a]/70"
                 >
-                  Our team will review your application and get back to you shortly. In the
-                  meantime, explore your dashboard.
+                  We&apos;ll check your credentials against the official register and email you
+                  once you&apos;re approved. In the meantime, set up your booking link in your dashboard.
                 </motion.p>
+                {certWarning && (
+                  <p className="mt-3 max-w-[300px] rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">{certWarning}</p>
+                )}
 
                 <motion.div
                   variants={sectionFade}
@@ -545,16 +592,70 @@ export default function TherapistInfo() {
               </p>
             )}
           </div>
-          <Field
-            id="license"
-            label="Professional license number"
-            type="text"
-            value={userInfo.license}
-            onChange={(e) =>
-              setUserInfo({ ...userInfo, license: e.target.value })
-            }
-            error={errors.license}
-          />
+          <div className="mb-6">
+            <label htmlFor="licenseType" className="mb-2 block text-sm font-medium text-[#1e2d2a]">
+              Your professional qualification
+            </label>
+            <div className="relative">
+              <select
+                id="licenseType"
+                value={userInfo.licenseType}
+                onChange={(e) => setUserInfo({ ...userInfo, licenseType: e.target.value })}
+                className={`${inputClass(errors.licenseType)} appearance-none pr-10`}
+              >
+                <option value="">Select…</option>
+                {LICENCE_TYPES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+              <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-emerald-800/50" aria-hidden>▾</span>
+            </div>
+            {errors.licenseType && <p className="mt-1.5 text-xs text-red-500">{errors.licenseType}</p>}
+          </div>
+
+          {licenceType(userInfo.licenseType) && (
+            <>
+              <Field
+                id="license"
+                label={licenceType(userInfo.licenseType).numberLabel}
+                type="text"
+                value={userInfo.license}
+                onChange={(e) => setUserInfo({ ...userInfo, license: e.target.value })}
+                error={errors.license}
+              />
+              {licenceType(userInfo.licenseType).issuerLabel && (
+                <Field
+                  id="licenseIssuer"
+                  label={licenceType(userInfo.licenseType).issuerLabel}
+                  type="text"
+                  value={userInfo.licenseIssuer}
+                  onChange={(e) => setUserInfo({ ...userInfo, licenseIssuer: e.target.value })}
+                  error={errors.licenseIssuer}
+                />
+              )}
+              <div className="mb-6">
+                <label htmlFor="certificate" className="mb-2 block text-sm font-medium text-[#1e2d2a]">
+                  Upload {licenceType(userInfo.licenseType).certificateHint.charAt(0).toLowerCase() + licenceType(userInfo.licenseType).certificateHint.slice(1)}
+                </label>
+                <input
+                  id="certificate"
+                  type="file"
+                  accept={CERTIFICATE_MIME_TYPES.join(",")}
+                  onChange={(e) => setCertificate(e.target.files?.[0] || null)}
+                  className="file-input file-input-bordered w-full rounded-2xl"
+                />
+                {errors.certificate ? (
+                  <p className="mt-1.5 text-xs text-red-500">{errors.certificate}</p>
+                ) : (
+                  <p className="mt-1.5 text-[11px] text-[#5c6e6a]/60">
+                    PDF or photo, up to 3 MB. Only the Reliefy team sees it — we check it against the official register before your profile goes live.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
 
           <div className="mb-6 flex items-start gap-3">
             <input

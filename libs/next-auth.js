@@ -6,6 +6,9 @@ import config from "@/config";
 import clientPromise from "@/libs/mongo";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
+import { sendMagicLinkEmail } from "@/libs/emails";
+
+const MAGIC_LINK_MAX_AGE_SECONDS = 60 * 60; // 1 hour
 
 export const authOptions = {
   secret: process.env.NEXTAUTH_SECRET,
@@ -20,6 +23,15 @@ export const authOptions = {
         },
       },
       from: config.resend.fromNoReply,
+      maxAge: MAGIC_LINK_MAX_AGE_SECONDS,
+      // Branded email via the Resend API instead of NextAuth's default template.
+      async sendVerificationRequest({ identifier, url }) {
+        await sendMagicLinkEmail({
+          to: identifier,
+          url,
+          expiresInMinutes: MAGIC_LINK_MAX_AGE_SECONDS / 60,
+        });
+      },
     }),
     CredentialsProvider({
       id: "therapist-credentials",
