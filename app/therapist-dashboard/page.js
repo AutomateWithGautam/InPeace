@@ -202,21 +202,21 @@ function formatNoteDate(value) {
 }
 
 const HOMEWORK_STATUS = {
-  done: { label: "Client says: done", cls: "bg-emerald-100 text-emerald-800", emoji: "✅" },
-  tried: { label: "Client says: tried some", cls: "bg-amber-100 text-amber-800", emoji: "🌓" },
-  not_yet: { label: "Client says: not yet", cls: "bg-slate-100 text-slate-700", emoji: "⏳" },
+  done: { label: "Member says: done", cls: "bg-emerald-100 text-emerald-800", emoji: "✅" },
+  tried: { label: "Member says: tried some", cls: "bg-amber-100 text-amber-800", emoji: "🌓" },
+  not_yet: { label: "Member says: not yet", cls: "bg-slate-100 text-slate-700", emoji: "⏳" },
 };
 
 function HomeworkBadge({ status }) {
   const s = HOMEWORK_STATUS[status];
   return (
     <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${s ? s.cls : "bg-white text-[#5c6e6a]/60 ring-1 ring-emerald-900/10"}`}>
-      {s ? `${s.emoji} ${s.label}` : "No update from client yet"}
+      {s ? `${s.emoji} ${s.label}` : "No update from member yet"}
     </span>
   );
 }
 
-// Shown only when the client opted in. Averages and tags only; never note text.
+// Shown only when the member opted in. Averages and tags only; never note text.
 function CheckinSummary({ summary }) {
   const fmt = (v) => (v == null ? "–" : `${v}/5`);
   return (
@@ -347,7 +347,7 @@ function ClientNoteCard({ booking, onSaved }) {
               maxLength={SUMMARY_MAX}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              placeholder="What you explored together, in words your client will understand"
+              placeholder="What you explored together, in words they will understand"
               className={`${inputClass} resize-y`}
             />
           </div>
@@ -378,7 +378,7 @@ function ClientNoteCard({ booking, onSaved }) {
             {saved && <span className="text-sm font-medium text-emerald-700">Shared with {booking.client}</span>}
           </div>
           <p className="text-xs text-[#5c6e6a]/50">
-            Your client sees this on their dashboard. Saving a note counts one session.
+            They see this on their dashboard. Saving a note counts one session.
           </p>
         </form>
 
@@ -388,7 +388,7 @@ function ClientNoteCard({ booking, onSaved }) {
           </p>
           {booking.notes.length === 0 ? (
             <p className="rounded-xl border border-dashed border-emerald-900/10 px-4 py-6 text-center text-sm text-[#5c6e6a]/50">
-              No notes yet for this client.
+              No notes yet for this member.
             </p>
           ) : (
             <div className="space-y-3">
@@ -436,7 +436,7 @@ function ClientsPanel() {
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
         if (!res.ok) {
-          setError(data.error || "Couldn't load your clients.");
+          setError(data.error || "Couldn't load your members.");
           setBookings([]);
           return;
         }
@@ -471,9 +471,9 @@ function ClientsPanel() {
           <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100/50">
             <svg className="h-10 w-10 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
           </div>
-          <h3 className="text-lg font-semibold text-[#1e2d2a]">{error ? "Something went wrong" : "No clients yet"}</h3>
+          <h3 className="text-lg font-semibold text-[#1e2d2a]">{error ? "Something went wrong" : "No members yet"}</h3>
           <p className="mt-2 max-w-xs text-center text-sm leading-relaxed text-[#5c6e6a]/60">
-            {error || "Once a client books and pays for a plan with you, they'll appear here so you can share session notes."}
+            {error || "Once a member books and pays for a plan with you, they'll appear here so you can share session notes."}
           </p>
         </div>
       </div>
@@ -552,11 +552,11 @@ function EarningsPanel() {
 
       <div className={`${CARD} overflow-hidden`}>
         <div className="border-b border-emerald-900/5 px-6 py-4 sm:px-8">
-          <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>Payments from your clients</h2>
+          <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>Payments from your members</h2>
         </div>
         {error || !data.entries?.length ? (
           <p className="px-6 py-12 text-center text-sm text-[#5c6e6a]/70 sm:px-8">
-            {error || "No payments yet. When a client pays for a plan with you, it shows up here."}
+            {error || "No payments yet. When a member pays for a plan with you, it shows up here."}
           </p>
         ) : (
           <ul className="divide-y divide-emerald-900/5">
@@ -596,11 +596,11 @@ const SETUP_STEPS = [
   },
   {
     title: "Connect your Google Calendar",
-    body: "In Calendly → Availability / Calendar sync, connect Google Calendar so clients can only pick times you're actually free.",
+    body: "In Calendly → Availability / Calendar sync, connect Google Calendar so members can only pick times you're actually free.",
   },
   {
     title: "Make one 40-minute event and set the location to Google Meet",
-    body: "Edit your event type: duration 40 min, Location → Google Meet. Every booking then gets its own private Meet link, sent to you and the client automatically.",
+    body: "Edit your event type: duration 40 min, Location → Google Meet. Every booking then gets its own private Meet link, sent to you and the member automatically.",
   },
   {
     title: "Set your working hours",
@@ -608,7 +608,7 @@ const SETUP_STEPS = [
   },
   {
     title: "Paste your Calendly link into your profile",
-    body: "Copy the event link (it looks like https://calendly.com/your-name/40min) and add it under Profile → Edit → Booking link. Clients only see it after they've paid.",
+    body: "Copy the event link (it looks like https://calendly.com/your-name/40min) and add it under Profile → Edit → Booking link. Members only see it after they've paid.",
   },
 ];
 
@@ -628,7 +628,7 @@ function SessionSetupPanel({ calendly, onEdit }) {
       </div>
       <div className="px-6 py-6 sm:px-8">
         <p className="text-sm leading-relaxed text-[#5c6e6a]">
-          Clients pay on Reliefy, then pick a time on your Calendly. Calendly creates a private Google Meet link for each
+          Members pay on Reliefy, then pick a time on your Calendly. Calendly creates a private Google Meet link for each
           session and emails it to both of you. Your Google Calendar shows every booking. All of this is free.
         </p>
         <ol className="mt-6 space-y-4">
@@ -653,7 +653,7 @@ function SessionSetupPanel({ calendly, onEdit }) {
         </ol>
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50/60 px-4 py-3">
           <p className="flex-1 break-all text-sm text-[#1e2d2a]">
-            {ready ? calendly : "Clients can't pick a time with you until you add your Calendly link."}
+            {ready ? calendly : "Members can't pick a time with you until you add your Calendly link."}
           </p>
           <button
             type="button"
@@ -681,7 +681,7 @@ function VerificationCard({ profile, onUpdated }) {
     if (file.size > CERTIFICATE_MAX_BYTES) return setMsg("The file is over 3 MB. Please upload a smaller scan.");
     if (
       profile?.status === "approved" &&
-      !window.confirm("Uploading a new certificate sends your profile back for review, and clients can't book you until it's approved again. Continue?")
+      !window.confirm("Uploading a new certificate sends your profile back for review, and members can't book you until it's approved again. Continue?")
     ) {
       return;
     }
@@ -930,7 +930,7 @@ function TherapistOverview({ profile, approved, onEdit, goTo }) {
             <div className="max-w-sm">
               <p className="inline-flex rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-[#24382e]">Practice readiness</p>
               <h2 className={`${display.className} mt-3 text-[1.8rem] leading-tight text-[#1f2d27]`}>
-                {pct === 100 ? "You're all set for clients." : "A few steps to a profile clients trust."}
+                {pct === 100 ? "You're all set for members." : "A few steps to a profile members trust."}
               </h2>
               <p className="mt-2 text-sm text-[#5f6f68]">Complete profiles get chosen more often.</p>
             </div>
@@ -958,7 +958,7 @@ function TherapistOverview({ profile, approved, onEdit, goTo }) {
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <OvTile
           bg="bg-[#8fae7d]"
-          title="Active clients"
+          title="Active members"
           value={bookings === null ? "…" : active}
           sub="with sessions left"
           onClick={() => goTo("clients")}
@@ -976,7 +976,7 @@ function TherapistOverview({ profile, approved, onEdit, goTo }) {
           bg="bg-[#8d82df]"
           title="Due to you"
           value={earnings ? inr(earnings.due) : "₹0"}
-          sub={earnings ? `${inr(earnings.paidOut)} paid out so far` : "after your first client"}
+          sub={earnings ? `${inr(earnings.paidOut)} paid out so far` : "after your first member"}
           onClick={() => goTo("earnings")}
           icon={<OvIcon d={<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />} />}
         />
@@ -984,7 +984,7 @@ function TherapistOverview({ profile, approved, onEdit, goTo }) {
           bg="bg-[#4a3a2c]"
           title="Notes to write"
           value={bookings === null ? "…" : needNotes.length}
-          sub={needNotes.length ? "clients waiting for a summary" : "you're all caught up"}
+          sub={needNotes.length ? "members waiting for a summary" : "you're all caught up"}
           onClick={() => goTo("clients")}
           icon={<OvIcon d={<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>} />}
         />
@@ -993,18 +993,18 @@ function TherapistOverview({ profile, approved, onEdit, goTo }) {
       <div className="grid gap-5 lg:grid-cols-3">
         <div className={`${CARD_V2} p-6 lg:col-span-2`}>
           <div className="mb-4 flex items-center justify-between">
-            <h3 className={`${display.className} text-xl text-[#1f2d27]`}>Your clients</h3>
+            <h3 className={`${display.className} text-xl text-[#1f2d27]`}>Your members</h3>
             <button onClick={() => goTo("clients")} className="text-sm font-medium text-[#24382e] underline-offset-4 hover:underline">
               See all
             </button>
           </div>
           {!approved ? (
-            <p className="rounded-2xl bg-[#f6f4ee] p-5 text-sm text-[#5f6f68]">Clients can book you once your profile is approved.</p>
+            <p className="rounded-2xl bg-[#f6f4ee] p-5 text-sm text-[#5f6f68]">Members can book you once your profile is approved.</p>
           ) : bookings === null ? (
             <div className="h-24 animate-pulse rounded-2xl bg-[#24382e]/[0.05]" />
           ) : list.length === 0 ? (
             <p className="rounded-2xl bg-[#f6f4ee] p-5 text-sm text-[#5f6f68]">
-              No clients yet. Make sure your booking link is set, so clients can pick a time once they pay.
+              No members yet. Make sure your booking link is set, so members can pick a time once they pay.
             </p>
           ) : (
             <ul className="space-y-2.5">
@@ -1226,7 +1226,7 @@ export default function TherapistDashboard() {
 
   const TABS = [
     { id: "overview", label: "Home", icon: <OvIcon d={<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>} /> },
-    { id: "clients", label: "Clients", icon: <OvIcon d={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>} /> },
+    { id: "clients", label: "Members", icon: <OvIcon d={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>} /> },
     { id: "schedule", label: "Sessions", icon: <OvIcon d={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>} /> },
     { id: "earnings", label: "Earnings", icon: <OvIcon d={<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />} /> },
     { id: "profile", label: "Profile", icon: <OvIcon d={<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>} /> },
@@ -1604,7 +1604,7 @@ export default function TherapistDashboard() {
                         </div>
                         <div className="mb-5">
                           <label className="mb-2.5 block text-xs font-medium text-[#1e2d2a]/70">
-                            Client focus
+                            Works with
                           </label>
                           <CheckboxGroup
                             options={CLIENT_FOCUS}
@@ -1794,7 +1794,7 @@ export default function TherapistDashboard() {
                                 <TagList items={profile.specialties} />
                               </div>
                               <div>
-                                <p className="mb-2.5 text-xs font-semibold uppercase tracking-[0.1em] text-emerald-800/50">Client focus</p>
+                                <p className="mb-2.5 text-xs font-semibold uppercase tracking-[0.1em] text-emerald-800/50">Works with</p>
                                 <TagList items={profile.clientFocus} />
                               </div>
                             </div>
@@ -1872,7 +1872,7 @@ export default function TherapistDashboard() {
               </motion.div>
             )}
 
-            {/* ===== CLIENTS TAB ===== */}
+            {/* ===== MEMBERS TAB ===== */}
             {activeTab === "clients" && (
               <motion.div
                 key="clients"

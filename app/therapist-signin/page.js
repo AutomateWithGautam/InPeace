@@ -143,7 +143,7 @@ export default function TherapistSignIn() {
               Welcome back
             </h1>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[#5c6e6a]">
-              Sign in to manage sessions and connect with clients.
+              Sign in to manage sessions and connect with members.
             </p>
           </div>
 
@@ -269,9 +269,9 @@ export default function TherapistSignIn() {
             </Link>
           </p>
           <p className="mt-2 text-center text-[13px] text-[#5c6e6a]">
-            Looking for your client space?{" "}
+            Looking for your member space?{" "}
             <Link href="/signin" className="font-semibold text-[#1a2b28] underline-offset-2 hover:underline">
-              Client sign-in
+              Member sign-in
             </Link>
           </p>
 
