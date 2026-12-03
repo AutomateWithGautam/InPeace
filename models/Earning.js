@@ -26,6 +26,8 @@ const earningSchema = mongoose.Schema(
     paidOutAt: { type: Date },
     // Bank/UPI transfer reference noted by the admin when paying out.
     payoutReference: { type: String, trim: true, maxlength: 120 },
+    // Where it was sent, as it stood when marked paid (account number masked).
+    payoutTo: { type: String, trim: true, maxlength: 200 },
   },
   { timestamps: true, toJSON: { virtuals: true } }
 );

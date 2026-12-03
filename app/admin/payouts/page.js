@@ -4,6 +4,63 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 
+const DAY_MS = 86400000;
+
+function Copy({ text }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="ml-1 text-xs text-emerald-700 underline-offset-2 hover:underline"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        } catch {
+          // Clipboard blocked: the value is still on screen to copy by hand.
+        }
+      }}
+    >
+      {done ? "copied" : "copy"}
+    </button>
+  );
+}
+
+// Where to send the money. Flags details changed in the last 3 days: confirm with the
+// therapist before paying, in case someone else changed them.
+function PayTo({ payout }) {
+  if (!payout) return <span className="text-xs font-medium text-amber-700">No payout details yet. Ask them to add them.</span>;
+  const recent = payout.updatedAt && Date.now() - new Date(payout.updatedAt).getTime() < 3 * DAY_MS;
+  return (
+    <div className="space-y-0.5 text-xs">
+      <div className="font-medium text-[#1e2d2a]">{payout.accountHolder}</div>
+      {payout.method === "upi" ? (
+        <div>
+          UPI {payout.upiId}
+          <Copy text={payout.upiId} />
+        </div>
+      ) : (
+        <>
+          <div>
+            A/c {payout.accountNumber}
+            <Copy text={payout.accountNumber} />
+          </div>
+          <div>
+            IFSC {payout.ifsc}
+            <Copy text={payout.ifsc} />
+          </div>
+        </>
+      )}
+      {recent && (
+        <div className="font-medium text-amber-700">
+          Changed {new Date(payout.updatedAt).toLocaleDateString("en-IN")}. Confirm with them before paying.
+        </div>
+      )}
+    </div>
+  );
+}
+
 const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 // Internal page: who Reliefy owes money to, and a way to record a payout once it's sent.
@@ -107,6 +164,7 @@ export default function AdminPayoutsPage() {
                     <th>Payments</th>
                     <th>Since</th>
                     <th>Owed</th>
+                    <th>Pay to</th>
                     <th>Transfer reference</th>
                     <th />
                   </tr>
@@ -121,6 +179,9 @@ export default function AdminPayoutsPage() {
                       <td>{p.payments}</td>
                       <td>{new Date(p.oldest).toLocaleDateString("en-IN")}</td>
                       <td className="font-semibold">{inr(p.amount)}</td>
+                      <td>
+                        <PayTo payout={p.payout} />
+                      </td>
                       <td>
                         <input
                           className="input input-bordered input-sm w-40"

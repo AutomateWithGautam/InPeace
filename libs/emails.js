@@ -776,3 +776,31 @@ export async function sendTherapistReviewEmail(to, firstName, { approved, note, 
       : `Hi ${firstName || "there"},\n\nWe couldn't verify your profile yet:\n\n${note || ""}\n\nUpdate your details here: ${dashboard}`,
   });
 }
+
+/**
+ * Sent whenever a therapist's payout details are saved, so a takeover of their account
+ * can't quietly redirect their earnings. Shows the new destination masked.
+ */
+export async function sendPayoutDetailsChangedEmail(to, firstName, destination) {
+  const send = await getSendEmail();
+  if (!send) return;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+  const inner = `
+  ${emailHeader({ eyebrow: "Account security", title: "Your payout details were updated" })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px;font-family:${font};font-size:15px;line-height:1.65;color:${C.text};">
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, the account your ${escapeHtml(config.appName)} earnings are paid to was just changed to:</p>
+        <p style="margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#f6f9f7;font-weight:600;">${escapeHtml(destination)}</p>
+        <p style="margin:0 0 20px;">If you made this change, there's nothing to do. If you didn't, reset your password now and reply to this email so we can hold your payouts.</p>
+        ${ctaButton(`${siteUrl}/therapist-dashboard`, "Open your dashboard")}
+      </td>
+    </tr>
+  </table>`;
+  await send({
+    to,
+    subject: `${config.appName}: your payout details were updated`,
+    html: emailShell({ preheader: "The account your earnings are paid to was changed.", children: inner }),
+    text: `Hi ${firstName || "there"},\n\nThe account your ${config.appName} earnings are paid to was changed to: ${destination}\n\nIf this wasn't you, reset your password and reply to this email so we can hold your payouts.`,
+  });
+}
