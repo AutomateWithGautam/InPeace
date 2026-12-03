@@ -67,7 +67,9 @@ export async function POST(req) {
     const planName = subscription.plan_details?.plan_name || subscription.plan_name || "";
 
     if (status === "ACTIVE") {
-      const { plan } = await activateSubscription(user, subId, planName);
+      const { plan, ignored } = await activateSubscription(user, subId, planName);
+      // A replaced or cancelled checkout: it was stopped, not turned on.
+      if (ignored) return redirect("/subscription-success?status=error");
       if (bookingId) return redirect(`/booking-success?bookingId=${bookingId}`);
 
       const params = new URLSearchParams({ status: "success", sub_id: subId });

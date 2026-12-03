@@ -60,6 +60,15 @@ const bookingSchema = mongoose.Schema(
       type: [String],
       default: undefined,
     },
+    // Every one-time order this booking was checked out with (a retry gets a new order id).
+    orderIds: {
+      type: [String],
+      default: undefined,
+    },
+    // Set when Cashfree reports a full refund: the booking ends and can't be scheduled.
+    refundedAt: {
+      type: Date,
+    },
     paymentStatus: {
       type: String,
       enum: ["pending", "paid", "failed"],

@@ -531,8 +531,18 @@ export default function TherapistSelection() {
                 <p className="mt-1.5 max-w-sm text-sm text-[#5f6f68]">
                   {therapists.length
                     ? "Try another specialty, or see everyone."
-                    : "New therapists are being verified. Please check back soon."}
+                    : "We're verifying our first therapists. Nothing has been charged. Join the community meanwhile, or ask us to tell you when booking opens."}
                 </p>
+                {!therapists.length && (
+                  <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row">
+                    <Link href="/#pricing" className="rounded-full bg-[#24382e] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1a2a22]">
+                      See Community Care
+                    </Link>
+                    <Link href="/contact" className="rounded-full px-5 py-2.5 text-sm font-semibold text-[#24382e] ring-1 ring-[#24382e]/15 hover:bg-[#f3f7f0]">
+                      Ask to be notified
+                    </Link>
+                  </div>
+                )}
                 {activeFilter !== "all" && (
                   <button
                     type="button"

@@ -103,7 +103,8 @@ async function notifyBookingPaid(booking, user) {
  */
 export async function markOrderPaid(order) {
   const orderId = String(order.order_id);
-  const existing = await Booking.findOne({ orderId });
+  // A booking checked out twice (double submit, retry) keeps every order id it was given.
+  const existing = await Booking.findOne({ $or: [{ orderId }, { orderIds: orderId }] });
   if (!existing || existing.paymentStatus === "paid") return existing;
 
   // The amount charged must match what the booking was priced at.
@@ -114,7 +115,7 @@ export async function markOrderPaid(order) {
 
   const booking = await Booking.findOneAndUpdate(
     { _id: existing._id, paymentStatus: { $ne: "paid" } },
-    { $set: { status: "paid", paymentStatus: "paid" } },
+    { $set: { status: "paid", paymentStatus: "paid", orderId } },
     { new: true }
   );
   if (!booking) return Booking.findById(existing._id); // the other caller got there first
@@ -144,22 +145,40 @@ export async function markOrderFailed(orderId) {
 /**
  * A refund went through at Cashfree for a one-time order. If the therapist's share
  * hasn't been paid out yet it's reversed, so it's never paid out for returned money.
+ * A full refund also ends the booking, so a refunded session can't still be scheduled.
+ * Cashfree retries webhooks, so each refund id is counted once.
  */
-export async function markOrderRefunded(orderId, refundAmount) {
+export async function markOrderRefunded(orderId, refundAmount, refundId) {
   const key = `order:${String(orderId)}`;
+  const rid = refundId ? String(refundId) : null;
   const earning = await Earning.findOne({ key });
-  if (!earning) return null;
-  const refunded = round2((earning.refundedAmount || 0) + Number(refundAmount || 0));
-  const full = refunded >= earning.grossAmount;
-  if (earning.status === "due" && full) {
-    earning.status = "reversed";
-    earning.reversedAt = new Date();
-  } else if (earning.status === "paid_out" || !full) {
-    // Already paid to the therapist, or a partial refund: needs a manual adjustment.
-    console.error("PAYOUT NEEDS REVIEW: refund on", key, "status", earning.status, "refunded", refunded, "of", earning.grossAmount);
+  let full = false;
+  if (earning) {
+    if (rid && (earning.refundIds || []).includes(rid)) return earning; // already counted
+    const refunded = round2((earning.refundedAmount || 0) + Number(refundAmount || 0));
+    full = refunded >= earning.grossAmount;
+    if (earning.status === "due" && full) {
+      earning.status = "reversed";
+      earning.reversedAt = new Date();
+    } else if (earning.status === "paid_out" || !full) {
+      // Already paid to the therapist, or a partial refund: needs a manual adjustment.
+      console.error("PAYOUT NEEDS REVIEW: refund on", key, "status", earning.status, "refunded", refunded, "of", earning.grossAmount);
+    }
+    earning.refundedAmount = refunded;
+    if (rid) earning.refundIds = [...(earning.refundIds || []), rid];
+    await earning.save();
   }
-  earning.refundedAmount = refunded;
-  await earning.save();
+
+  const booking = await Booking.findOne({ $or: [{ orderId: String(orderId) }, { orderIds: String(orderId) }] });
+  if (booking && booking.paymentStatus === "paid" && (full || (!earning && Number(refundAmount) >= booking.amount))) {
+    if ((booking.sessionsUsed || 0) > 0) {
+      console.error("BOOKING NEEDS REVIEW: full refund on a booking with a session already scheduled", String(booking._id));
+    }
+    await Booking.updateOne(
+      { _id: booking._id },
+      { $set: { status: "cancelled", accessEndsAt: new Date(), refundedAt: new Date() } }
+    );
+  }
   return earning;
 }
 
@@ -181,6 +200,38 @@ function subscriptionPlan(user, id, booking, planName) {
  */
 export async function activateSubscription(user, subId, planName) {
   const id = String(subId);
+  const isLive = user.subscriptionId === id;
+  const isPending = user.pendingSubscriptionId === id;
+
+  // The member cancelled this plan: a late "active" or an in-flight charge must not
+  // reopen access (Cashfree won't bill it again, so access would never end).
+  if (isLive && user.subscriptionStatus === "CANCELLED") {
+    console.error("PAYMENT NEEDS REVIEW: event on a subscription the member cancelled", id);
+    return { booking: null, plan: null, firstActivation: false, ignored: true };
+  }
+
+  // An old or abandoned checkout going live while the member already has a live plan
+  // (a replaced plan still charging, or a second checkout approved late) must not
+  // replace that plan. Stop it at Cashfree instead.
+  const replacedEarlier = (user.subscriptionsToCancel || []).includes(id);
+  const hasOtherLivePlan = Boolean(user.subscriptionId) && !isLive && user.subscriptionStatus === "ACTIVE";
+  if (!isLive && !isPending && (replacedEarlier || hasOtherLivePlan)) {
+    console.error("Ignoring stray subscription", id, "for user", String(user._id));
+    try {
+      await cancelSubscription(id);
+    } catch (e) {
+      console.error("Could not cancel stray subscription (will retry)", id, e.status || "", e.message);
+      if (!replacedEarlier) {
+        await User.updateOne({ _id: user._id }, { $addToSet: { subscriptionsToCancel: id } });
+      }
+    }
+    await Booking.updateOne(
+      { user: user._id, $or: [{ orderId: id }, { subscriptionIds: id }], paymentStatus: "pending" },
+      { $set: { paymentStatus: "failed", status: "cancelled" } }
+    );
+    return { booking: null, plan: null, firstActivation: false, ignored: true };
+  }
+
   let booking = await findSubscriptionBooking(id, user._id);
   // The subscription that actually went live is the one later events and cancels refer to.
   if (booking && booking.orderId !== id) {

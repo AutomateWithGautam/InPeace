@@ -85,7 +85,7 @@ export async function POST(req) {
     if (type === "REFUND_STATUS_WEBHOOK") {
       const refund = data?.refund;
       if (refund?.order_id && refund?.refund_status === "SUCCESS") {
-        await markOrderRefunded(refund.order_id, refund.refund_amount);
+        await markOrderRefunded(refund.order_id, refund.refund_amount, refund.cf_refund_id || refund.refund_id);
       }
       return NextResponse.json({ received: true });
     }
@@ -139,7 +139,13 @@ export async function POST(req) {
       // The mandate authorisation (₹1, refunded) is not a charge: no earning, no refill.
       const isAuth =
         payment?.payment_type === "AUTH" || data?.payment_type === "AUTH" || (Number.isFinite(amount) && amount < 10);
-      const { booking } = await activateSubscription(user, subscriptionId, planName);
+      const { booking, ignored } = await activateSubscription(user, subscriptionId, planName);
+      if (ignored) {
+        // A charge on a cancelled or replaced plan: money arrived but there's no plan to
+        // credit. Logged so it can be refunded by hand.
+        if (!isAuth) console.error("PAYMENT NEEDS REVIEW: charge on inactive subscription", subscriptionId, amount);
+        return NextResponse.json({ received: true });
+      }
       if (isAuth) return NextResponse.json({ received: true });
 
       await User.updateOne({ _id: user._id }, { $set: { lastChargedAt: new Date() } });

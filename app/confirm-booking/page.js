@@ -95,6 +95,7 @@ export default function ConfirmBooking() {
       // Came straight from a therapist profile without the intake form: do that first
       // (the chosen therapist and plan are kept).
       if (!email || !phone) {
+        sessionStorage.setItem("resumeConfirmBooking", "1");
         router.push("/questionnaire");
         return;
       }

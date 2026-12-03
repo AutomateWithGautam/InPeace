@@ -30,7 +30,7 @@ async function loadAuthorized(req, id) {
   }
 
   await connectMongo();
-  const booking = await Booking.findById(id).select("+accessTokenHash user").lean();
+  const booking = await Booking.findById(id).select("+accessTokenHash user createdAt").lean();
 
   // Same response for "doesn't exist" and "not yours" so IDs can't be probed.
   if (!booking || !(await canAccessBooking(req, booking))) {

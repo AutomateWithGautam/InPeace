@@ -84,7 +84,7 @@ export async function POST(req) {
       // Only the browser that created the booking may attach a payment to it,
       // and the booking must be for exactly the plan being paid for.
       booking = /^[a-f0-9]{24}$/i.test(String(bookingId))
-        ? await Booking.findById(bookingId).select("+accessTokenHash user planName paymentStatus").lean()
+        ? await Booking.findById(bookingId).select("+accessTokenHash user planName paymentStatus createdAt").lean()
         : null;
       if (!booking || !(await canAccessBooking(req, booking, bookingToken))) {
         return NextResponse.json({ error: "This booking has expired. Please go back and choose your therapist again." }, { status: 404 });
@@ -233,6 +233,7 @@ export async function POST(req) {
     if (bookingId) {
       await Booking.findByIdAndUpdate(bookingId, {
         $set: { orderId },
+        $addToSet: { orderIds: orderId },
       });
     }
 

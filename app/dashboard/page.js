@@ -610,6 +610,23 @@ function HomeworkCheck({ note, onSaved }) {
 }
 
 function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
+  // Paid sessions left, but the therapist was removed: don't send them to buy again.
+  if (!therapist && plan && plan.sessionsTotal - plan.sessionsUsed > 0) {
+    return (
+      <Panel id="sessions" title="Your therapist" className="flex flex-col">
+        <div className="flex flex-1 flex-col items-center justify-center rounded-3xl bg-[#f6f4ee] px-5 py-8 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e7efe0] text-[#24382e]">{Icon.chat("h-6 w-6")}</span>
+          <p className="mt-4 font-semibold text-[#1f2d27]">Your therapist is no longer available</p>
+          <p className="mt-1 text-sm text-[#5f6f68]">
+            You still have a paid session. We&apos;ll email you to arrange another therapist or a refund. Questions?{" "}
+            <a href={`mailto:${config.resend.supportEmail}`} className="font-medium text-[#24382e] underline underline-offset-2">
+              {config.resend.supportEmail}
+            </a>
+          </p>
+        </div>
+      </Panel>
+    );
+  }
   if (!therapist) {
     return (
       <Panel id="sessions" title="Your therapist" className="flex flex-col">
@@ -689,6 +706,11 @@ function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
           >
             {plan.needsScheduling ? "Pick your session time" : "Book next session"} {Icon.arrow()}
           </Link>
+        ) : left > 0 ? (
+          // Paid sessions left but no booking link right now: never push them to buy again.
+          <p className="text-sm text-[#5f6f68]">
+            {therapist.name.split(" ")[0]} hasn&apos;t opened online booking yet. We&apos;ll email you to set a time.
+          </p>
         ) : (
           <Link
             href="/#pricing"
@@ -707,7 +729,7 @@ function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
 
 /** Paid, but no time picked yet: the most important thing on the dashboard until it's done. */
 function PickTimeCard({ therapist, plan }) {
-  if (!plan?.needsScheduling || !plan.bookingId) return null;
+  if (!plan?.needsScheduling || !plan.bookingId || !therapist?.calendly) return null;
   const first = therapist?.name?.split(" ")[0] || "your therapist";
   return (
     <div className="flex flex-col gap-4 rounded-[28px] bg-[#24382e] p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-7">
@@ -1028,7 +1050,9 @@ function PlanCard({ subscription, onChanged }) {
         <div>
           <p className="font-semibold text-[#1f2d27]">{subscription.planName || "Monthly plan"}</p>
           <p className="text-sm text-[#5f6f68]">
-            {subscription.canCancel
+            {subscription.paymentFailed
+              ? "Last payment didn't go through · cancel to stop future charges"
+              : subscription.canCancel
               ? "Renews monthly · cancel anytime"
               : `Cancelled · ${endsOn ? `access until ${endsOn}` : "access ended"}`}
           </p>
@@ -1047,7 +1071,7 @@ function PlanCard({ subscription, onChanged }) {
           <div className="mt-4 rounded-2xl bg-red-50 p-4">
             <p className="text-sm text-[#1f2d27]">
               Cancel your plan? You won&apos;t be charged again, and you keep everything you&apos;ve paid for until your next
-              billing date.
+              billing date. If your first monthly payment hasn&apos;t been taken yet, access ends now.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button

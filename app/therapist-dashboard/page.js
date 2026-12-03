@@ -570,7 +570,11 @@ function PayoutDetailsCard({ onSaved }) {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError({ message: json.error || "Couldn't save. Please try again.", field: json.field || "" });
+        setError({
+          message: json.error || "Couldn't save. Please try again.",
+          field: json.field || "",
+          reauth: json.code === "reauth",
+        });
         return;
       }
       setSaved(json.payout);
@@ -702,7 +706,23 @@ function PayoutDetailsCard({ onSaved }) {
             )}
           </div>
 
-          {error.message && <p className="text-sm text-red-700">{error.message}</p>}
+          {error.message && (
+            <p className="text-sm text-red-700">
+              {error.message}
+              {error.reauth && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() => signOut({ callbackUrl: "/therapist-signin" })}
+                    className="font-semibold underline underline-offset-2"
+                  >
+                    Sign in again
+                  </button>
+                </>
+              )}
+            </p>
+          )}
           <p className="text-xs text-[#5c6e6a]/70">
             Only the Reliefy team sees these details, to send your payouts. We email you whenever they change.
           </p>
@@ -1427,7 +1447,7 @@ export default function TherapistDashboard() {
         setSaveMsg("Profile updated successfully!");
         setTimeout(() => setSaveMsg(""), 3000);
       } else {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         setSaveMsg(err.error || "Failed to save. Please try again.");
       }
     } catch {

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/libs/next-auth";
 
 export const BOOKING_TOKEN_HEADER = "x-booking-token";
+const TOKEN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function createBookingToken() {
   const token = crypto.randomBytes(32).toString("hex");
@@ -23,11 +24,13 @@ function tokenMatches(token, storedHash) {
 /**
  * True if the caller may act on this booking: either they hold the booking's
  * secret token (guest checkout flow), or they are the signed-in client who owns it.
- * `booking` must be loaded with `+accessTokenHash`.
+ * `booking` must be loaded with `+accessTokenHash` and `createdAt`.
  */
 export async function canAccessBooking(req, booking, tokenOverride) {
   const token = tokenOverride ?? req.headers.get(BOOKING_TOKEN_HEADER);
-  if (tokenMatches(token, booking.accessTokenHash)) return true;
+  // The guest token only covers checkout and scheduling; after that, members sign in.
+  const tokenFresh = !booking.createdAt || Date.now() - new Date(booking.createdAt).getTime() < TOKEN_TTL_MS;
+  if (tokenFresh && tokenMatches(token, booking.accessTokenHash)) return true;
 
   const session = await getServerSession(authOptions);
   const userId = session?.user?.id;

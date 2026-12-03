@@ -1,4 +1,6 @@
 "use client";
+
+import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { load } from "@cashfreepayments/cashfree-js";
@@ -377,6 +379,21 @@ export default function Questionnaire() {
   const { me } = useMyPlans();
 
   const isCommunity = planName === "Community Care";
+  const [therapistCount, setTherapistCount] = useState(null);
+
+  useEffect(() => {
+    if (!planName || planName === "Community Care") return;
+    let cancelled = false;
+    fetch("/api/therapists")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((list) => {
+        if (!cancelled && Array.isArray(list)) setTherapistCount(list.length);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [planName]);
 
   const plan = useMemo(() => {
     if (!planName) return null;
@@ -414,6 +431,9 @@ export default function Questionnaire() {
   const questions = (allQuestions[planName] || allQuestions["Advanced Care"]).filter((q) => !known[q.id]);
   const current = questions[Math.min(step, questions.length - 1)];
   const blockedReason = planName && me?.blocked?.[planName];
+  // Therapy plans need someone to book with: don't ask the intake questions when nobody is listed yet.
+  const noTherapistsYet = Boolean(planName) && !isCommunity && therapistCount === 0;
+  const holdForm = Boolean(blockedReason) || noTherapistsYet;
 
   useEffect(() => {
     if (!me) return;
@@ -428,7 +448,10 @@ export default function Questionnaire() {
     if (!isCommunity) {
       sessionStorage.setItem("questionnaireAnswers", JSON.stringify(answers));
       sessionStorage.setItem("phoneCode", phoneCode);
-      router.push("/therapist-selection");
+      // Sent here from a therapist's booking page: go back to it, not to the list.
+      const resume = sessionStorage.getItem("resumeConfirmBooking") && sessionStorage.getItem("selectedTherapistId");
+      sessionStorage.removeItem("resumeConfirmBooking");
+      router.push(resume ? "/confirm-booking" : "/therapist-selection");
       return;
     }
 
@@ -448,7 +471,6 @@ export default function Questionnaire() {
           userInfo: { email, phone: fullPhone },
           questionnaireAnswers,
           successUrl: `${window.location.origin}/dashboard`,
-          cancelUrl: `${window.location.origin}/cancel`,
         }),
       });
 
@@ -584,13 +606,15 @@ export default function Questionnaire() {
           <h1
             className={`${display.className} mt-3 text-2xl font-semibold leading-[1.2] text-[#1e2d2a] sm:text-3xl`}
           >
-            {blockedReason
+            {noTherapistsYet
+              ? "We\u2019re adding therapists"
+              : blockedReason
               ? "You\u2019re covered"
               : showSummary
                 ? "You\u2019re almost there"
                 : "Tell us what you need"}
           </h1>
-          <p className={`mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5c6e6a]/70 ${blockedReason ? "hidden" : ""}`}>
+          <p className={`mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5c6e6a]/70 ${holdForm ? "hidden" : ""}`}>
             {showSummary
               ? "Review your details and proceed to secure checkout"
               : "Your answers help us match you with the right support."}
@@ -605,7 +629,7 @@ export default function Questionnaire() {
           className="rounded-3xl border border-white/60 bg-white/80 p-6 shadow-xl shadow-emerald-900/8 backdrop-blur-md sm:p-8"
         >
           {/* Progress */}
-          <div className={blockedReason ? "hidden" : "mb-7"}>
+          <div className={holdForm ? "hidden" : "mb-7"}>
             <div className="mb-2 flex items-center justify-between text-xs">
               <span className="font-medium text-[#5c6e6a]/70">
                 {showSummary ? "Review & pay" : `Step ${step + 1} of ${questions.length}`}
@@ -625,7 +649,25 @@ export default function Questionnaire() {
           </div>
 
           <AnimatePresence mode="wait">
-            {blockedReason ? (
+            {noTherapistsYet ? (
+              <motion.div key="no-therapists" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="text-center">
+                <p className="text-sm leading-relaxed text-[#5c6e6a]">
+                  We&apos;re verifying our first therapists right now, so {planName} can&apos;t be booked yet.
+                  Nothing has been charged.
+                </p>
+                <p className="mt-3 text-sm leading-relaxed text-[#5c6e6a]">
+                  In the meantime, Community Care gives you our peer community and daily support for ₹79 a month.
+                </p>
+                <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+                  <Link href="/#pricing" className="rounded-full bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
+                    See Community Care
+                  </Link>
+                  <Link href="/contact" className="rounded-full px-6 py-2.5 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-600/30 hover:bg-emerald-50">
+                    Ask to be notified
+                  </Link>
+                </div>
+              </motion.div>
+            ) : blockedReason ? (
               <motion.div key="blocked" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
                 <PlanAlreadyActive
                   reason={blockedReason}
@@ -913,7 +955,7 @@ export default function Questionnaire() {
             )}
           </AnimatePresence>
 
-          {!showSummary && !blockedReason && (
+          {!showSummary && !holdForm && (
             <p className="mt-8 text-center text-xs leading-relaxed text-[#5c6e6a]/55">
               Your responses are used only to personalize your care — we treat
               them with respect and confidentiality.
@@ -922,7 +964,7 @@ export default function Questionnaire() {
         </motion.div>
 
         {/* Plan indicator strip */}
-        {!showSummary && !blockedReason && plan && (
+        {!showSummary && !holdForm && plan && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
