@@ -377,7 +377,7 @@ function RitualCard({ todayMood, ritual, onMoodSaved, onRitualSaved }) {
   };
 
   return (
-    <section id="today" className="scroll-mt-6 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#e7efe0] via-[#eef3e8] to-[#f6f4ee] p-6 sm:p-7">
+    <section id="today" className="scroll-mt-20 lg:scroll-mt-6 overflow-hidden rounded-[28px] bg-gradient-to-br from-[#e7efe0] via-[#eef3e8] to-[#f6f4ee] p-6 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-6">
         <div className="max-w-sm">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-[#24382e]">
@@ -781,7 +781,7 @@ function SessionNotes({ notes }) {
 
 function Tile({ id, bg, title, icon, value, unit, children, href, external, arrowLabel }) {
   return (
-    <section id={id} className={`relative flex min-h-[230px] scroll-mt-6 flex-col overflow-hidden rounded-[28px] p-5 text-white ${bg}`}>
+    <section id={id} className={`relative flex min-h-[230px] scroll-mt-20 lg:scroll-mt-6 flex-col overflow-hidden rounded-[28px] p-5 text-white ${bg}`}>
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">{title}</h3>
         <span className="opacity-80">{icon}</span>
@@ -1109,6 +1109,78 @@ function Rail() {
   );
 }
 
+/** Phones and tablets: the Rail is hidden, so the sections sit in a sticky, swipeable chip bar. */
+function MobileNav() {
+  const [active, setActive] = useState(NAV[0].href);
+  const barRef = useRef(null);
+
+  // Highlight the section being read: the last one whose top has passed just under the bar.
+  // Sections sit side by side on wider screens, so order by position on the page, not by NAV.
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const tops = NAV.filter((n) => n.href)
+        .map((n) => ({ href: n.href, top: document.querySelector(n.href)?.getBoundingClientRect().top }))
+        .filter((s) => s.top !== undefined)
+        .sort((a, b) => a.top - b.top);
+      if (!tops.length) return;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const passed = tops.filter((s) => s.top <= 120);
+      setActive((atBottom ? tops : passed).at(-1)?.href || tops[0].href);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+
+  // Keep the active chip visible in the bar.
+  useEffect(() => {
+    barRef.current
+      ?.querySelector(`[data-href="${active}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [active]);
+
+  const chip = "flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition";
+  return (
+    <nav
+      aria-label="Dashboard sections"
+      className="sticky top-0 z-30 -mx-4 mb-5 border-b border-[#24382e]/[0.06] bg-[#fbfaf7]/95 backdrop-blur sm:-mx-6 lg:hidden"
+    >
+      <div ref={barRef} className="flex gap-2 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden">
+        {NAV.map((n) =>
+          n.action === "companion" ? (
+            <button key={n.label} type="button" onClick={openCompanion} className={`${chip} bg-[#ece9fb] text-[#4b4396]`}>
+              {n.icon("h-4 w-4")}
+              {n.label}
+            </button>
+          ) : (
+            <a
+              key={n.href}
+              href={n.href}
+              data-href={n.href}
+              onClick={() => setActive(n.href)}
+              aria-current={active === n.href ? "location" : undefined}
+              className={`${chip} ${active === n.href ? "bg-[#24382e] text-white" : "bg-[#24382e]/[0.06] text-[#24382e]"}`}
+            >
+              {n.icon("h-4 w-4")}
+              {n.label}
+            </a>
+          )
+        )}
+      </div>
+    </nav>
+  );
+}
+
 function DashboardContent() {
   const { data: session } = useSession();
   const router = useRouter();
@@ -1240,6 +1312,8 @@ function DashboardContent() {
               Sign out
             </button>
           </div>
+
+          {data && <MobileNav />}
 
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
