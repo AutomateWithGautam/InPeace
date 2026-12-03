@@ -202,6 +202,96 @@ function SkeletonCard() {
 
 const STEPS = ["Your answers", "Choose a therapist", "Confirm & pay"];
 
+// Plans that include sessions with a therapist (Community Care has none).
+const THERAPY_PLANS = config.stripe.plans.filter((p) => p.name === "Starter Care" || p.name === "Advanced Care");
+
+const priceLabel = (p) => `₹${p.price.toLocaleString("en-IN")}${p.isSubscription ? " / month" : " one-time"}`;
+
+/** The current plan, with an in-place switch between the therapy plans (no new questionnaire). */
+function PlanCard({ plan, onChange }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay: 0.08 }}
+      className="self-start lg:w-[340px] lg:self-auto"
+    >
+      <div className="flex items-center gap-4 rounded-[24px] bg-[#24382e] py-4 pl-5 pr-4 text-white">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/60">Your plan</p>
+          <p className={`${display.className} text-lg leading-tight`}>{plan.name}</p>
+          <p className="text-[13px] text-white/75">{priceLabel(plan)}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="rounded-full bg-white/10 px-3.5 py-2 text-[12.5px] font-medium text-white transition hover:bg-white/20"
+        >
+          {open ? "Done" : "Change"}
+        </button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div className="mt-2 space-y-2 rounded-[24px] bg-white p-2 ring-1 ring-[#24382e]/10" role="radiogroup" aria-label="Choose a plan">
+              {THERAPY_PLANS.map((p) => {
+                const active = p.name === plan.name;
+                const sessions = p.features?.[0]?.name;
+                return (
+                  <button
+                    key={p.priceId}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => {
+                      onChange(p);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-start gap-3 rounded-[18px] px-4 py-3 text-left transition ${
+                      active ? "bg-[#e7efe0]" : "hover:bg-[#f6f4ee]"
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                        active ? "border-[#24382e] bg-[#24382e] text-white" : "border-[#24382e]/25"
+                      }`}
+                      aria-hidden
+                    >
+                      {active && <Check className="h-2.5 w-2.5" />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="text-sm font-semibold text-[#1f2d27]">{p.name}</span>
+                        <span className="text-[13px] text-[#5f6f68]">{priceLabel(p)}</span>
+                      </span>
+                      {sessions && <span className="mt-0.5 block text-[12.5px] leading-snug text-[#5f6f68]">{sessions}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+              <p className="px-4 pb-2 pt-1 text-[12px] text-[#5f6f68]">
+                Just want the community?{" "}
+                <Link href="/#pricing" className="font-semibold text-[#24382e] underline-offset-2 hover:underline">
+                  See Community Care
+                </Link>
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
 export default function TherapistSelection() {
   const router = useRouter();
   const [therapists, setTherapists] = useState([]);
@@ -216,10 +306,11 @@ export default function TherapistSelection() {
   useEffect(() => {
     try {
       const priceId = sessionStorage.getItem("selectedPriceId");
-      const p = config.stripe.plans.find((x) => x.priceId === priceId);
-      setPlanName(p?.name || "Starter Care");
+      const p = THERAPY_PLANS.find((x) => x.priceId === priceId) || THERAPY_PLANS[0];
+      sessionStorage.setItem("selectedPriceId", p.priceId);
+      setPlanName(p.name);
     } catch {
-      setPlanName("Starter Care");
+      setPlanName(THERAPY_PLANS[0].name);
     }
     setPrefs(readPrefs());
   }, []);
@@ -264,6 +355,15 @@ export default function TherapistSelection() {
   const bestId = ranked[0]?.reasons.length ? ranked[0].t._id || ranked[0].t.id : null;
   const plan = config.stripe.plans.find((p) => p.name === planName);
   const hasPrefs = prefs.concerns.length > 0 || prefs.language;
+
+  const choosePlan = (p) => {
+    try {
+      sessionStorage.setItem("selectedPriceId", p.priceId);
+    } catch {
+      /* storage blocked: the choice still applies on this page */
+    }
+    setPlanName(p.name);
+  };
 
   const go = (t, path) => {
     const id = t._id || t.id;
@@ -314,26 +414,7 @@ export default function TherapistSelection() {
               </p>
             </motion.div>
 
-            {plan && (
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.08 }}
-                className="flex items-center gap-4 self-start rounded-[24px] bg-[#24382e] py-4 pl-5 pr-4 text-white lg:self-auto"
-              >
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-white/60">Your plan</p>
-                  <p className={`${display.className} text-lg leading-tight`}>{plan.name}</p>
-                  <p className="text-[13px] text-white/75">
-                    ₹{plan.price.toLocaleString("en-IN")}
-                    {plan.isSubscription ? " / month" : " one-time"}
-                  </p>
-                </div>
-                <Link href="/#pricing" className="rounded-full bg-white/10 px-3.5 py-2 text-[12.5px] font-medium text-white transition hover:bg-white/20">
-                  Change
-                </Link>
-              </motion.div>
-            )}
+            {plan && <PlanCard plan={plan} onChange={choosePlan} />}
           </div>
 
           {/* Filters */}

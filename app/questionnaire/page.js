@@ -114,12 +114,6 @@ const buildQuestions = () => {
         type: "textarea",
       },
       {
-        id: "communicationPreference",
-        question: "How do you prefer to communicate?",
-        type: "radio",
-        options: ["Video", "Audio", "Chat"],
-      },
-      {
         id: "language",
         question: "Which language do you prefer?",
         type: "select",
@@ -177,12 +171,6 @@ const buildQuestions = () => {
           "This information helps us match you with the right therapist. We do not provide medical advice or diagnosis.",
       },
       {
-        id: "communicationPreference",
-        question: "How do you prefer to communicate with a therapist?",
-        type: "radio",
-        options: ["Video Calls", "Phone Calls", "Messaging", "No preference"],
-      },
-      {
         id: "availability",
         question: "When would you prefer to have your sessions?",
         type: "checkbox",
@@ -219,7 +207,7 @@ const buildQuestions = () => {
   };
 };
 
-function OrderSummary({ plan, answers, onConfirm, onBack, loading }) {
+function OrderSummary({ plan, answers, onConfirm, onBack, loading, error }) {
   const currency = plan?.currency ?? "INR";
 
   return (
@@ -304,6 +292,12 @@ function OrderSummary({ plan, answers, onConfirm, onBack, loading }) {
         ))}
       </div>
 
+      {error && (
+        <p className="mb-4 rounded-2xl border border-red-200/60 bg-red-50 px-4 py-3 text-[13px] text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+
       {/* Actions */}
       <div className="flex flex-col gap-3 sm:flex-row">
         <button
@@ -359,6 +353,7 @@ export default function Questionnaire() {
   const [step, setStep] = useState(0);
   const [planName, setPlanName] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
   const [phoneCode, setPhoneCode] = useState("+91");
   const [phoneError, setPhoneError] = useState("");
   const [showSummary, setShowSummary] = useState(false);
@@ -398,6 +393,7 @@ export default function Questionnaire() {
     }
 
     setLoading(true);
+    setCheckoutError("");
     try {
       const { email, phone, ...questionnaireAnswers } = answers;
       const priceId = sessionStorage.getItem("selectedPriceId");
@@ -415,7 +411,8 @@ export default function Questionnaire() {
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "We couldn't start the payment. Please try again.");
 
       if (data.type === "subscription") {
         const cashfreeEnv =
@@ -432,6 +429,7 @@ export default function Questionnaire() {
       }
     } catch (error) {
       console.error("Payment error:", error);
+      setCheckoutError(error.message || "We couldn't start the payment. Please try again.");
       setLoading(false);
     }
   };
@@ -582,6 +580,7 @@ export default function Questionnaire() {
                 onConfirm={handleCheckout}
                 onBack={handleBack}
                 loading={loading}
+                error={checkoutError}
               />
             ) : (
               <motion.div

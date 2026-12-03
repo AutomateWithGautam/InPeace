@@ -9,7 +9,7 @@ import { load } from "@cashfreepayments/cashfree-js";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import config from "@/config";
-import { bookingHeaders, saveBookingToken, getBookingToken } from "@/lib/bookingToken";
+import { saveBookingToken, getBookingToken } from "@/lib/bookingToken";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
@@ -21,7 +21,6 @@ export default function ConfirmBooking() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [planName, setPlanName] = useState("");
-  const [pendingBookingId, setPendingBookingId] = useState(null);
 
   useEffect(() => {
     const therapistId = sessionStorage.getItem("selectedTherapistId");
@@ -48,30 +47,6 @@ export default function ConfirmBooking() {
     })();
   }, [router]);
 
-  useEffect(() => {
-    if (!pendingBookingId) return;
-
-    const checkBookingOnReturn = async () => {
-      if (document.visibilityState !== "visible") return;
-      try {
-        const res = await fetch(`/api/bookings/${pendingBookingId}`, { headers: bookingHeaders(pendingBookingId) });
-        if (!res.ok) return;
-        const data = await res.json();
-
-        if (data.paymentStatus === "paid") {
-          router.push(`/booking-success?bookingId=${pendingBookingId}`);
-        } else if (data.paymentStatus === "failed" || data.status === "cancelled") {
-          router.push(`/payment-failed?bookingId=${pendingBookingId}&plan=${encodeURIComponent(planName || "")}&reason=declined`);
-        } else {
-          router.push(`/payment-failed?bookingId=${pendingBookingId}&plan=${encodeURIComponent(planName || "")}&reason=default`);
-        }
-      } catch { /* ignore */ }
-    };
-
-    document.addEventListener("visibilitychange", checkBookingOnReturn);
-    return () => document.removeEventListener("visibilitychange", checkBookingOnReturn);
-  }, [pendingBookingId, planName, router]);
-
   const plan = config.stripe.plans.find((p) => p.name === planName);
   const isStarter = planName === "Starter Care";
   const initial = (therapist?.firstName?.charAt(0) || "T").toUpperCase();
@@ -91,8 +66,11 @@ export default function ConfirmBooking() {
       } catch { /* ignore */ }
 
       const { email, phone, ...questionnaireAnswers } = answers;
-      const phoneCode = sessionStorage.getItem("phoneCode") || "+91";
-      const fullPhone = `${phoneCode}${phone || ""}`;
+      // Members coming from the dashboard already have the country code in their saved
+      // phone (phoneCode is ""), so only add a code when the number doesn't start with "+".
+      const phoneCode = sessionStorage.getItem("phoneCode") ?? "+91";
+      const rawPhone = String(phone || "").replace(/[^\d+]/g, "");
+      const fullPhone = rawPhone.startsWith("+") ? rawPhone : `${phoneCode}${rawPhone}`;
 
       if (!email) {
         setError("Missing email. Please complete the intake form first.");
@@ -140,24 +118,25 @@ export default function ConfirmBooking() {
         }),
       });
 
+      const data = await checkoutRes.json().catch(() => ({}));
       if (!checkoutRes.ok) {
-        throw new Error("Failed to create checkout");
+        // Show the server's reason instead of a generic message.
+        throw new Error(data.error || "We couldn't start the payment. Please try again.");
       }
 
-      const data = await checkoutRes.json();
-
       if (data.type === "subscription") {
-        setPendingBookingId(bookingId);
         const cashfreeEnv =
           process.env.NEXT_PUBLIC_CASHFREE_ENVIRONMENT === "PRODUCTION"
             ? "production"
             : "sandbox";
         const cashfree = await load({ mode: cashfreeEnv });
+        // Same window: a window opened after an await is blocked as a pop-up on most phones.
+        // Cashfree returns to /api/cashfree/subscription-callback, which redirects to
+        // booking-success or payment-failed.
         await cashfree.subscriptionsCheckout({
           subsSessionId: data.subscriptionSessionId,
-          redirectTarget: "_blank",
+          redirectTarget: "_self",
         });
-        setSubmitting(false);
       } else if (data.url) {
         window.location.href = data.url;
       }
