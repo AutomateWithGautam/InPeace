@@ -17,7 +17,7 @@ import User from "@/models/User";
 // Reject events older than this so a captured webhook can't be replayed later.
 const MAX_EVENT_AGE_MS = 10 * 60 * 1000;
 // A renewal only resets the month's sessions if the last reset was at least this long ago
-// (the first charge lands ~2 days after signup and must not wipe month 1).
+// (so a charge that arrives soon after signup or a retry never wipes the current month).
 const MIN_RESET_GAP_MS = 20 * 24 * 60 * 60 * 1000;
 
 function verifyWebhookSignature(rawBody, timestamp, receivedSignature) {
@@ -48,6 +48,14 @@ const subIdOf = (data) =>
 const STOPPED = new Set([
   "CANCELLED", "CUSTOMER_CANCELLED", "EXPIRED", "COMPLETED", "ON_HOLD", "PAUSED", "CUSTOMER_PAUSED", "LINK_EXPIRED",
 ]);
+
+/** Month 1 kept at authorisation (authorization_amount_refund false), or null. */
+function upfrontFrom(auth) {
+  if (!auth || auth.authorization_amount_refund !== false) return null;
+  if (auth.authorization_status && auth.authorization_status !== "ACTIVE") return null;
+  const amount = Number(auth.authorization_amount);
+  return Number.isFinite(amount) && amount >= 10 ? amount : null;
+}
 
 export async function POST(req) {
   try {
@@ -112,7 +120,9 @@ export async function POST(req) {
         data?.subscription?.subscription_status;
 
       if (status === "ACTIVE") {
-        await activateSubscription(user, subscriptionId, planName);
+        await activateSubscription(user, subscriptionId, planName, {
+          upfrontAmount: upfrontFrom(data?.authorization_details || data?.subscription_details?.authorization_details),
+        });
       } else if (!isLive) {
         if (STOPPED.has(status)) {
           if (user.pendingSubscriptionId === subscriptionId) {
@@ -133,20 +143,24 @@ export async function POST(req) {
       return NextResponse.json({ received: true });
     }
 
-    if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
+    const authSucceeded = type === "SUBSCRIPTION_AUTH_STATUS" && data?.payment_status === "SUCCESS";
+    if (type === "SUBSCRIPTION_PAYMENT_SUCCESS" || authSucceeded) {
       const payment = data?.payment || data;
       const amount = Number(payment?.payment_amount ?? data?.payment_amount);
-      // The mandate authorisation (₹1, refunded) is not a charge: no earning, no refill.
-      const isAuth =
-        payment?.payment_type === "AUTH" || data?.payment_type === "AUTH" || (Number.isFinite(amount) && amount < 10);
-      const { booking, ignored } = await activateSubscription(user, subscriptionId, planName);
+      const authPayment = authSucceeded || payment?.payment_type === "AUTH" || data?.payment_type === "AUTH";
+      // Month 1, paid at authorisation (create-checkout keeps the authorisation amount).
+      const upfrontAmount = authPayment && Number.isFinite(amount) && amount >= 10 ? amount : null;
+      // An older checkout's ₹1 authorisation (refunded) is not a charge: no earning, no refill.
+      const isAuth = (authPayment && !upfrontAmount) || (Number.isFinite(amount) && amount < 10);
+      const { booking, ignored } = await activateSubscription(user, subscriptionId, planName, { upfrontAmount });
       if (ignored) {
         // A charge on a cancelled or replaced plan: money arrived but there's no plan to
         // credit. Logged so it can be refunded by hand.
         if (!isAuth) console.error("PAYMENT NEEDS REVIEW: charge on inactive subscription", subscriptionId, amount);
         return NextResponse.json({ received: true });
       }
-      if (isAuth) return NextResponse.json({ received: true });
+      // The upfront month is recorded by activateSubscription; recurring charges below.
+      if (isAuth || upfrontAmount) return NextResponse.json({ received: true });
 
       await User.updateOne({ _id: user._id }, { $set: { lastChargedAt: new Date() } });
 

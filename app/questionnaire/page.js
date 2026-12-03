@@ -356,7 +356,7 @@ function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signed
         </motion.button>
       </div>
 
-      {plan?.name === "Community Care" && <PaymentTerms className="mt-4" />}
+      {plan?.name === "Community Care" && <PaymentTerms className="mt-4" monthly />}
       <p className="mt-4 text-center text-[11px] text-[#5c6e6a]/50">
         Powered by Cashfree &middot; PCI DSS compliant
       </p>

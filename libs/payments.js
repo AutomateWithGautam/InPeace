@@ -196,9 +196,11 @@ function subscriptionPlan(user, id, booking, planName) {
  * Cashfree reports the subscription ACTIVE (mandate authorised), or a charge on it succeeded.
  * Binds it to the user, grants community access if the plan includes it, and marks the
  * booking this subscription was created for as paid.
+ * `upfrontAmount`: the first month paid at authorisation (see create-checkout). When it covers
+ * the plan's price, all of month 1 unlocks at once and the therapist's share is recorded.
  * Returns { booking, plan, firstActivation }.
  */
-export async function activateSubscription(user, subId, planName) {
+export async function activateSubscription(user, subId, planName, { upfrontAmount } = {}) {
   const id = String(subId);
   const isLive = user.subscriptionId === id;
   const isPending = user.pendingSubscriptionId === id;
@@ -261,6 +263,9 @@ export async function activateSubscription(user, subId, planName) {
   }
   user.subscriptionStatus = "ACTIVE";
   user.accessEndsAt = undefined;
+  // Month 1 was paid at authorisation. Older checkouts only authorised ₹1 (refunded).
+  const upfront = plan && Number(upfrontAmount) >= plan.price ? Number(upfrontAmount) : null;
+  if (upfront) user.lastChargedAt = new Date();
   if (plan) {
     user.planName = plan.name;
     user.subscriptionPlanName = plan.name;
@@ -278,8 +283,10 @@ export async function activateSubscription(user, subId, planName) {
           status: "paid",
           paymentStatus: "paid",
           sessionsResetAt: new Date(),
-          // Only ₹1 has been authorised so far: unlock the rest after the first real charge.
-          ...(booking.planType === "advanced" && { sessionsTotal: 1, awaitingFirstCharge: true }),
+          // Paid upfront: the whole month. An older ₹1-authorisation checkout: one session
+          // now, the rest after its first real charge.
+          ...(booking.planType === "advanced" &&
+            (upfront ? { sessionsTotal: 3 } : { sessionsTotal: 1, awaitingFirstCharge: true })),
         },
       },
       { new: true }
@@ -300,7 +307,20 @@ export async function activateSubscription(user, subId, planName) {
         { new: true }
       );
     }
-  } else if (includesCommunity(plan) && !user.onboardingEmailSent) {
+  }
+  if (booking && upfront) {
+    // The "active" event can arrive before the payment event that carries the amount.
+    if (booking.awaitingFirstCharge) {
+      booking = await Booking.findByIdAndUpdate(
+        booking._id,
+        { $set: { sessionsTotal: 3 }, $unset: { awaitingFirstCharge: 1 } },
+        { new: true }
+      );
+    }
+    // One fixed key: the status, auth and payment events all describe the same payment.
+    await recordEarning({ key: `sub:${id}:upfront`, booking, amount: upfront });
+  }
+  if (!booking && includesCommunity(plan) && !user.onboardingEmailSent) {
     try {
       await sendOnboardingEmail(user.email, displayName(user));
       user.onboardingEmailSent = true;

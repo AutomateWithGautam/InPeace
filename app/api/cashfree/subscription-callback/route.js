@@ -67,7 +67,12 @@ export async function POST(req) {
     const planName = subscription.plan_details?.plan_name || subscription.plan_name || "";
 
     if (status === "ACTIVE") {
-      const { plan, ignored } = await activateSubscription(user, subId, planName);
+      // Month 1 is paid at authorisation when the amount was kept (see create-checkout).
+      const auth = subscription.authorization_details;
+      const kept = auth?.authorization_amount_refund === false && (!auth.authorization_status || auth.authorization_status === "ACTIVE");
+      const { plan, ignored } = await activateSubscription(user, subId, planName, {
+        upfrontAmount: kept ? Number(auth.authorization_amount) : null,
+      });
       // A replaced or cancelled checkout: it was stopped, not turned on.
       if (ignored) return redirect("/subscription-success?status=error");
       if (bookingId) return redirect(`/booking-success?bookingId=${bookingId}`);

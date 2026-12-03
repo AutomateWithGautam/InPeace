@@ -350,7 +350,7 @@ export default function ConfirmBooking() {
                   )}
                 </motion.button>
                 )}
-                {!me?.blocked?.[planName] && <PaymentTerms className="mt-4" />}
+                {!me?.blocked?.[planName] && <PaymentTerms className="mt-4" monthly={planName === "Advanced Care"} />}
               </div>
 
               {/* Trust strip */}

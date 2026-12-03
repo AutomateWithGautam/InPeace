@@ -38,6 +38,16 @@ function validateInput(body) {
   return null;
 }
 
+/** Same day next month(s); a day that doesn't exist (31 Jan + 1) rolls to the month's last day. */
+function addMonths(date, n) {
+  const d = new Date(date);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d;
+}
+
 export async function POST(req) {
   const body = (await req.json().catch(() => null)) ?? {};
 
@@ -161,21 +171,20 @@ export async function POST(req) {
             plan_intervals: 1,
             plan_interval_type: plan.subscriptionInterval || "MONTH",
           },
+          // Month 1 is paid upfront: the authorisation charges the full monthly price and
+          // keeps it (authorization_amount_refund: false). Recurring charges start a month later.
           authorization_details: {
-            authorization_amount: 1,
-            authorization_amount_refund: true,
+            authorization_amount: plan.price,
+            authorization_amount_refund: false,
             payment_methods: ["upi", "card"],
           },
           subscription_meta: {
             return_url: `${process.env.NEXTAUTH_URL}/api/cashfree/subscription-callback?sub_id=${subscriptionId}${bookingId ? `&bookingId=${bookingId}` : ""}`,
             notification_channel: ["EMAIL"],
           },
-          subscription_expiry_time: new Date(
-            Date.now() + 365 * 24 * 60 * 60 * 1000
-          ).toISOString(),
-          subscription_first_charge_time: new Date(
-            Date.now() + 2 * 24 * 60 * 60 * 1000
-          ).toISOString(),
+          // Upfront month + 12 monthly charges.
+          subscription_expiry_time: addMonths(new Date(), 13).toISOString(),
+          subscription_first_charge_time: addMonths(new Date(), 1).toISOString(),
         },
         {
           headers: {
