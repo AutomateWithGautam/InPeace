@@ -39,7 +39,7 @@ function validateInput(body) {
 }
 
 export async function POST(req) {
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
 
   // Signed-in members always pay as themselves: their account email wins over
   // whatever the form sent, so a plan can't land on a different account by mistake.

@@ -15,7 +15,7 @@ export async function PUT(req) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const parsed = parseCertificate(body.dataUrl);
   if (parsed.error) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const fileName = String(body.fileName || "certificate").replace(/[^\w.\- ]/g, "").slice(0, 200) || "certificate";

@@ -15,7 +15,7 @@ export async function POST(req, { params }) {
   const { id } = await params;
   if (!mongoose.Types.ObjectId.isValid(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const action = body.action;
   const note = String(body.note || "").trim().slice(0, 1000);
 

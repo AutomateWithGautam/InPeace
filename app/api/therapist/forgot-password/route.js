@@ -12,7 +12,7 @@ const RESEND_GAP_MS = 2 * 60 * 1000;
 
 export async function POST(req) {
   try {
-    const { email } = await req.json().catch(() => ({}));
+    const { email } = (await req.json().catch(() => null)) ?? {};
     if (!email || typeof email !== "string") {
       return NextResponse.json({ error: "Email is required." }, { status: 400 });
     }

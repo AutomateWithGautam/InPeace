@@ -72,7 +72,7 @@ export async function PATCH(req, { params }) {
     const { error, booking } = await loadAuthorized(req, id);
     if (error) return error;
 
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) ?? {};
     if (body.status !== "session_booked") {
       return NextResponse.json({ error: "Unsupported update" }, { status: 400 });
     }

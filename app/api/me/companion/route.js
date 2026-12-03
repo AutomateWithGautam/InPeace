@@ -31,8 +31,40 @@ function anthropic() {
   return client;
 }
 
+/**
+ * Takes one message from the member's allowance, atomically (two tabs can't both use the
+ * last one). Returns an undo function, or null when the limit is already reached.
+ */
+async function reserveMessage(chatId, access) {
+  const { limit } = access;
+  if (access.period === "total") {
+    const ok = await CompanionChat.updateOne(
+      { _id: chatId, $or: [{ trialUsed: { $lt: limit } }, { trialUsed: { $exists: false } }] },
+      { $inc: { trialUsed: 1 } }
+    );
+    return ok.modifiedCount ? () => CompanionChat.updateOne({ _id: chatId }, { $inc: { trialUsed: -1 } }) : null;
+  }
+  const today = dayKey();
+  if (limit < 1) return null;
+  // First message of a new day resets the counter; otherwise count up to the limit.
+  const fresh = await CompanionChat.updateOne(
+    { _id: chatId, usageDay: { $ne: today } },
+    { $set: { usageDay: today, usageCount: 1 } }
+  );
+  const ok = fresh.modifiedCount
+    ? fresh
+    : await CompanionChat.updateOne(
+        { _id: chatId, usageDay: today, usageCount: { $lt: limit } },
+        { $inc: { usageCount: 1 } }
+      );
+  return ok.modifiedCount
+    ? () => CompanionChat.updateOne({ _id: chatId, usageDay: today }, { $inc: { usageCount: -1 } })
+    : null;
+}
+
 function publicState(access, chat) {
   return {
+    available: Boolean(process.env.ANTHROPIC_API_KEY),
     access: {
       tier: access.tier,
       label: access.label,
@@ -69,7 +101,7 @@ export async function GET() {
 export async function PATCH(req) {
   const userId = await getClientUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const $set = {};
   if (body.consent === true) $set.consentAt = new Date();
   if (typeof body.useTherapistNotes === "boolean") $set.useTherapistNotes = body.useTherapistNotes;
@@ -103,39 +135,26 @@ export async function POST(req) {
   const userId = await getClientUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const text = typeof body.message === "string" ? body.message.trim().slice(0, MAX_MESSAGE_CHARS) : "";
   if (!text) return NextResponse.json({ error: "Write a message first." }, { status: 400 });
 
   try {
     await connectMongo();
     const access = await companionTier(userId);
-    let chat = await CompanionChat.findOne({ user: userId });
+    let chat = await CompanionChat.findOne({ user: userId }).lean();
     if (!chat?.consentAt) {
       return NextResponse.json({ error: "Please agree to the companion terms first." }, { status: 403 });
-    }
-
-    const usage = usageFor(access, chat);
-    if (usage.remaining <= 0) {
-      return NextResponse.json(
-        {
-          error:
-            access.period === "total"
-              ? "You've used your free messages. Choose a plan to keep talking."
-              : "You've reached today's message limit. It resets at midnight.",
-          limitReached: true,
-          ...publicState(access, chat.toObject()),
-        },
-        { status: 429 }
-      );
     }
 
     const userMsg = { role: "user", content: text, crisis: looksLikeCrisis(text), at: new Date() };
     let replyText;
     let replyCrisis = false;
+    let undoReservation = null;
 
     if (userMsg.crisis) {
-      // Clear risk: give crisis support immediately, without depending on the model.
+      // Clear risk: give crisis support immediately, without depending on the model, and
+      // even when the message limit is reached. It doesn't count towards the limit.
       replyText = crisisReply(access.therapistName);
       replyCrisis = true;
     } else {
@@ -143,56 +162,72 @@ export async function POST(req) {
         return NextResponse.json({ error: "The companion isn't switched on yet. Please try again later." }, { status: 503 });
       }
 
-      const today = dayKey();
-      const week = lastNDays(7);
-      const [checkins, habits] = await Promise.all([
-        MoodCheckin.find({ user: userId, day: { $gte: week[0] } }).select("day mood sleep energy tags").sort({ day: 1 }).lean(),
-        Habit.find({ user: userId, archived: false }).lean(),
-      ]);
-      const context = buildContext({
-        firstName: access.firstName,
-        therapistName: access.therapistName,
-        checkins,
-        habits: habits.map((h) => serializeHabit(h, today)),
-        homework: access.therapistContext && chat.useTherapistNotes ? access.latestHomework : null,
-      });
-
-      const history = chat.messages.slice(-HISTORY_FOR_MODEL).map((m) => ({ role: m.role, content: m.content }));
-      // The API needs the first message to be from the user.
-      while (history.length && history[0].role !== "user") history.shift();
-
-      const response = await anthropic().beta.messages.create({
-        model: MODEL,
-        max_tokens: 2000,
-        output_config: { effort: "low" },
-        // If the model declines, the API retries on a fallback model in the same call.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        system: [
-          { type: "text", text: COMPANION_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
-          { type: "text", text: context },
-        ],
-        messages: [...history, { role: "user", content: text }],
-      });
-
-      if (response.stop_reason === "refusal") {
-        replyText =
-          "I'm not able to help with that one, but I'm here for anything else on your mind. If something feels urgent, Tele-MANAS (14416) is free and open 24×7.";
-      } else {
-        replyText = response.content
-          .filter((b) => b.type === "text")
-          .map((b) => b.text)
-          .join("\n")
-          .trim();
+      undoReservation = await reserveMessage(chat._id, access);
+      if (!undoReservation) {
+        const fresh = await CompanionChat.findById(chat._id).lean();
+        return NextResponse.json(
+          {
+            error:
+              access.period === "total"
+                ? "You've used your free messages. Choose a plan to keep talking."
+                : "You've reached today's message limit. It resets at midnight.",
+            limitReached: true,
+            ...publicState(access, fresh),
+          },
+          { status: 429 }
+        );
       }
-      if (!replyText) replyText = "Sorry, I lost my words for a second. Could you say that again?";
-    }
 
-    const today = dayKey();
-    const inc =
-      access.period === "total"
-        ? { trialUsed: (chat.trialUsed || 0) + 1 }
-        : { usageDay: today, usageCount: (chat.usageDay === today ? chat.usageCount || 0 : 0) + 1 };
+      try {
+        const today = dayKey();
+        const week = lastNDays(7);
+        const [checkins, habits] = await Promise.all([
+          MoodCheckin.find({ user: userId, day: { $gte: week[0] } }).select("day mood sleep energy tags").sort({ day: 1 }).lean(),
+          Habit.find({ user: userId, archived: false }).lean(),
+        ]);
+        const context = buildContext({
+          firstName: access.firstName,
+          therapistName: access.therapistName,
+          checkins,
+          habits: habits.map((h) => serializeHabit(h, today)),
+          homework: access.therapistContext && chat.useTherapistNotes ? access.latestHomework : null,
+        });
+
+        const history = chat.messages.slice(-HISTORY_FOR_MODEL).map((m) => ({ role: m.role, content: m.content }));
+        // The API needs the first message to be from the user.
+        while (history.length && history[0].role !== "user") history.shift();
+
+        const response = await anthropic().beta.messages.create({
+          model: MODEL,
+          max_tokens: 2000,
+          output_config: { effort: "low" },
+          // If the model declines, the API retries on a fallback model in the same call.
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          system: [
+            { type: "text", text: COMPANION_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
+            { type: "text", text: context },
+          ],
+          messages: [...history, { role: "user", content: text }],
+        });
+
+        if (response.stop_reason === "refusal") {
+          replyText =
+            "I'm not able to help with that one, but I'm here for anything else on your mind. If something feels urgent, Tele-MANAS (14416) is free and open 24×7.";
+        } else {
+          replyText = response.content
+            .filter((b) => b.type === "text")
+            .map((b) => b.text)
+            .join("\n")
+            .trim();
+        }
+        if (!replyText) replyText = "Sorry, I lost my words for a second. Could you say that again?";
+      } catch (error) {
+        // No reply, so the message doesn't count.
+        await undoReservation().catch(() => {});
+        throw error;
+      }
+    }
 
     chat = await CompanionChat.findOneAndUpdate(
       { _id: chat._id },
@@ -203,7 +238,6 @@ export async function POST(req) {
             $slice: -400,
           },
         },
-        $set: inc,
       },
       { new: true }
     ).lean();

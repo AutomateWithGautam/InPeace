@@ -26,7 +26,7 @@ export async function POST(req) {
   const userId = await getClientUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   let doc;
   if (body.program) {
     const p = PROGRAMS[body.program];

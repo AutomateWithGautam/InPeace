@@ -8,7 +8,7 @@ import { addDays, serializeHabit } from "@/lib/habits";
 
 export const dynamic = "force-dynamic";
 
-// { action: "toggle", day? } (today or yesterday), { action: "restart" }, { action: "archive" }
+// { action: "done" | "undo" | "toggle", day? } (today or yesterday), { action: "restart" }, { action: "archive" }
 export async function PATCH(req, { params }) {
   const { id } = await params;
   const userId = await getClientUserId();
@@ -17,7 +17,7 @@ export async function PATCH(req, { params }) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await req.json().catch(() => null)) ?? {};
   const today = dayKey();
 
   try {
@@ -25,9 +25,22 @@ export async function PATCH(req, { params }) {
     const habit = await Habit.findOne({ _id: id, user: userId, archived: false });
     if (!habit) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+    // Only today or yesterday can be ticked, so a late-night tick still counts.
+    const day = body.day === addDays(today, -1) ? body.day : today;
+    if (body.action === "done" || body.action === "undo") {
+      // Explicit and idempotent: a double tap or a retried request can't flip it back.
+      const done = body.action === "done";
+      const updated = await Habit.findOneAndUpdate(
+        { _id: habit._id },
+        done
+          ? { $addToSet: { completions: day }, ...(day < habit.startDay && { $set: { startDay: day } }) }
+          : { $pull: { completions: day } },
+        { new: true }
+      ).lean();
+      return NextResponse.json({ habit: serializeHabit(updated, today) });
+    }
+
     if (body.action === "toggle") {
-      // Only today or yesterday can be ticked, so a late-night tick still counts.
-      const day = body.day === addDays(today, -1) ? body.day : today;
       if (habit.completions.includes(day)) {
         habit.completions = habit.completions.filter((d) => d !== day);
       } else {
