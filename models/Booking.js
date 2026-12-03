@@ -38,6 +38,11 @@ const bookingSchema = mongoose.Schema(
       type: Number,
       default: 1,
     },
+    // Advanced Care: the mandate is authorised for ₹1 and the first ₹4000 charge comes
+    // ~2 days later. Until then only 1 of the 3 sessions is unlocked.
+    awaitingFirstCharge: {
+      type: Boolean,
+    },
     sessionsUsed: {
       type: Number,
       default: 0,

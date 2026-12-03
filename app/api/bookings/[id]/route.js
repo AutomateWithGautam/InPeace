@@ -10,7 +10,7 @@ import { canAccessBooking } from "@/libs/bookingAccess";
 
 // Fields a client page may read. Never includes the user's contact details or the token hash.
 const PUBLIC_FIELDS =
-  "therapist planName planType status sessionsTotal sessionsUsed paymentStatus calendlyEventUrl amount currency createdAt accessEndsAt";
+  "therapist planName planType status sessionsTotal sessionsUsed paymentStatus calendlyEventUrl amount currency createdAt accessEndsAt awaitingFirstCharge";
 
 const THERAPIST_FIELDS =
   "firstName lastName photo calendly specialties therapyTypes clientFocus language availability yearsOfExperience bio";

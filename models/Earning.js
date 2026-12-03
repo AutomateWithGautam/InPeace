@@ -19,7 +19,10 @@ const earningSchema = mongoose.Schema(
     platformFee: { type: Number, required: true, min: 0 },
     therapistAmount: { type: Number, required: true, min: 0 },
     receivedAt: { type: Date, default: Date.now },
-    status: { type: String, enum: ["due", "paid_out"], default: "due", index: true },
+    // "reversed": the client was refunded before payout, so nothing is owed.
+    status: { type: String, enum: ["due", "paid_out", "reversed"], default: "due", index: true },
+    refundedAmount: { type: Number, min: 0 },
+    reversedAt: { type: Date },
     paidOutAt: { type: Date },
     // Bank/UPI transfer reference noted by the admin when paying out.
     payoutReference: { type: String, trim: true, maxlength: 120 },

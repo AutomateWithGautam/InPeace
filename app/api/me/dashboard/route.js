@@ -12,7 +12,7 @@ import CompanionChat from "@/models/CompanionChat";
 import { companionTier, usageFor } from "@/libs/companionAccess";
 import { serializeHabit } from "@/lib/habits";
 import { kindNoteForDay, promptForDay } from "@/lib/dailyRitual";
-import { expireAccessIfDue } from "@/libs/payments";
+import { expireAccessIfDue, retryReplacedCancels } from "@/libs/payments";
 import { lastNDays } from "@/lib/moodDay";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export async function GET() {
     // eslint-disable-next-line prefer-const
     let [user, bookings, moods, rituals, habits, companionAccess, companionChat] = await Promise.all([
       User.findById(userId)
-        .select("name email phone planName subscriptionId subscriptionStatus hasAccess accessEndsAt shareCheckinsWithTherapist")
+        .select("name email phone planName subscriptionPlanName subscriptionId subscriptionStatus hasAccess accessEndsAt shareCheckinsWithTherapist subscriptionsToCancel")
         .lean(),
       Booking.find({ user: userId, paymentStatus: "paid" })
         .sort({ createdAt: -1 })
@@ -61,6 +61,9 @@ export async function GET() {
 
     // A cancelled plan stays on until its paid period ends; switch it off once that's passed.
     // Rare, so re-read only what it changes instead of doing this check before every load.
+    // A replaced plan whose cancel failed at upgrade time: try again (rare).
+    if (user.subscriptionsToCancel?.length) await retryReplacedCancels(user).catch(() => {});
+
     if (await expireAccessIfDue(user)) {
       user = { ...user, hasAccess: false, accessEndsAt: undefined };
       companionAccess = await companionTier(userId);
@@ -109,7 +112,7 @@ export async function GET() {
       subscription:
         user.subscriptionId && (user.subscriptionStatus === "ACTIVE" || user.accessEndsAt)
           ? {
-              planName: user.planName || null,
+              planName: user.subscriptionPlanName || user.planName || null,
               canCancel: user.subscriptionStatus === "ACTIVE",
               accessEndsAt: user.subscriptionStatus === "ACTIVE" ? null : user.accessEndsAt || null,
             }
@@ -136,6 +139,8 @@ export async function GET() {
             sessionsTotal: activeBooking.sessionsTotal || 0,
             sessionsUsed: activeBooking.sessionsUsed || 0,
             isSubscription: activeBooking.planType === "advanced",
+            // Advanced Care before its first monthly charge: 1 of 3 sessions unlocked.
+            awaitingFirstCharge: Boolean(activeBooking.awaitingFirstCharge),
           }
         : null,
       sessionsCompleted: bookings.reduce((n, b) => n + (b.sessionsUsed || 0), 0),

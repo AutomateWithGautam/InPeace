@@ -84,22 +84,26 @@ async function notifyBookingPaid(booking, user) {
 
 /**
  * A one-time order (Starter Care) was paid. `order` is Cashfree's order object.
- * Idempotent: safe to call from both the return page and the webhook.
+ * Idempotent and race-safe: the return page and the webhook often arrive together,
+ * so the pending -> paid switch is atomic and only the call that makes it sends emails.
  */
 export async function markOrderPaid(order) {
   const orderId = String(order.order_id);
-  const booking = await Booking.findOne({ orderId });
-  if (!booking || booking.paymentStatus === "paid") return booking;
+  const existing = await Booking.findOne({ orderId });
+  if (!existing || existing.paymentStatus === "paid") return existing;
 
   // The amount charged must match what the booking was priced at.
-  if (Number(order.order_amount) !== Number(booking.amount)) {
-    console.error("Order amount mismatch", orderId, order.order_amount, booking.amount);
-    return booking;
+  if (Number(order.order_amount) !== Number(existing.amount)) {
+    console.error("PAYMENT NEEDS REVIEW: order amount mismatch", orderId, order.order_amount, existing.amount);
+    return existing;
   }
 
-  booking.status = "paid";
-  booking.paymentStatus = "paid";
-  await booking.save();
+  const booking = await Booking.findOneAndUpdate(
+    { _id: existing._id, paymentStatus: { $ne: "paid" } },
+    { $set: { status: "paid", paymentStatus: "paid" } },
+    { new: true }
+  );
+  if (!booking) return Booking.findById(existing._id); // the other caller got there first
 
   await recordEarning({ key: `order:${orderId}`, booking, amount: order.order_amount });
 
@@ -116,24 +120,55 @@ export async function markOrderPaid(order) {
 }
 
 export async function markOrderFailed(orderId) {
-  const booking = await Booking.findOne({ orderId: String(orderId) });
-  if (booking && booking.paymentStatus === "pending") {
-    booking.paymentStatus = "failed";
-    booking.status = "cancelled";
-    await booking.save();
-  }
-  return booking;
+  return Booking.findOneAndUpdate(
+    { orderId: String(orderId), paymentStatus: "pending" },
+    { $set: { paymentStatus: "failed", status: "cancelled" } },
+    { new: true }
+  );
 }
 
 /**
- * Cashfree reports the subscription ACTIVE (mandate authorised).
- * Binds it to the user, grants community access if the plan includes it, and
- * marks the matching booking paid (only a booking this subscription was created for).
+ * A refund went through at Cashfree for a one-time order. If the therapist's share
+ * hasn't been paid out yet it's reversed, so it's never paid out for returned money.
+ */
+export async function markOrderRefunded(orderId, refundAmount) {
+  const key = `order:${String(orderId)}`;
+  const earning = await Earning.findOne({ key });
+  if (!earning) return null;
+  const refunded = round2((earning.refundedAmount || 0) + Number(refundAmount || 0));
+  const full = refunded >= earning.grossAmount;
+  if (earning.status === "due" && full) {
+    earning.status = "reversed";
+    earning.reversedAt = new Date();
+  } else if (earning.status === "paid_out" || !full) {
+    // Already paid to the therapist, or a partial refund: needs a manual adjustment.
+    console.error("PAYOUT NEEDS REVIEW: refund on", key, "status", earning.status, "refunded", refunded, "of", earning.grossAmount);
+  }
+  earning.refundedAmount = refunded;
+  await earning.save();
+  return earning;
+}
+
+/** Plan of subscription `id` for this user, from wherever it was recorded. */
+function subscriptionPlan(user, id, booking, planName) {
+  return planByName(
+    booking?.planName ||
+      planName ||
+      (user.pendingSubscriptionId === id ? user.pendingPlanName : null) ||
+      (user.subscriptionId === id ? user.subscriptionPlanName : null)
+  );
+}
+
+/**
+ * Cashfree reports the subscription ACTIVE (mandate authorised), or a charge on it succeeded.
+ * Binds it to the user, grants community access if the plan includes it, and marks the
+ * booking this subscription was created for as paid.
+ * Returns { booking, plan, firstActivation }.
  */
 export async function activateSubscription(user, subId, planName) {
   const id = String(subId);
-  const booking = await Booking.findOne({ orderId: id, user: user._id });
-  const plan = planByName(booking?.planName || planName);
+  let booking = await Booking.findOne({ orderId: id, user: user._id });
+  const plan = subscriptionPlan(user, id, booking, planName);
 
   // Upgrading (Community Care -> Advanced Care): stop the old monthly charge so the
   // member never pays for two plans. Its later "cancelled" webhook is ignored by
@@ -143,26 +178,59 @@ export async function activateSubscription(user, subId, planName) {
     try {
       await cancelSubscription(previous);
     } catch (e) {
-      // Not fatal for the new plan, but someone must cancel it by hand in Cashfree.
-      console.error("Could not cancel replaced subscription", previous, e.status || "", e.message);
+      // Retried by retryReplacedCancels() so the member isn't billed for both plans.
+      console.error("Could not cancel replaced subscription (will retry)", previous, e.status || "", e.message);
+      user.subscriptionsToCancel = [...new Set([...(user.subscriptionsToCancel || []), previous])];
     }
   }
 
   user.subscriptionId = id;
-  if (user.pendingSubscriptionId === id) user.pendingSubscriptionId = undefined;
+  if (user.pendingSubscriptionId === id) {
+    user.pendingSubscriptionId = undefined;
+    user.pendingPlanName = undefined;
+  }
   user.subscriptionStatus = "ACTIVE";
   user.accessEndsAt = undefined;
-  if (plan) user.planName = plan.name;
+  if (plan) {
+    user.planName = plan.name;
+    user.subscriptionPlanName = plan.name;
+  }
   if (includesCommunity(plan)) user.hasAccess = true;
   await user.save();
 
-  if (booking && booking.paymentStatus !== "paid") {
-    booking.status = "paid";
-    booking.paymentStatus = "paid";
-    booking.sessionsResetAt = new Date();
-    await booking.save();
-    await notifyBookingPaid(booking, user);
-  } else if (!booking && includesCommunity(plan) && !user.onboardingEmailSent) {
+  let firstActivation = false;
+  if (booking) {
+    // First activation: pending -> paid, atomically (callback and webhook race).
+    const activated = await Booking.findOneAndUpdate(
+      { _id: booking._id, paymentStatus: "pending" },
+      {
+        $set: {
+          status: "paid",
+          paymentStatus: "paid",
+          sessionsResetAt: new Date(),
+          // Only ₹1 has been authorised so far: unlock the rest after the first real charge.
+          ...(booking.planType === "advanced" && { sessionsTotal: 1, awaitingFirstCharge: true }),
+        },
+      },
+      { new: true }
+    );
+    if (activated) {
+      booking = activated;
+      firstActivation = true;
+      await notifyBookingPaid(booking, user);
+    } else if (booking.paymentStatus === "failed" || booking.status === "cancelled") {
+      // A failed renewal recovered on retry: reopen the booking. sessionsResetAt is left
+      // alone so the renewal logic still refills this month's sessions.
+      booking = await Booking.findByIdAndUpdate(
+        booking._id,
+        {
+          $set: { paymentStatus: "paid", status: (booking.sessionsUsed || 0) > 0 ? "session_booked" : "paid" },
+          $unset: { accessEndsAt: 1 },
+        },
+        { new: true }
+      );
+    }
+  } else if (includesCommunity(plan) && !user.onboardingEmailSent) {
     try {
       await sendOnboardingEmail(user.email, displayName(user));
       user.onboardingEmailSent = true;
@@ -171,7 +239,7 @@ export async function activateSubscription(user, subId, planName) {
       console.error("Onboarding email failed:", e.message);
     }
   }
-  return { booking, plan };
+  return { booking, plan, firstActivation };
 }
 
 /**
@@ -208,4 +276,24 @@ export async function expireAccessIfDue(user) {
     );
   }
   return true;
+}
+
+/** Retries cancelling replaced subscriptions whose first cancel failed. */
+export async function retryReplacedCancels(user) {
+  const ids = user?.subscriptionsToCancel || [];
+  if (!ids.length) return;
+  const left = [];
+  for (const id of ids) {
+    try {
+      await cancelSubscription(id);
+    } catch (e) {
+      // Already cancelled/expired at Cashfree is fine; anything else is retried next time.
+      if (!/cancel|expire|inactive|not.*active/i.test(e.message || "")) left.push(id);
+      console.error("Retry cancel of replaced subscription", id, e.status || "", e.message);
+    }
+  }
+  await User.updateOne(
+    { _id: user._id },
+    left.length ? { $set: { subscriptionsToCancel: left } } : { $unset: { subscriptionsToCancel: 1 } }
+  );
 }

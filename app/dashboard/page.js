@@ -655,6 +655,12 @@ function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
         )}
       </div>
 
+      {plan?.awaitingFirstCharge && (
+        <p className="mt-3 rounded-2xl bg-[#f6f4ee] px-4 py-2.5 text-[12.5px] leading-snug text-[#5f6f68]">
+          Your other 2 sessions this month unlock once your first monthly payment goes through, usually within 2 days.
+        </p>
+      )}
+
       <div className="mt-4 rounded-2xl border border-dashed border-[#9cb88a] p-4">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#24382e]/70">
           {latestNote?.homework ? "Your step for this week" : "Before your next session"}

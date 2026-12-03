@@ -21,6 +21,10 @@ const userSchema = mongoose.Schema(
     image: {
       type: String,
     },
+    // Set by the NextAuth adapter when the member opens a magic sign-in link.
+    emailVerified: {
+      type: Date,
+    },
     questionnaireAnswers: {
       type: mongoose.Schema.Types.Mixed,
     },
@@ -38,6 +42,24 @@ const userSchema = mongoose.Schema(
     },
     subscriptionStatus: {
       type: String,
+    },
+    // Plan of the live / pending subscription. Kept apart from planName (which a Starter
+    // purchase changes) so a renewal that recovers after a failed charge restores the right plan.
+    subscriptionPlanName: {
+      type: String,
+    },
+    pendingPlanName: {
+      type: String,
+    },
+    // Last successful monthly charge: the paid-through date if Cashfree can't give one.
+    lastChargedAt: {
+      type: Date,
+    },
+    // Replaced subscriptions whose cancel at Cashfree failed; retried later so the
+    // member is never billed for two plans.
+    subscriptionsToCancel: {
+      type: [String],
+      default: undefined,
     },
     // Set when the member cancels: paid features stay on until this date, then switch off.
     accessEndsAt: {

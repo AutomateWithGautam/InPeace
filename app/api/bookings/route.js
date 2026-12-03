@@ -9,6 +9,7 @@ import { planByPriceId, isTherapyPlan } from "@/libs/payments";
 import { normalizePhone, isValidPhone } from "@/lib/phone";
 import { getClientUserId } from "@/libs/requireClient";
 import { activeSubscriptionPlan, planBlockedReason } from "@/libs/planRules";
+import { isEstablishedAccount, SIGN_IN_REQUIRED } from "@/libs/accountCheck";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -57,9 +58,12 @@ export async function POST(req) {
       return NextResponse.json({ error: "This therapist isn't available" }, { status: 404 });
     }
 
-    // Unauthenticated endpoint: create the user if new, but never overwrite an
-    // existing user's details (only fill in what's missing).
+    // Guests: a new email gets a new account; an existing member's email needs them to
+    // sign in first (see libs/accountCheck.js). Never overwrite an existing user's details.
     let user = sessionUser || (await User.findOne({ email }));
+    if (!sessionUser && (await isEstablishedAccount(user))) {
+      return NextResponse.json(SIGN_IN_REQUIRED, { status: 409 });
+    }
     if (!user) {
       user = await User.create({ email, phone, questionnaireAnswers, hasAccess: false });
     } else {
@@ -73,7 +77,7 @@ export async function POST(req) {
     const blocked = planBlockedReason(await activeSubscriptionPlan(user), plan.name);
     if (blocked) {
       return NextResponse.json(
-        { error: sessionUser ? blocked : `${blocked.replace("You're", "This email is")} Sign in to see your plan.`, code: "PLAN_ACTIVE" },
+        { error: blocked, code: "PLAN_ACTIVE" },
         { status: 409 }
       );
     }

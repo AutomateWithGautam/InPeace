@@ -8,6 +8,7 @@ import { planByPriceId, isTherapyPlan } from "@/libs/payments";
 import { normalizePhone, isValidPhone } from "@/lib/phone";
 import { getClientUserId } from "@/libs/requireClient";
 import { activeSubscriptionPlan, planBlockedReason } from "@/libs/planRules";
+import { isEstablishedAccount, SIGN_IN_REQUIRED } from "@/libs/accountCheck";
 
 function validateInput(body) {
   const { priceId, userInfo } = body;
@@ -96,6 +97,11 @@ export async function POST(req) {
     // Unauthenticated: create new users, but never modify an existing user here.
     // Plan and subscription fields are written only once payment is confirmed.
     let user = sessionUser || (await User.findOne({ email }));
+    // Guests can't start a payment on an existing member's account. A therapy booking was
+    // already checked when it was created (its token proves this browser made it).
+    if (!sessionUser && !booking && (await isEstablishedAccount(user))) {
+      return NextResponse.json(SIGN_IN_REQUIRED, { status: 409 });
+    }
     if (!user) {
       user = await User.create({ email, phone, questionnaireAnswers, hasAccess: false });
     }
@@ -104,7 +110,7 @@ export async function POST(req) {
     const blocked = planBlockedReason(await activeSubscriptionPlan(user), plan.name);
     if (blocked) {
       return NextResponse.json(
-        { error: sessionUser ? blocked : `${blocked.replace("You're", "This email is")} Sign in to see your plan.`, code: "PLAN_ACTIVE" },
+        { error: blocked, code: "PLAN_ACTIVE" },
         { status: 409 }
       );
     }
@@ -180,7 +186,7 @@ export async function POST(req) {
       );
 
       // Bound to the user as their live subscription only once it's ACTIVE.
-      await User.updateOne({ _id: user._id }, { $set: { pendingSubscriptionId: subscriptionId } });
+      await User.updateOne({ _id: user._id }, { $set: { pendingSubscriptionId: subscriptionId, pendingPlanName: plan.name } });
 
       if (bookingId) {
         await Booking.findByIdAndUpdate(bookingId, {

@@ -13,6 +13,8 @@ import { saveBookingToken, getBookingToken } from "@/lib/bookingToken";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 import { useMyPlans } from "@/lib/useMyPlans";
 import PlanAlreadyActive from "@/components/PlanAlreadyActive";
+import SignInToContinue from "@/components/SignInToContinue";
+import { restoreCheckout } from "@/lib/resumeCheckout";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
 
@@ -24,8 +26,10 @@ export default function ConfirmBooking() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [planName, setPlanName] = useState("");
+  const [signInNeeded, setSignInNeeded] = useState(null); // { email, message }
 
   useEffect(() => {
+    restoreCheckout();
     const therapistId = sessionStorage.getItem("selectedTherapistId");
     const priceId = sessionStorage.getItem("selectedPriceId");
     const p = config.stripe.plans.find((pl) => pl.priceId === priceId);
@@ -57,6 +61,7 @@ export default function ConfirmBooking() {
   const handleProceed = async () => {
     setSubmitting(true);
     setError("");
+    setSignInNeeded(null);
 
     try {
       const therapistId = sessionStorage.getItem("selectedTherapistId");
@@ -104,7 +109,12 @@ export default function ConfirmBooking() {
       });
 
       if (!bookingRes.ok) {
-        const err = await bookingRes.json();
+        const err = await bookingRes.json().catch(() => ({}));
+        if (err.code === "SIGN_IN_REQUIRED") {
+          setSignInNeeded({ email, message: err.error });
+          setSubmitting(false);
+          return;
+        }
         throw new Error(err.error || "Failed to create booking");
       }
 
@@ -282,6 +292,12 @@ export default function ConfirmBooking() {
                         )}
                               </div>
                     </div>
+                  </div>
+                )}
+
+                {signInNeeded && (
+                  <div className="mt-4">
+                    <SignInToContinue email={signInNeeded.email} message={signInNeeded.message} returnTo="/confirm-booking" />
                   </div>
                 )}
 
