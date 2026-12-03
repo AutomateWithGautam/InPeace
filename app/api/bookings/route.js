@@ -6,6 +6,7 @@ import Booking from "@/models/Booking";
 import Therapist from "@/models/Therapist";
 import { createBookingToken } from "@/libs/bookingAccess";
 import { planByPriceId, isTherapyPlan } from "@/libs/payments";
+import { normalizePhone, isValidPhone } from "@/lib/phone";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,8 +29,9 @@ export async function POST(req) {
     }
 
     const email = String(userEmail).toLowerCase().trim();
-    const phone = String(userPhone).trim();
-    if (!EMAIL_RE.test(email) || phone.replace(/\D/g, "").length < 8) {
+    // Same rule as checkout, so a booking is never created for a number payment will reject.
+    const phone = normalizePhone(userPhone);
+    if (!EMAIL_RE.test(email) || !isValidPhone(phone)) {
       return NextResponse.json({ error: "Please enter a valid email and phone number" }, { status: 400 });
     }
 

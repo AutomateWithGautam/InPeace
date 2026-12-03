@@ -30,12 +30,18 @@ export async function DELETE() {
     }
 
     // Paid-through date = the next scheduled charge (read before cancelling).
+    // If Cashfree can't tell us, stop here rather than cancel and cut off a month
+    // the member has already paid for.
     let accessEndsAt = null;
     try {
       const sub = await fetchSubscription(subId);
       accessEndsAt = parseCashfreeDate(sub?.next_schedule_date);
     } catch (e) {
       console.error("Cancel: fetch subscription failed:", e.message);
+      return NextResponse.json(
+        { error: "We couldn't reach the payment provider. Nothing was changed. Please try again in a minute." },
+        { status: 502 }
+      );
     }
     const now = new Date();
     const maxEnd = new Date(now.getTime() + 35 * 24 * 60 * 60 * 1000);

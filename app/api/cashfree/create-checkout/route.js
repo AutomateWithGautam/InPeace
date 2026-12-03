@@ -5,6 +5,7 @@ import User from "@/models/User";
 import Booking from "@/models/Booking";
 import { canAccessBooking } from "@/libs/bookingAccess";
 import { planByPriceId, isTherapyPlan } from "@/libs/payments";
+import { normalizePhone, isValidPhone } from "@/lib/phone";
 
 function validateInput(body) {
   const { priceId, userInfo } = body;
@@ -27,9 +28,8 @@ function validateInput(body) {
     return "Invalid email format";
   }
 
-  const phoneRegex = /^\+?\d{7,15}$/;
-  if (!phoneRegex.test(userInfo.phone)) {
-    return "Invalid phone format";
+  if (!isValidPhone(normalizePhone(userInfo.phone))) {
+    return "Please check your phone number: it should be 7–15 digits.";
   }
 
   return null;
@@ -46,7 +46,7 @@ export async function POST(req) {
   try {
     const { priceId, userInfo, questionnaireAnswers, bookingId, bookingToken } = body;
     const email = String(userInfo.email).toLowerCase().trim();
-    const phone = String(userInfo.phone);
+    const phone = normalizePhone(userInfo.phone);
 
     await connectMongo();
 
@@ -68,10 +68,10 @@ export async function POST(req) {
         ? await Booking.findById(bookingId).select("+accessTokenHash user planName paymentStatus").lean()
         : null;
       if (!booking || !(await canAccessBooking(req, booking, bookingToken))) {
-        return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+        return NextResponse.json({ error: "This booking has expired. Please go back and choose your therapist again." }, { status: 404 });
       }
       if (booking.planName !== plan.name || booking.paymentStatus !== "pending") {
-        return NextResponse.json({ error: "This booking can't be paid again" }, { status: 409 });
+        return NextResponse.json({ error: "This booking was already used. Please go back and choose your therapist again." }, { status: 409 });
       }
     }
 
@@ -82,7 +82,7 @@ export async function POST(req) {
       user = await User.create({ email, phone, questionnaireAnswers, hasAccess: false });
     }
     if (booking && String(booking.user) !== String(user._id)) {
-      return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+      return NextResponse.json({ error: "This booking has expired. Please go back and choose your therapist again." }, { status: 404 });
     }
 
     const CASHFREE_ENVIRONMENT = process.env.CASHFREE_ENVIRONMENT || "TEST";
@@ -207,10 +207,16 @@ export async function POST(req) {
       url: cashfreeResponse.data.payment_link,
     });
   } catch (e) {
-    console.error("Checkout error:", e.message);
+    // Log what Cashfree actually said (status, code, message); never the request headers.
+    const cf = e.response?.data;
+    console.error("Checkout error:", e.response?.status || "", cf?.code || "", cf?.message || e.message);
     return NextResponse.json(
-      { error: "Failed to create checkout" },
-      { status: 500 }
+      {
+        error: cf
+          ? "The payment provider couldn't start this payment. Please try again in a minute, or contact support if it keeps happening."
+          : "We couldn't start the payment. Please try again.",
+      },
+      { status: e.response ? 502 : 500 }
     );
   }
 }

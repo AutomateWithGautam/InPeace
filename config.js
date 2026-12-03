@@ -46,8 +46,8 @@ const config = {
         description: "Perfect for quick talks with a therapist",
         // The price you want to display, the one user will be charged on Stripe.
         price: 1200,
-        // If you have an anchor price (i.e. $29) that you want to display crossed out, put it here. Otherwise, leave it empty
-        priceAnchor: 2000,
+        // priceAnchor (a crossed-out "was" price) is shown only if set. Only use a price this
+        // plan was actually sold at, or it reads as a fake discount.
         features: [
           {
             name: "1 private session (40 min) on Google Meet",
@@ -63,7 +63,6 @@ const config = {
         name: "Advanced Care",
         description: "Best for regular therapy sessions and deeper support",
         price: 4000,
-        priceAnchor: 5000,
         isSubscription: true,
         subscriptionInterval: "MONTH",
         features: [
