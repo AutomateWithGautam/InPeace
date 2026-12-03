@@ -3,10 +3,12 @@ import bcrypt from "bcryptjs";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 import { licenceType } from "@/lib/licenceTypes";
+import { EMAIL_RE, MIN_PASSWORD, normalizeCalendly, validateBio, validatePhoto } from "@/lib/therapistProfile";
+import { isRateLimited, clientIp } from "@/libs/rateLimit";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json().catch(() => null)) ?? {};
 
     const {
       firstName,
@@ -38,6 +40,18 @@ export async function POST(req) {
       );
     }
 
+    if (typeof email !== "string" || !EMAIL_RE.test(email.trim())) {
+      return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
+    }
+    if (typeof password !== "string" || password.length < MIN_PASSWORD || password.length > 200) {
+      return NextResponse.json({ error: `Password must be at least ${MIN_PASSWORD} characters` }, { status: 400 });
+    }
+    const cal = normalizeCalendly(calendly);
+    const pic = photo ? validatePhoto(photo) : { value: "" };
+    const about = validateBio(bio);
+    const invalid = cal.error || pic.error || about.error;
+    if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
+
     const type = licenceType(licenseType);
     if (!type) {
       return NextResponse.json({ error: "Choose your type of licence" }, { status: 400 });
@@ -63,6 +77,9 @@ export async function POST(req) {
     }
 
     await connectMongo();
+    if (await isRateLimited(`signup:${clientIp(req.headers)}`, 5, 60 * 60 * 1000)) {
+      return NextResponse.json({ error: "Too many sign-ups from this network. Please try again later." }, { status: 429 });
+    }
 
     const existing = await Therapist.findOne({ email: email.toLowerCase() });
     if (existing) {
@@ -75,9 +92,9 @@ export async function POST(req) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const therapist = await Therapist.create({
-      firstName,
-      lastName,
-      email,
+      firstName: String(firstName).trim().slice(0, 80),
+      lastName: String(lastName).trim().slice(0, 80),
+      email: email.trim().toLowerCase(),
       password: hashedPassword,
       phone,
       country,
@@ -92,9 +109,9 @@ export async function POST(req) {
       language: language || undefined,
       languageOther: languageOther || undefined,
       availability,
-      calendly: calendly || undefined,
-      bio: bio || undefined,
-      photo: typeof photo === "string" && photo.startsWith("data:image/") ? photo : undefined,
+      calendly: cal.value || undefined,
+      bio: about.value || undefined,
+      photo: pic.value || undefined,
     });
 
     return NextResponse.json(
@@ -102,6 +119,10 @@ export async function POST(req) {
       { status: 201 }
     );
   } catch (error) {
+    // Two sign-ups with the same email at once: the unique index catches the second.
+    if (error?.code === 11000) {
+      return NextResponse.json({ error: "A therapist with this email already exists" }, { status: 409 });
+    }
     console.error("Therapist registration error:", error);
     return NextResponse.json(
       { error: "Internal server error" },

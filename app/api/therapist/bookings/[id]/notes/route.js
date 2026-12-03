@@ -53,17 +53,25 @@ export async function POST(req, { params }) {
     if (Number.isNaN(sessionDate.getTime())) {
       return NextResponse.json({ error: "Invalid session date" }, { status: 400 });
     }
+    // A note is for a session that has happened: not in the future, not years back.
+    const DAY = 24 * 60 * 60 * 1000;
+    if (sessionDate.getTime() > Date.now() + DAY || sessionDate.getTime() < Date.now() - 365 * DAY) {
+      return NextResponse.json({ error: "Session date must be within the last year" }, { status: 400 });
+    }
   }
 
   try {
     await connectMongo();
 
-    const booking = await Booking.findById(id).select("therapist paymentStatus").lean();
+    const booking = await Booking.findById(id).select("therapist paymentStatus status").lean();
     if (!booking) {
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
     if (String(booking.therapist) !== String(therapistId)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (booking.status === "cancelled") {
+      return NextResponse.json({ error: "This client's plan has ended, so new notes can't be added." }, { status: 400 });
     }
     if (booking.paymentStatus !== "paid") {
       return NextResponse.json(

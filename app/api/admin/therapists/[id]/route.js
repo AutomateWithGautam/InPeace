@@ -21,13 +21,20 @@ export async function POST(req, { params }) {
 
   try {
     await connectMongo();
-    const therapist = await Therapist.findById(id).select("firstName email license licenseType status");
+    const therapist = await Therapist.findById(id).select("firstName email license licenseType status certificateUploadedAt");
     if (!therapist) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+    const wasApproved = therapist.status === "approved";
     if (action === "approve") {
       if (!therapist.licenseType || !therapist.license) {
         return NextResponse.json(
           { error: "This profile has no licence type/number yet. Reject with a note asking them to add it." },
+          { status: 400 }
+        );
+      }
+      if (!therapist.certificateUploadedAt) {
+        return NextResponse.json(
+          { error: "No certificate uploaded yet. Reject with a note asking them to upload it." },
           { status: 400 }
         );
       }
@@ -51,13 +58,16 @@ export async function POST(req, { params }) {
     await therapist.save();
     console.log(`Therapist ${id} ${therapist.status} by ${admin}`);
 
-    try {
-      await sendTherapistReviewEmail(therapist.email, therapist.firstName, {
-        approved: therapist.status === "approved",
-        note,
-      });
-    } catch (e) {
-      console.error("Review email failed:", e.message);
+    // Re-verifying an already-live therapist doesn't need another "you're approved" email.
+    if (!(wasApproved && therapist.status === "approved")) {
+      try {
+        await sendTherapistReviewEmail(therapist.email, therapist.firstName, {
+          approved: therapist.status === "approved",
+          note,
+        });
+      } catch (e) {
+        console.error("Review email failed:", e.message);
+      }
     }
 
     return NextResponse.json({ status: therapist.status });

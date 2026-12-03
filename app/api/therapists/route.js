@@ -18,7 +18,8 @@ export async function GET(req) {
 
     await connectMongo();
 
-    const filter = { status: "approved" };
+    // Only therapists members can actually schedule with (approved and with a booking link).
+    const filter = { status: "approved", calendly: { $nin: [null, ""] } };
     if (specialty) filter.specialties = specialty;
     if (language) filter.language = language;
 

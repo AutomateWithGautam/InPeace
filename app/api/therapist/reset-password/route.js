@@ -34,6 +34,8 @@ export async function POST(req) {
     therapist.password = await bcrypt.hash(password, 10);
     therapist.passwordResetHash = undefined;
     therapist.passwordResetExpires = undefined;
+    // Signs out every existing session (e.g. someone who had the old password).
+    therapist.passwordChangedAt = new Date();
     await therapist.save({ validateBeforeSave: false });
 
     return NextResponse.json({ ok: true });

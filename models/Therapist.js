@@ -27,6 +27,8 @@ const therapistSchema = mongoose.Schema(
     // Password reset: we store only a SHA-256 hash of the emailed token.
     passwordResetHash: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
+    // Sessions signed in before this are no longer accepted (set when the password is reset).
+    passwordChangedAt: { type: Date },
     phone: {
       type: String,
       trim: true,

@@ -26,8 +26,15 @@ export async function GET() {
       .populate({ path: "user", select: "name email shareCheckinsWithTherapist" })
       .lean();
 
-    // Members who opted in: a 14-day check-in summary (averages and tags only, never notes).
-    const sharing = [...new Set(bookings.filter((b) => b.user?.shareCheckinsWithTherapist).map((b) => String(b.user._id)))];
+    // Members who opted in and are still in care with this therapist: a 14-day check-in
+    // summary (averages and tags only, never notes). Ended plans don't share any more.
+    const sharing = [
+      ...new Set(
+        bookings
+          .filter((b) => b.status !== "cancelled" && b.user?.shareCheckinsWithTherapist)
+          .map((b) => String(b.user._id))
+      ),
+    ];
     const summaries = {};
     if (sharing.length) {
       const from = lastNDays(14)[0];
@@ -40,7 +47,8 @@ export async function GET() {
     return NextResponse.json({
       bookings: bookings.map((b) => ({
         ...serializeBooking(b),
-        checkins: b.user && summaries[String(b.user._id)] ? summaries[String(b.user._id)] : null,
+        checkins:
+          b.status !== "cancelled" && b.user && summaries[String(b.user._id)] ? summaries[String(b.user._id)] : null,
       })),
     });
   } catch (error) {

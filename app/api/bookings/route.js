@@ -53,7 +53,7 @@ export async function POST(req) {
 
     await connectMongo();
 
-    const therapist = await Therapist.exists({ _id: therapistId, status: "approved" });
+    const therapist = await Therapist.exists({ _id: therapistId, status: "approved", calendly: { $nin: [null, ""] } });
     if (!therapist) {
       return NextResponse.json({ error: "This therapist isn't available" }, { status: 404 });
     }

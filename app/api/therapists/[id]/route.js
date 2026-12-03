@@ -25,6 +25,7 @@ export async function GET(_req, { params }) {
     const therapist = await Therapist.findOne({
       _id: id,
       status: "approved",
+      calendly: { $nin: [null, ""] },
     })
       // Public endpoint: allowlist only what the listing/profile pages show. No contact
       // details and no scheduling link (that's only given to paying clients).

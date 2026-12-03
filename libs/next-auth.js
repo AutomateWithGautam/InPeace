@@ -8,6 +8,7 @@ import clientPromise from "@/libs/mongo";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 import { sendMagicLinkEmail } from "@/libs/emails";
+import { isRateLimited, clientIp } from "@/libs/rateLimit";
 
 const MAGIC_LINK_MAX_AGE_SECONDS = 60 * 60; // 1 hour
 
@@ -70,13 +71,20 @@ export const authOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
+        const email = String(credentials.email).trim().toLowerCase();
 
         await connectMongo();
-        const therapist = await Therapist.findOne({
-          email: credentials.email.toLowerCase(),
-        });
+        // Slow down password guessing: per account and per IP, over 15 minutes.
+        const window = 15 * 60 * 1000;
+        const [byEmail, byIp] = await Promise.all([
+          isRateLimited(`login:${email}`, 10, window),
+          isRateLimited(`login-ip:${clientIp(req?.headers)}`, 30, window),
+        ]);
+        if (byEmail || byIp) throw new Error("TooManyAttempts");
+
+        const therapist = await Therapist.findOne({ email });
         if (!therapist) return null;
 
         const valid = await bcrypt.compare(
@@ -118,6 +126,7 @@ export const authOptions = {
           token.role = "therapist";
           token.therapistStatus = therapist.status;
           token.hasAccess = false;
+          token.authAt = Date.now();
         }
         return token;
       }
@@ -126,6 +135,7 @@ export const authOptions = {
         token.email = user.email;
         token.hasAccess = user.hasAccess ?? false;
         if (user.role) token.role = user.role;
+        if (user.role === "therapist") token.authAt = Date.now();
         if (user.status) token.therapistStatus = user.status;
         if (user.name) token.name = user.name;
       }
@@ -139,6 +149,7 @@ export const authOptions = {
         hasAccess: token.hasAccess ?? false,
         role: token.role || "user",
         therapistStatus: token.therapistStatus || undefined,
+        authAt: token.authAt || undefined,
       };
       return session;
     },
