@@ -20,7 +20,16 @@ export async function getSignedInTherapist(select = "-password") {
   const user = session?.user;
   if (!user?.id || user.role !== "therapist" || !mongoose.Types.ObjectId.isValid(user.id)) return null;
   await connectMongo();
-  const therapist = await Therapist.findById(user.id).select(`${select} passwordChangedAt`);
+  // An exclusion list ("-password ...") already returns passwordChangedAt; an inclusion
+  // list needs it added. MongoDB rejects a projection that mixes the two.
+  const fields = /(^|\s)-/.test(select) ? select : `${select} passwordChangedAt`;
+  let therapist;
+  try {
+    therapist = await Therapist.findById(user.id).select(fields);
+  } catch (e) {
+    console.error("[getSignedInTherapist]", e.message);
+    return null;
+  }
   if (!therapist || !sessionStillValid(user, therapist)) return null;
   return therapist;
 }
