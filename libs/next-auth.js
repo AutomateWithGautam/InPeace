@@ -109,7 +109,12 @@ export const authOptions = {
     async signIn({ account, profile }) {
       if (account?.provider !== "google" && account?.provider !== "therapist-google") return true;
       // Only Google-verified addresses (prevents taking over someone's account by email).
-      if (!profile?.email || profile.email_verified !== true) return "/signin?error=GoogleEmailUnverified";
+      if (!profile?.email || profile.email_verified !== true) {
+        // Send therapists back to their own sign-in page, members to theirs.
+        return account.provider === "therapist-google"
+          ? "/therapist-signin?error=GoogleEmailUnverified"
+          : "/signin?error=GoogleEmailUnverified";
+      }
       if (account.provider === "therapist-google" && !(await findTherapistByEmail(profile.email))) {
         return "/therapist-signin?error=NoTherapistAccount";
       }
@@ -146,6 +151,8 @@ export const authOptions = {
         id: token.id,
         email: token.email,
         name: token.name || undefined,
+        // Google profile photo, for the avatar in the menu.
+        image: token.picture || undefined,
         hasAccess: token.hasAccess ?? false,
         role: token.role || "user",
         therapistStatus: token.therapistStatus || undefined,

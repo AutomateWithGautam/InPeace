@@ -362,7 +362,9 @@ export default function HabitsPanel({ habits, onHabitsChange }) {
   const best = habits.reduce((m, h) => Math.max(m, h.streak), 0);
   const current = habits.find((h) => h.id === openId) || null;
 
-  const update = (id, h) => onHabitsChange(h ? habits.map((x) => (x.id === id ? h : x)) : habits.filter((x) => x.id !== id));
+  // From the latest list, so two quick taps on different habits don't undo each other.
+  const update = (id, h) =>
+    onHabitsChange((prev) => (h ? prev.map((x) => (x.id === id ? h : x)) : prev.filter((x) => x.id !== id)));
 
   const open = (id) => {
     setError("");

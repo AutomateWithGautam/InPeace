@@ -191,6 +191,7 @@ export async function POST(req) {
       if (bookingId) {
         await Booking.findByIdAndUpdate(bookingId, {
           $set: { orderId: subscriptionId },
+          $addToSet: { subscriptionIds: subscriptionId },
         });
       }
 

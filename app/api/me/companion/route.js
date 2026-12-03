@@ -170,7 +170,7 @@ export async function POST(req) {
             error:
               access.period === "total"
                 ? "You've used your free messages. Choose a plan to keep talking."
-                : "You've reached today's message limit. It resets at midnight.",
+                : "You've reached today's message limit. It resets at midnight (India time).",
             limitReached: true,
             ...publicState(access, fresh),
           },

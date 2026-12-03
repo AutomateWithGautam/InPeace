@@ -741,16 +741,20 @@ export async function sendPaymentFailureEmail(to, name) {
   return send({ to, subject, html });
 }
 
-export async function sendTherapistReviewEmail(to, firstName, { approved, note }) {
+export async function sendTherapistReviewEmail(to, firstName, { approved, note, revoked = false }) {
   const send = await getSendEmail();
   if (!send) return;
   const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
   const dashboard = `${siteUrl}/therapist-signin`;
-  const title = approved ? "Your profile is approved" : "Your profile needs a change";
+  const title = approved ? "Your profile is approved" : revoked ? "Your profile is paused" : "Your profile needs a change";
   const body = approved
     ? `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we've verified your credentials and your profile is now live. Members can find and book you.</p>
        <p style="margin:0 0 20px;">Before your first booking, make sure your Calendly link (set to Google Meet) is added in your dashboard.</p>`
-    : `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, we couldn't verify your profile yet. Here's what we need:</p>
+    : `<p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, ${
+        revoked
+          ? "we've paused your profile, so members can't book you for now. Here's why:"
+          : "we couldn't verify your profile yet. Here's what we need:"
+      }</p>
        <p style="margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#f6f9f7;">${escapeHtml(note || "")}</p>
        <p style="margin:0 0 20px;">Update your details in your dashboard and we'll review it again.</p>`;
   const inner = `

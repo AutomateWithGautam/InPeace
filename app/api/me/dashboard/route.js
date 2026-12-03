@@ -143,7 +143,9 @@ export async function GET() {
             awaitingFirstCharge: Boolean(activeBooking.awaitingFirstCharge),
           }
         : null,
-      sessionsCompleted: bookings.reduce((n, b) => n + (b.sessionsUsed || 0), 0),
+      // Sessions booked across all plans so far (monthly resets don't lower it). Older
+      // bookings only have the current month's count.
+      sessionsCompleted: bookings.reduce((n, b) => n + Math.max(b.sessionsBookedTotal || 0, b.sessionsUsed || 0), 0),
       notes: notes.slice(0, 5),
       moods: {
         days,

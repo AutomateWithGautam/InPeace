@@ -50,7 +50,11 @@ export async function POST(req) {
     // Only the booking this subscription was created for, owned by this user.
     const booking =
       rawBookingId && mongoose.Types.ObjectId.isValid(rawBookingId)
-        ? await Booking.findOne({ _id: rawBookingId, orderId: subId, user: user._id })
+        ? await Booking.findOne({
+            _id: rawBookingId,
+            user: user._id,
+            $or: [{ orderId: subId }, { subscriptionIds: subId }],
+          })
         : null;
     const bookingId = booking ? String(booking._id) : null;
 

@@ -114,8 +114,16 @@ export async function POST(req) {
       if (status === "ACTIVE") {
         await activateSubscription(user, subscriptionId, planName);
       } else if (!isLive) {
-        if (user.pendingSubscriptionId === subscriptionId && STOPPED.has(status)) {
-          await User.updateOne({ _id: user._id }, { $unset: { pendingSubscriptionId: 1, pendingPlanName: 1 } });
+        if (STOPPED.has(status)) {
+          if (user.pendingSubscriptionId === subscriptionId) {
+            await User.updateOne({ _id: user._id }, { $unset: { pendingSubscriptionId: 1, pendingPlanName: 1 } });
+          }
+          // A declined or expired mandate: its booking (if this is still the checkout it's
+          // waiting on) is failed, so the member sees "try again" instead of waiting forever.
+          await Booking.updateOne(
+            { user: user._id, orderId: subscriptionId, paymentStatus: "pending" },
+            { $set: { paymentStatus: "failed", status: "cancelled" } }
+          );
         }
       } else {
         user.subscriptionStatus = status;

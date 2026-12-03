@@ -50,6 +50,16 @@ const bookingSchema = mongoose.Schema(
     orderId: {
       type: String,
     },
+    // Every subscription checkout started for this booking (a retry makes a new one), so a
+    // mandate the member approved earlier can still be matched when it activates.
+    // Lifetime count of sessions scheduled on this booking (sessionsUsed resets each month).
+    sessionsBookedTotal: {
+      type: Number,
+    },
+    subscriptionIds: {
+      type: [String],
+      default: undefined,
+    },
     paymentStatus: {
       type: String,
       enum: ["pending", "paid", "failed"],

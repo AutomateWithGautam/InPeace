@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectMongo from "@/libs/mongoose";
-import { requireApprovedTherapist } from "@/libs/requireTherapist";
+import { getSignedInTherapist } from "@/libs/requireTherapist";
 import Earning from "@/models/Earning";
 import config from "@/config";
 
@@ -9,9 +9,10 @@ export const dynamic = "force-dynamic";
 
 // The signed-in therapist's own payout ledger: what's owed, what's been paid out.
 export async function GET() {
-  const auth = await requireApprovedTherapist();
-  if (auth.response) return auth.response;
-  const therapistId = auth.id;
+  // Any signed-in therapist: money owed stays visible even if approval is later revoked.
+  const me = await getSignedInTherapist("_id");
+  if (!me) return NextResponse.json({ error: "Please sign in as a therapist." }, { status: 401 });
+  const therapistId = String(me._id);
 
   try {
     await connectMongo();

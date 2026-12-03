@@ -397,7 +397,7 @@ function ChatPanel({ firstName, onClose, onUsage, phone }) {
                     <Link href="/#pricing" className="font-semibold text-[#5b52b5] underline">See plans</Link>
                   </>
                 ) : (
-                  "You've reached today's limit. It resets at midnight. Your check-in and habits are still here for you."
+                  "You've reached today's limit. It resets at midnight (India time). Your check-in and habits are still here for you."
                 )}
               </div>
             )}
@@ -406,7 +406,9 @@ function ChatPanel({ firstName, onClose, onUsage, phone }) {
 
         {offline && (
           <p className="mx-4 mb-3 rounded-2xl bg-[#f6f4fc] px-4 py-2 text-sm text-[#3d3a5c]">
-            The companion is switched off for now. Your check-ins and habits still work as usual.
+            The companion is switched off for now. Your check-ins and habits still work as usual. If you&apos;re
+            struggling, call Tele-MANAS on <a href="tel:14416" className="font-semibold underline">14416</a> (free,
+            24×7).
           </p>
         )}
         {error && <p className="mx-4 mb-3 rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-800">{error}</p>}
@@ -435,14 +437,13 @@ function ChatPanel({ firstName, onClose, onUsage, phone }) {
                 }
               }}
               // Stays usable at the limit: messages about being unsafe always get crisis support.
-              disabled={offline}
-              placeholder={offline ? "The companion is switched off for now" : out ? "Limit reached. If you're struggling, write here." : "Type how you're feeling…"}
+              placeholder={offline ? "If you're struggling, you can still write here" : out ? "Limit reached. If you're struggling, write here." : "Type how you're feeling…"}
               aria-label="Message"
               className="min-h-[40px] flex-1 resize-none bg-transparent px-3 py-2 text-[15px] text-[#1f2d27] outline-none placeholder:text-[#5f6f68]/70"
             />
             <motion.button
               type="submit"
-              disabled={sending || !text.trim() || offline}
+              disabled={sending || !text.trim()}
               aria-label="Send"
               animate={{ scale: text.trim() ? 1 : 0.88, opacity: text.trim() ? 1 : 0.45 }}
               whileTap={{ scale: 0.9 }}

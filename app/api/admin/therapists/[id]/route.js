@@ -63,6 +63,7 @@ export async function POST(req, { params }) {
       try {
         await sendTherapistReviewEmail(therapist.email, therapist.firstName, {
           approved: therapist.status === "approved",
+          revoked: wasApproved && therapist.status === "rejected",
           note,
         });
       } catch (e) {

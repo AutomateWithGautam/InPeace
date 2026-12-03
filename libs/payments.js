@@ -56,9 +56,23 @@ export async function recordEarning({ key, booking, amount }) {
   }
 }
 
-export function findUserBySubscription(subId) {
+/**
+ * The member a Cashfree subscription belongs to. Our ids are `sub_<userId>_<time>`, so a
+ * checkout that a later retry replaced as "pending" is still found when the member approves
+ * it. Callers only pass ids that came from Cashfree (signed webhook, or re-checked status).
+ */
+export async function findUserBySubscription(subId) {
   const id = String(subId);
-  return User.findOne({ $or: [{ subscriptionId: id }, { pendingSubscriptionId: id }] });
+  const user = await User.findOne({ $or: [{ subscriptionId: id }, { pendingSubscriptionId: id }] });
+  if (user) return user;
+  const m = /^sub_([a-f0-9]{24})_\d+$/.exec(id);
+  return m ? User.findById(m[1]) : null;
+}
+
+/** The booking a subscription was started for, including one a retry re-pointed. */
+export function findSubscriptionBooking(subId, userId) {
+  const id = String(subId);
+  return Booking.findOne({ user: userId, $or: [{ orderId: id }, { subscriptionIds: id }] });
 }
 
 async function notifyBookingPaid(booking, user) {
@@ -167,7 +181,12 @@ function subscriptionPlan(user, id, booking, planName) {
  */
 export async function activateSubscription(user, subId, planName) {
   const id = String(subId);
-  let booking = await Booking.findOne({ orderId: id, user: user._id });
+  let booking = await findSubscriptionBooking(id, user._id);
+  // The subscription that actually went live is the one later events and cancels refer to.
+  if (booking && booking.orderId !== id) {
+    await Booking.updateOne({ _id: booking._id }, { $set: { orderId: id } });
+    booking.orderId = id;
+  }
   const plan = subscriptionPlan(user, id, booking, planName);
 
   // Upgrading (Community Care -> Advanced Care): stop the old monthly charge so the
