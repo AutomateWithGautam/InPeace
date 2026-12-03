@@ -8,6 +8,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { display } from "@/components/dashboard/ui";
 import config from "@/config";
+import { useMyPlans } from "@/lib/useMyPlans";
 
 // Questionnaire answers use everyday words; therapists list clinical specialties.
 // Each concern maps to words we look for in a therapist's specialties.
@@ -208,7 +209,7 @@ const THERAPY_PLANS = config.stripe.plans.filter((p) => p.name === "Starter Care
 const priceLabel = (p) => `₹${p.price.toLocaleString("en-IN")}${p.isSubscription ? " / month" : " one-time"}`;
 
 /** The current plan, with an in-place switch between the therapy plans (no new questionnaire). */
-function PlanCard({ plan, onChange }) {
+function PlanCard({ plan, onChange, me }) {
   const [open, setOpen] = useState(false);
   return (
     <motion.div
@@ -246,18 +247,21 @@ function PlanCard({ plan, onChange }) {
               {THERAPY_PLANS.map((p) => {
                 const active = p.name === plan.name;
                 const sessions = p.features?.[0]?.name;
+                const isCurrent = me?.currentPlan === p.name;
+                const blocked = Boolean(me?.blocked?.[p.name]);
                 return (
                   <button
                     key={p.priceId}
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    disabled={blocked}
                     onClick={() => {
                       onChange(p);
                       setOpen(false);
                     }}
                     className={`flex w-full items-start gap-3 rounded-[18px] px-4 py-3 text-left transition ${
-                      active ? "bg-[#e7efe0]" : "hover:bg-[#f6f4ee]"
+                      blocked ? "cursor-not-allowed opacity-60" : active ? "bg-[#e7efe0]" : "hover:bg-[#f6f4ee]"
                     }`}
                   >
                     <span
@@ -274,15 +278,36 @@ function PlanCard({ plan, onChange }) {
                         <span className="text-[13px] text-[#5f6f68]">{priceLabel(p)}</span>
                       </span>
                       {sessions && <span className="mt-0.5 block text-[12.5px] leading-snug text-[#5f6f68]">{sessions}</span>}
+                      {isCurrent && (
+                        <span className="mt-1 inline-block rounded-full bg-[#e7efe0] px-2 py-0.5 text-[11px] font-semibold text-[#24382e]">
+                          Your current plan
+                        </span>
+                      )}
+                      {me?.currentPlan === "Community Care" && p.name === "Advanced Care" && (
+                        <span className="mt-1 block text-[12px] leading-snug text-[#5f6f68]">
+                          Replaces your Community Care subscription, so you never pay for both.
+                        </span>
+                      )}
                     </span>
                   </button>
                 );
               })}
               <p className="px-4 pb-2 pt-1 text-[12px] text-[#5f6f68]">
-                Just want the community?{" "}
-                <Link href="/#pricing" className="font-semibold text-[#24382e] underline-offset-2 hover:underline">
-                  See Community Care
-                </Link>
+                {me?.currentPlan ? (
+                  <>
+                    Your plan and sessions are on{" "}
+                    <Link href="/dashboard" className="font-semibold text-[#24382e] underline-offset-2 hover:underline">
+                      your dashboard
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    Just want the community?{" "}
+                    <Link href="/#pricing" className="font-semibold text-[#24382e] underline-offset-2 hover:underline">
+                      See Community Care
+                    </Link>
+                  </>
+                )}
               </p>
             </div>
           </motion.div>
@@ -301,6 +326,7 @@ export default function TherapistSelection() {
   const [planName, setPlanName] = useState("");
   const [prefs, setPrefs] = useState({ language: "", concerns: [] });
   const [leaving, setLeaving] = useState(null);
+  const { me } = useMyPlans();
 
   // Read browser storage after mount so the server and first client render match.
   useEffect(() => {
@@ -365,6 +391,15 @@ export default function TherapistSelection() {
     setPlanName(p.name);
   };
 
+  // Already on Advanced Care: a second Advanced plan isn't possible, so offer a single extra session.
+  useEffect(() => {
+    if (planName && me?.blocked?.[planName]) {
+      const fallback = THERAPY_PLANS.find((p) => !me.blocked[p.name]);
+      if (fallback) choosePlan(fallback);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me, planName]);
+
   const go = (t, path) => {
     const id = t._id || t.id;
     try {
@@ -414,7 +449,25 @@ export default function TherapistSelection() {
               </p>
             </motion.div>
 
-            {plan && <PlanCard plan={plan} onChange={choosePlan} />}
+            {plan && (
+              <div className="flex flex-col gap-2 lg:w-[340px]">
+                <PlanCard plan={plan} onChange={choosePlan} me={me} />
+                {me && (
+                  <p className="truncate px-2 text-[12.5px] text-[#5f6f68]">
+                    Booking as <span className="font-semibold text-[#1f2d27]">{me.email}</span>
+                  </p>
+                )}
+                {me?.unscheduled && (
+                  <p className="rounded-2xl bg-[#fbf3df] px-4 py-2.5 text-[12.5px] leading-snug text-[#6b5320]">
+                    You still have {me.unscheduled.sessionsLeft === 1 ? "a session" : `${me.unscheduled.sessionsLeft} sessions`} to
+                    book.{" "}
+                    <Link href="/dashboard" className="font-semibold underline underline-offset-2">
+                      Pick a time
+                    </Link>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Filters */}

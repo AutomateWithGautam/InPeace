@@ -666,15 +666,14 @@ function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
       </div>
 
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
-        {left > 0 && therapist.calendly ? (
-          <a
-            href={therapist.calendly}
-            target="_blank"
-            rel="noopener noreferrer"
+        {left > 0 && therapist.calendly && plan?.bookingId ? (
+          // Scheduled through our page so the session is counted against the plan.
+          <Link
+            href={`/booking-success?bookingId=${plan.bookingId}&from=dashboard`}
             className="inline-flex items-center gap-2 rounded-full bg-[#24382e] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1a2a22]"
           >
-            Book next session {Icon.arrow()}
-          </a>
+            {plan.needsScheduling ? "Pick your session time" : "Book next session"} {Icon.arrow()}
+          </Link>
         ) : (
           <Link
             href="/#pricing"
@@ -688,6 +687,29 @@ function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
         </Link>
       </div>
     </Panel>
+  );
+}
+
+/** Paid, but no time picked yet: the most important thing on the dashboard until it's done. */
+function PickTimeCard({ therapist, plan }) {
+  if (!plan?.needsScheduling || !plan.bookingId) return null;
+  const first = therapist?.name?.split(" ")[0] || "your therapist";
+  return (
+    <div className="flex flex-col gap-4 rounded-[28px] bg-[#24382e] p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-7">
+      <div className="min-w-0">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#cfe0c3]">One step left</p>
+        <p className={`${display.className} mt-1 text-2xl leading-tight`}>Pick your session time</p>
+        <p className="mt-1 text-sm text-white/75">
+          Your {plan.planName} is paid. Choose a time with {first} and you&apos;ll get a Google Meet invite by email.
+        </p>
+      </div>
+      <Link
+        href={`/booking-success?bookingId=${plan.bookingId}&from=dashboard`}
+        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-[#24382e] transition hover:bg-[#e7efe0]"
+      >
+        Pick a time {Icon.arrow()}
+      </Link>
+    </div>
   );
 }
 
@@ -1214,6 +1236,7 @@ function DashboardContent() {
 
           {data && (
             <div className="mt-8 space-y-5">
+              <PickTimeCard therapist={data.therapist} plan={data.plan} />
               <div className="grid gap-5 lg:grid-cols-3">
                 <div className="space-y-5 lg:col-span-2">
                   <RitualCard todayMood={todayMood} ritual={data.ritual} onMoodSaved={onMoodSaved} onRitualSaved={onRitualSaved} />

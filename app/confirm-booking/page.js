@@ -11,11 +11,14 @@ import Footer from "@/components/Footer";
 import config from "@/config";
 import { saveBookingToken, getBookingToken } from "@/lib/bookingToken";
 import { formatPlanPrice } from "@/lib/formatCurrency";
+import { useMyPlans } from "@/lib/useMyPlans";
+import PlanAlreadyActive from "@/components/PlanAlreadyActive";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
 
 export default function ConfirmBooking() {
   const router = useRouter();
+  const { me } = useMyPlans();
   const [therapist, setTherapist] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -65,7 +68,10 @@ export default function ConfirmBooking() {
         answers = raw ? JSON.parse(raw) : {};
       } catch { /* ignore */ }
 
-      const { email, phone, ...questionnaireAnswers } = answers;
+      const { email: answeredEmail, phone: answeredPhone, ...questionnaireAnswers } = answers;
+      // Signed-in members always book as themselves (the server enforces this too).
+      const email = me?.email || answeredEmail;
+      const phone = answeredPhone || me?.phone;
       // Members coming from the dashboard already have the country code in their saved
       // phone (phoneCode is ""), so only add a code when the number doesn't start with "+".
       const phoneCode = sessionStorage.getItem("phoneCode") ?? "+91";
@@ -228,6 +234,25 @@ export default function ConfirmBooking() {
                   </div>
                 </div>
 
+                {me && (
+                  <p className="mt-4 flex items-center gap-2 rounded-xl bg-[#f2f5f1] px-3.5 py-2.5 text-[13px] text-[#3d4f4c]">
+                    <svg className="h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                    <span className="min-w-0 truncate">
+                      Booking as <span className="font-semibold">{me.email}</span>
+                    </span>
+                  </p>
+                )}
+                {me?.unscheduled && !me.blocked?.[planName] && (
+                  <p className="mt-3 rounded-xl border border-amber-200/70 bg-amber-50 px-3.5 py-2.5 text-[13px] leading-snug text-amber-900">
+                    You still have {me.unscheduled.sessionsLeft === 1 ? "a session" : `${me.unscheduled.sessionsLeft} sessions`} to
+                    book from your {me.unscheduled.planName} plan.{" "}
+                    <Link href="/dashboard" className="font-semibold underline underline-offset-2">
+                      Pick a time on your dashboard
+                    </Link>{" "}
+                    or continue to buy another.
+                  </p>
+                )}
+
                 {/* Plan details */}
                 {plan && (
                   <div className="mt-6 space-y-3">
@@ -255,12 +280,7 @@ export default function ConfirmBooking() {
                         {plan.isSubscription && (
                           <span className="ml-1 text-xs text-[#5c6e6a]/60">/month</span>
                         )}
-                        {plan.priceAnchor && (
-                          <span className="ml-2 text-sm text-[#5c6e6a]/40 line-through">
-                            {formatPlanPrice(plan.priceAnchor, plan.currency ?? "INR")}
-                          </span>
-                        )}
-                      </div>
+                              </div>
                     </div>
                   </div>
                 )}
@@ -276,6 +296,15 @@ export default function ConfirmBooking() {
                   </motion.div>
                 )}
 
+                {me?.blocked?.[planName] ? (
+                  <div className="mt-6 border-t border-emerald-900/[0.04] pt-6">
+                    <PlanAlreadyActive
+                      reason={me.blocked[planName]}
+                      currentPlan={me.currentPlan}
+                      onUpgrade={(p) => setPlanName(p.name)}
+                    />
+                  </div>
+                ) : (
                 <motion.button
                   onClick={handleProceed}
                   disabled={submitting}
@@ -299,6 +328,7 @@ export default function ConfirmBooking() {
                     </span>
                   )}
                 </motion.button>
+                )}
               </div>
 
               {/* Trust strip */}

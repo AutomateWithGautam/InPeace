@@ -1,17 +1,41 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 
-export default function ButtonCashfreeCheckout({ priceId, variant = "default" }) {
+// `me` comes from useMyPlans(): for a signed-in member, a plan they already have
+// (or that their plan includes) links to the dashboard instead of starting checkout.
+export default function ButtonCashfreeCheckout({ priceId, planName, me, variant = "default" }) {
   const router = useRouter();
+  const isDark = variant === "dark";
+
+  if (me?.blocked?.[planName]) {
+    const isCurrent = me.currentPlan === planName;
+    return (
+      <Link
+        href="/dashboard"
+        className={`flex w-full flex-col items-center justify-center rounded-xl py-3 text-center transition ${
+          isDark ? "bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/15" : "bg-[#e7efe0] text-[#1a2b28] hover:bg-[#dce8d3]"
+        }`}
+      >
+        <span className="text-[13px] font-bold">{isCurrent ? "Your current plan" : `Included in ${me.currentPlan}`}</span>
+        <span className={`text-[11px] font-medium ${isDark ? "text-white/60" : "text-[#5c6e6a]"}`}>Go to my dashboard</span>
+      </Link>
+    );
+  }
+
+  const label =
+    me?.currentPlan === "Community Care" && planName === "Advanced Care"
+      ? "Upgrade"
+      : me && planName === "Starter Care"
+        ? "Book a session"
+        : "Get Started";
 
   const handleBuyNow = () => {
     sessionStorage.setItem("selectedPriceId", priceId);
     router.push("/questionnaire");
   };
-
-  const isDark = variant === "dark";
 
   return (
     <motion.button
@@ -29,7 +53,7 @@ export default function ButtonCashfreeCheckout({ priceId, variant = "default" })
         isDark ? "bg-gradient-to-r from-transparent via-[#1a2b28]/[0.04] to-transparent" : "bg-gradient-to-r from-transparent via-white/[0.08] to-transparent"
       }`} />
       <span className="relative inline-flex items-center justify-center gap-2">
-        Get Started
+        {label}
         <svg
           className="h-3.5 w-3.5 transition-transform duration-300 ease-out group-hover:translate-x-1"
           viewBox="0 0 24 24"

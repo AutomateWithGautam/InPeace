@@ -1,44 +1,163 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState, useCallback } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Fraunces } from "next/font/google";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import Script from "next/script";
 import Link from "next/link";
+import Image from "next/image";
 import confetti from "canvas-confetti";
+import { signIn, useSession } from "next-auth/react";
 import config from "@/config";
+import { display } from "@/components/dashboard/ui";
 import { bookingHeaders } from "@/lib/bookingToken";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 
-const display = Fraunces({ subsets: ["latin"], display: "swap" });
+const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" };
 
-function FloatingOrb({ className }) {
+// One-time payments usually settle in seconds; a monthly plan waits for the bank to
+// approve the mandate, which can take several minutes.
+const POLL = {
+  order: { every: 4000, tries: 20 },
+  mandate: { every: 8000, tries: 112 }, // ~15 minutes
+};
+
+const Check = ({ className = "h-3.5 w-3.5" }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
+
+function maskEmail(email) {
+  if (!email) return "";
+  const [name, domain] = email.split("@");
+  if (!domain) return email;
+  return `${name.slice(0, 2)}${"•".repeat(Math.max(name.length - 2, 1))}@${domain}`;
+}
+
+function celebrate() {
+  const colors = ["#24382e", "#6e8f5e", "#9cb88a", "#cfe0c3", "#f2c46d"];
+  const base = { startVelocity: 28, spread: 300, ticks: 80, zIndex: 100, colors };
+  confetti({ ...base, particleCount: 45, origin: { x: 0.3, y: 0.35 } });
+  confetti({ ...base, particleCount: 45, origin: { x: 0.7, y: 0.35 } });
+}
+
+/** Paid → Pick a time → Join on Google Meet. `at` is the index of the current step. */
+function Tracker({ at }) {
+  const steps = ["Paid", "Pick a time", "Join on Google Meet"];
   return (
-    <div
-      className={`pointer-events-none absolute rounded-full blur-3xl ${className}`}
-      aria-hidden
-    />
+    <ol className="flex items-start" aria-label="Your progress">
+      {steps.map((label, i) => {
+        const done = i < at;
+        const current = i === at;
+        return (
+          <li key={label} className="relative flex flex-1 flex-col items-center text-center">
+            {i > 0 && (
+              <span
+                className={`absolute right-1/2 top-[15px] h-[2px] w-full -translate-x-[18px] ${done || current ? "bg-[#6e8f5e]" : "bg-[#24382e]/10"}`}
+                aria-hidden
+              />
+            )}
+            <span
+              className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-semibold ${
+                done ? "bg-[#6e8f5e] text-white" : current ? "bg-[#24382e] text-white ring-4 ring-[#24382e]/10" : "bg-[#eceee8] text-[#5f6f68]"
+              }`}
+            >
+              {done ? <Check /> : i + 1}
+            </span>
+            <span
+              className={`mt-2 px-1 text-[12px] leading-tight sm:text-[13px] ${current ? "font-semibold text-[#1f2d27]" : "text-[#5f6f68]"}`}
+              aria-current={current ? "step" : undefined}
+            >
+              {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-function ConfettiBurst() {
-  const fire = useCallback(() => {
-    const defaults = { startVelocity: 30, spread: 360, ticks: 80, zIndex: 100 };
-    const colors = ["#059669", "#10b981", "#34d399", "#6ee7b7", "#a7f3d0", "#fbbf24", "#f9a8d4"];
-    confetti({ ...defaults, particleCount: 50, origin: { x: 0.3, y: 0.6 }, colors });
-    confetti({ ...defaults, particleCount: 50, origin: { x: 0.7, y: 0.6 }, colors });
-    setTimeout(() => {
-      confetti({ ...defaults, particleCount: 35, origin: { x: 0.5, y: 0.4 }, colors, startVelocity: 45 });
-    }, 250);
-  }, []);
+function Card({ children, className = "", delay = 0 }) {
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
+      className={`rounded-[28px] bg-white p-6 ring-1 ring-[#24382e]/[0.06] shadow-[0_18px_40px_-24px_rgba(26,43,40,0.35)] sm:p-8 ${className}`}
+    >
+      {children}
+    </motion.section>
+  );
+}
 
-  useEffect(() => {
-    const t = setTimeout(fire, 400);
-    return () => clearTimeout(t);
-  }, [fire]);
+/**
+ * Opens the dashboard. Signed in already: a plain link. Otherwise we email a sign-in
+ * link to the address they paid with (no automatic sign-in from a payment page).
+ */
+function DashboardButton({ email, primary = false }) {
+  const { status, data: session } = useSession();
+  const [state, setState] = useState("idle"); // idle | sending | sent | error
+  const cls = primary
+    ? "bg-[#24382e] text-white hover:bg-[#2f4a3c]"
+    : "bg-[#f2f5f1] text-[#1f2d27] ring-1 ring-[#24382e]/10 hover:bg-[#e7efe0]";
 
-  return null;
+  if (status === "authenticated" && (!email || session?.user?.email?.toLowerCase() === email.toLowerCase())) {
+    return (
+      <Link href="/dashboard" className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition sm:w-auto ${cls}`}>
+        Open my dashboard
+      </Link>
+    );
+  }
+
+  if (state === "sent") {
+    return (
+      <p className="rounded-2xl bg-[#e7efe0] px-4 py-3 text-[13.5px] leading-snug text-[#24382e]" role="status">
+        We&apos;ve emailed a sign-in link to <span className="font-semibold">{maskEmail(email)}</span>. Open it on this
+        device to go to your dashboard.
+      </p>
+    );
+  }
+
+  const send = async () => {
+    if (!email) {
+      window.location.href = "/signin?callbackUrl=/dashboard";
+      return;
+    }
+    setState("sending");
+    try {
+      const res = await signIn("email", { email, redirect: false, callbackUrl: "/dashboard" });
+      setState(res?.error ? "error" : "sent");
+    } catch {
+      setState("error");
+    }
+  };
+
+  return (
+    <div className="w-full sm:w-auto">
+      <button
+        type="button"
+        onClick={send}
+        disabled={state === "sending"}
+        className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition disabled:opacity-60 sm:w-auto ${cls}`}
+      >
+        {state === "sending" ? "Sending sign-in link…" : "Open my dashboard"}
+      </button>
+      {state === "error" && (
+        <p className="mt-2 text-[12.5px] text-red-700" role="alert">
+          We couldn&apos;t send the link just now.{" "}
+          <Link href="/signin?callbackUrl=/dashboard" className="font-semibold underline">
+            Sign in here
+          </Link>
+          .
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Spinner({ className = "h-9 w-9" }) {
+  return <span className={`inline-block animate-spin rounded-full border-[3px] border-[#24382e]/10 border-t-[#24382e] ${className}`} aria-hidden />;
 }
 
 function SuccessContent() {
@@ -46,50 +165,55 @@ function SuccessContent() {
   const router = useRouter();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [gaveUp, setGaveUp] = useState(false);
   const [calendlyLoaded, setCalendlyLoaded] = useState(false);
   const [sessionBooked, setSessionBooked] = useState(false);
   const calendlyRef = useRef(null);
+  const celebrated = useRef(false);
 
   const bookingId = searchParams.get("bookingId") || (typeof window !== "undefined" ? sessionStorage.getItem("bookingId") : null);
   const orderId = searchParams.get("order_id");
+  const mandatePending = searchParams.get("status") === "pending";
+  // Opened from the dashboard to schedule a session that's already paid for.
+  const fromDashboard = searchParams.get("from") === "dashboard";
 
+  // Check the payment (Cashfree via verify-order for one-time orders), then load the booking.
+  // Repeats while it's still settling, so the page moves on without a reload.
   useEffect(() => {
     if (!bookingId) {
       setLoading(false);
       return;
     }
-
     let cancelled = false;
+    let timer;
     let attempts = 0;
 
-    // Checks the payment with Cashfree (via verify-order), then loads the booking.
-    // Repeats while the payment is still settling, so a slow UPI/bank confirmation
-    // turns into the booking screen without a reload.
     const check = async () => {
       attempts += 1;
       try {
         if (orderId) {
           const verifyRes = await fetch(`/api/cashfree/verify-order?order_id=${encodeURIComponent(orderId)}`);
           if (verifyRes.ok) {
-            const verifyData = await verifyRes.json();
-            if (!verifyData.paid && verifyData.status !== "ACTIVE" && verifyData.status !== "PENDING") {
-              router.replace(`/payment-failed?order_id=${encodeURIComponent(orderId)}&bookingId=${bookingId}&plan=${encodeURIComponent(verifyData.planName || "")}`);
+            const v = await verifyRes.json();
+            if (!v.paid && v.status !== "ACTIVE" && v.status !== "PENDING") {
+              router.replace(`/payment-failed?order_id=${encodeURIComponent(orderId)}&bookingId=${bookingId}&plan=${encodeURIComponent(v.planName || "")}`);
               return;
             }
           }
         }
-
-        const res = await fetch(`/api/bookings/${bookingId}`, { headers: bookingHeaders(bookingId) });
+        const res = await fetch(`/api/bookings/${bookingId}`, { headers: bookingHeaders(bookingId), cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           if (cancelled) return;
           setBooking(data);
-          if (data.paymentStatus === "pending" && attempts < 20) {
-            setTimeout(check, 4000);
+          if (data.paymentStatus === "pending") {
+            const poll = data.planType === "advanced" || mandatePending ? POLL.mandate : POLL.order;
+            if (attempts < poll.tries) timer = setTimeout(check, poll.every);
+            else setGaveUp(true);
           }
         }
       } catch {
-        /* ignore */
+        if (!cancelled && attempts < 5) timer = setTimeout(check, 4000);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -98,304 +222,318 @@ function SuccessContent() {
     check();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [bookingId, orderId, router]);
+  }, [bookingId, orderId, mandatePending, router]);
 
+  // Calendly tells the page when a time is picked; that uses one session on the booking.
   useEffect(() => {
-    function handleCalendlyMessage(e) {
-      if (e.data?.event === "calendly.event_scheduled") {
-        setSessionBooked(true);
-
-        if (bookingId) {
-          fetch(`/api/bookings/${bookingId}`, {
-            method: "PATCH",
-            headers: bookingHeaders(bookingId, { "Content-Type": "application/json" }),
-            body: JSON.stringify({
-              status: "session_booked",
-              calendlyEventUrl: e.data?.payload?.event?.uri || "",
-            }),
-          }).catch(() => {});
-        }
+    function onMessage(e) {
+      if (e.origin !== "https://calendly.com" || e.data?.event !== "calendly.event_scheduled") return;
+      setSessionBooked(true);
+      if (bookingId) {
+        fetch(`/api/bookings/${bookingId}`, {
+          method: "PATCH",
+          headers: bookingHeaders(bookingId, { "Content-Type": "application/json" }),
+          body: JSON.stringify({ status: "session_booked", calendlyEventUrl: e.data?.payload?.event?.uri || "" }),
+        }).catch(() => {});
       }
     }
-
-    window.addEventListener("message", handleCalendlyMessage);
-    return () => window.removeEventListener("message", handleCalendlyMessage);
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
   }, [bookingId]);
 
   const therapist = booking?.therapist;
   const isAdvanced = booking?.planType === "advanced";
   const isPaid = booking?.paymentStatus === "paid" && booking?.status !== "cancelled";
   const isFailed = booking?.paymentStatus === "failed";
+  const isPending = booking && !isPaid && !isFailed;
   const sessionsLeft = isPaid ? Math.max((booking.sessionsTotal || 0) - (booking.sessionsUsed || 0), 0) : 0;
-  const showCalendly = isPaid && sessionsLeft > 0 && therapist?.calendly && !sessionBooked;
+  const canPick = isPaid && sessionsLeft > 0 && !sessionBooked;
+  const showCalendly = canPick && therapist?.calendly;
+  const therapistFirst = therapist?.firstName || "your therapist";
+  const fullName = therapist ? `${therapist.firstName} ${therapist.lastName}`.trim() : "";
 
-  // The embed div mounts after the payment check, which can be after widget.js has
-  // already scanned the page, so initialise it explicitly once both are ready.
+  useEffect(() => {
+    if (isPaid && !fromDashboard && !celebrated.current) {
+      celebrated.current = true;
+      const t = setTimeout(celebrate, 350);
+      return () => clearTimeout(t);
+    }
+  }, [isPaid, fromDashboard]);
+
+  // Prefilled with the email they paid with, so the invite and Meet link go there.
+  const calendlyUrl = (() => {
+    if (!therapist?.calendly) return null;
+    try {
+      const u = new URL(therapist.calendly);
+      if (booking?.email) u.searchParams.set("email", booking.email);
+      if (booking?.name) u.searchParams.set("name", booking.name);
+      return u.toString();
+    } catch {
+      return therapist.calendly;
+    }
+  })();
+
+  // widget.js renders any embed already on the page when it loads; this one mounts after
+  // the payment check, which can be later, so start it explicitly once both are ready.
   useEffect(() => {
     const el = calendlyRef.current;
     if (!showCalendly || !calendlyLoaded || !el || el.childElementCount > 0) return;
-    window.Calendly?.initInlineWidget({ url: therapist.calendly, parentElement: el });
-  }, [showCalendly, calendlyLoaded, therapist?.calendly]);
-  const initial = (therapist?.firstName?.charAt(0) || "T").toUpperCase();
-  const fullName = therapist ? `${therapist.firstName} ${therapist.lastName}` : "";
+    window.Calendly?.initInlineWidget({ url: calendlyUrl, parentElement: el });
+  }, [showCalendly, calendlyLoaded, calendlyUrl]);
 
-  const today = new Date().toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const trackerAt = sessionBooked || (isPaid && sessionsLeft === 0) ? 2 : 1;
 
+  let body;
   if (loading) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[#f6f9f7]">
-        <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-emerald-100 border-t-emerald-600" />
-      </div>
+    body = (
+      <Card className="flex flex-col items-center py-14 text-center">
+        <Spinner />
+        <p className="mt-4 text-sm text-[#5f6f68]">Checking your payment…</p>
+      </Card>
+    );
+  } else if (!booking) {
+    // Opened on another device or browser (e.g. after handing off to a UPI app).
+    body = (
+      <Card className="text-center">
+        <h1 className={`${display.className} text-[1.7rem] leading-tight text-[#1f2d27]`}>Let&apos;s find your booking</h1>
+        <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-[#5f6f68]">
+          We couldn&apos;t open it in this browser. If you&apos;ve paid, sign in with the email you used and you&apos;ll
+          find it on your dashboard, ready to pick a time.
+        </p>
+        <Link href="/signin?callbackUrl=/dashboard" className="mt-6 inline-flex rounded-full bg-[#24382e] px-6 py-3.5 text-sm font-semibold text-white">
+          Sign in to continue
+        </Link>
+      </Card>
+    );
+  } else if (isFailed) {
+    body = (
+      <Card className="text-center">
+        <h1 className={`${display.className} text-[1.7rem] leading-tight text-[#1f2d27]`}>The payment didn&apos;t go through</h1>
+        <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-[#5f6f68]">
+          You haven&apos;t been charged for this booking. You can try again whenever you&apos;re ready.
+        </p>
+        <Link href="/#pricing" className="mt-6 inline-flex rounded-full bg-[#24382e] px-6 py-3.5 text-sm font-semibold text-white">
+          See plans
+        </Link>
+      </Card>
+    );
+  } else if (isPending) {
+    const mandate = isAdvanced || mandatePending;
+    body = (
+      <Card className="text-center">
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#fbf3df]">
+          <Spinner className="h-7 w-7" />
+        </div>
+        <h1 className={`${display.className} text-[1.7rem] leading-tight text-[#1f2d27]`}>
+          {mandate ? "Waiting for your bank to approve" : "Confirming your payment…"}
+        </h1>
+        <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-[#5f6f68]">
+          {mandate
+            ? "Monthly plans need a one-time approval (an autopay mandate) from your bank or UPI app. If your app is asking you to approve, do that now. This page checks again by itself."
+            : "This usually takes a few seconds. UPI and bank approvals can take a minute. Keep this page open."}
+        </p>
+        {gaveUp ? (
+          <p className="mx-auto mt-5 max-w-md rounded-2xl bg-[#f2f5f1] px-4 py-3 text-[13.5px] leading-snug text-[#3d4f4c]">
+            It&apos;s taking longer than usual. You can close this page: we&apos;ll email you as soon as it&apos;s
+            approved, and you can pick your time from your dashboard.
+          </p>
+        ) : (
+          mandate && (
+            <p className="mt-5 text-[12.5px] text-[#5f6f68]">
+              You can close this page too. We&apos;ll email you once it&apos;s approved.
+            </p>
+          )
+        )}
+        {gaveUp && (
+          <div className="mt-5 flex justify-center">
+            <DashboardButton email={booking.email} />
+          </div>
+        )}
+      </Card>
+    );
+  } else {
+    body = (
+      <>
+        <Card>
+          <div className="text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7efe0] px-3 py-1 text-[12px] font-semibold text-[#24382e]">
+              <Check className="h-3 w-3" /> {fromDashboard ? `${booking.planName} · paid` : "Payment received"}
+            </span>
+            <h1 className={`${display.className} mt-3 text-[2rem] leading-[1.1] text-[#1f2d27] sm:text-[2.4rem]`}>
+              {sessionBooked
+                ? "Your session is booked"
+                : fromDashboard && canPick
+                  ? booking.sessionsUsed > 0
+                    ? "Pick your next session"
+                    : "Pick your session time"
+                  : "You’re all set"}{" "}
+              <span aria-hidden>🌿</span>
+            </h1>
+            <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-[#5f6f68]">
+              {sessionBooked
+                ? `${therapistFirst} will see you on Google Meet.`
+                : canPick
+                  ? `One last step: pick a time with ${therapistFirst} that works for you.`
+                  : isAdvanced
+                    ? "You've booked all your sessions for this month. New ones unlock when your plan renews."
+                    : "Your session is already booked. Check your email for the invite."}
+            </p>
+          </div>
+
+          <div className="mt-7">
+            <Tracker at={trackerAt} />
+          </div>
+
+          {/* Receipt */}
+          <div className="mt-7 flex flex-col gap-4 rounded-[22px] bg-[#f6f4ee] p-4 sm:flex-row sm:items-center">
+            {therapist && (
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                {therapist.photo ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={therapist.photo} alt="" className="h-12 w-12 shrink-0 rounded-2xl object-cover" />
+                ) : (
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#24382e] text-lg font-semibold text-white">
+                    {(therapist.firstName || "T").charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#1f2d27]">{fullName}</p>
+                  <p className="text-[12.5px] text-[#5f6f68]">Your therapist</p>
+                </div>
+              </div>
+            )}
+            <dl className="grid grid-cols-3 gap-3 text-[12.5px] sm:flex sm:gap-6">
+              <div>
+                <dt className="text-[#5f6f68]">Plan</dt>
+                <dd className="font-semibold text-[#1f2d27]">{booking.planName}</dd>
+              </div>
+              <div>
+                <dt className="text-[#5f6f68]">Paid</dt>
+                <dd className="font-semibold text-[#1f2d27]">
+                  {formatPlanPrice(booking.amount, booking.currency || "INR")}
+                  {isAdvanced && <span className="font-normal text-[#5f6f68]">/mo</span>}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#5f6f68]">Sessions</dt>
+                <dd className="font-semibold text-[#1f2d27]">
+                  {isAdvanced ? `${booking.sessionsTotal} a month` : booking.sessionsTotal}
+                </dd>
+              </div>
+            </dl>
+          </div>
+          {booking.email && (
+            <p className="mt-3 text-center text-[12.5px] text-[#5f6f68]">
+              Receipt sent to <span className="font-medium text-[#1f2d27]">{maskEmail(booking.email)}</span>
+            </p>
+          )}
+        </Card>
+
+        {/* Pick a time */}
+        {showCalendly && (
+          <Card className="mt-4 !p-0 overflow-hidden" delay={0.15}>
+            <div className="border-b border-[#24382e]/[0.06] px-6 py-5 sm:px-8">
+              <h2 className={`${display.className} text-xl text-[#1f2d27]`}>
+                {isAdvanced ? "Pick a time for your first session" : "Pick your session time"}
+              </h2>
+              <p className="mt-1 text-[13px] text-[#5f6f68]">
+                These are {therapistFirst}&apos;s open slots. Choose one and confirm; it takes a minute.
+              </p>
+            </div>
+            <div ref={calendlyRef} className="calendly-inline-widget" data-url={calendlyUrl} style={{ minWidth: 320, height: 700 }} />
+          </Card>
+        )}
+
+        {canPick && therapist && !therapist.calendly && (
+          <Card className="mt-4 text-center" delay={0.15}>
+            <p className="text-[14px] leading-relaxed text-[#3d4f4c]">
+              {therapistFirst} hasn&apos;t opened online booking yet. We&apos;ll email you within 24 hours to set a time.
+            </p>
+          </Card>
+        )}
+
+        {/* What happens next */}
+        {(sessionBooked || (isPaid && sessionsLeft === 0)) && (
+          <Card className="mt-4" delay={0.1}>
+            <h2 className={`${display.className} text-xl text-[#1f2d27]`}>What happens next</h2>
+            <ul className="mt-4 space-y-3 text-[14px] leading-relaxed text-[#3d4f4c]">
+              {[
+                ["Check your email", "You'll get a calendar invite with the Google Meet link. Add it to your calendar so you get a reminder."],
+                ["On the day", "Join from a quiet, private spot a couple of minutes early. Headphones help. Camera on or off is up to you."],
+                ["In your first session", `${therapistFirst} will ask what brought you here and what you'd like to change. There are no wrong answers.`],
+                ["Need to change the time?", "Use the reschedule link in your calendar invite."],
+              ].map(([title, text]) => (
+                <li key={title} className="flex gap-3">
+                  <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e7efe0] text-[#24382e]">
+                    <Check className="h-3 w-3" />
+                  </span>
+                  <span>
+                    <span className="font-semibold text-[#1f2d27]">{/[?.!]$/.test(title) ? title : `${title}.`}</span> {text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {isAdvanced && sessionBooked && sessionsLeft - 1 > 0 && (
+              <p className="mt-4 rounded-2xl bg-[#f2f5f1] px-4 py-3 text-[13px] text-[#3d4f4c]">
+                You have {sessionsLeft - 1} more session{sessionsLeft - 1 === 1 ? "" : "s"} this month. Book them any time
+                from your dashboard.
+              </p>
+            )}
+          </Card>
+        )}
+
+        <div className="mt-5 flex flex-col items-center gap-3">
+          <DashboardButton email={booking.email} primary={sessionBooked || sessionsLeft === 0} />
+          {!sessionBooked && canPick && (
+            <p className="text-center text-[12.5px] text-[#5f6f68]">
+              Not ready to pick a time? You can do it later from your dashboard.
+            </p>
+          )}
+        </div>
+      </>
     );
   }
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col items-center justify-start overflow-hidden px-4 py-8">
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(165deg,#f7faf8_0%,#f0f5f3_40%,#eef4f8_100%)]" aria-hidden />
-      <FloatingOrb className="-right-24 top-0 h-[26rem] w-[26rem] bg-emerald-200/40" />
-      <FloatingOrb className="-left-16 top-1/3 h-72 w-72 bg-sky-200/30" />
+    <main className="min-h-[100dvh] bg-[#e9eee6]">
+      <Script src="https://assets.calendly.com/assets/external/widget.js" strategy="lazyOnload" onLoad={() => setCalendlyLoaded(true)} />
 
-      {isPaid && <ConfettiBurst />}
+      <div className="mx-auto w-full max-w-2xl px-3 pb-12 pt-3 sm:px-4">
+        <header className="flex items-center justify-between px-3 py-4">
+          <Link href="/" className="flex items-center gap-2" title={`${config.appName} home`}>
+            <Image src="/logo.svg" alt="" width={28} height={28} className="h-7 w-7" />
+            <span className={`${display.className} text-xl text-[#1f2d27]`}>{config.appName}</span>
+          </Link>
+        </header>
 
-      <Script
-        src="https://assets.calendly.com/assets/external/widget.js"
-        strategy="lazyOnload"
-        onLoad={() => setCalendlyLoaded(true)}
-      />
+        <AnimatePresence mode="wait">
+          <motion.div key={loading ? "loading" : isPaid ? "paid" : isPending ? "pending" : "other"}>{body}</motion.div>
+        </AnimatePresence>
 
-      <motion.div
-        initial={{ opacity: 0, y: 40, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-2xl mt-8"
-      >
-        {/* Payment status card */}
-        {booking && (
-        <div className="rounded-3xl border border-emerald-100 bg-white/85 shadow-[0_25px_60px_-15px_rgba(30,60,50,0.2)] ring-1 ring-white/70 backdrop-blur-xl">
-          <div className="px-7 pb-1 pt-7 text-center sm:px-8 sm:pt-8">
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.15 }}
-              className="mx-auto mb-4 flex h-[3.75rem] w-[3.75rem] items-center justify-center rounded-full bg-emerald-100 shadow-lg shadow-emerald-900/10 ring-[3px] ring-emerald-200/40"
-            >
-              <motion.svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.5}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-7 w-7 text-emerald-700"
-              >
-                <motion.path
-                  d="M5 13l4 4L19 7"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.4, delay: 0.4 }}
-                />
-              </motion.svg>
-            </motion.div>
-
-            <h1 className={`${display.className} text-[1.25rem] font-semibold tracking-tight text-[#1e2d2a]`}>
-              {isPaid ? "Payment confirmed" : isFailed ? "Payment didn\u2019t go through" : "Confirming your payment\u2026"}
-            </h1>
-            <p className="mt-1 text-[13px] text-[#3d4f4c]/65">
-              {isPaid
-                ? sessionsLeft > 0
-                  ? `Your ${booking?.planName || "care"} plan is active. Now book your session!`
-                  : `Your ${booking?.planName || "care"} session is booked.`
-                : isFailed
-                  ? "No session was booked. You can try again from the pricing page."
-                  : "This usually takes a few seconds. UPI and bank approvals can take a minute. Keep this page open."}
-            </p>
-          </div>
-
-          <div className="px-7 pb-7 pt-4 sm:px-8 sm:pb-8">
-            {/* Booking summary */}
-            {therapist && (
-              <div className="mb-5 flex items-center gap-4 rounded-2xl bg-emerald-50/50 border border-emerald-100/60 p-4">
-                {therapist.photo ? (
-                  <img src={therapist.photo} alt={fullName} className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-md" />
-                ) : (
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-lg font-bold text-emerald-700 shadow-md">
-                    {initial}
-                  </div>
-                )}
-                <div>
-                  <p className="font-semibold text-[#1e2d2a] text-sm">{fullName}</p>
-                  <p className="text-xs text-[#5c6e6a]/60">Your therapist</p>
-                </div>
-              </div>
-            )}
-
-            <div className="mb-2 h-px bg-emerald-900/[0.06]" />
-            <div className="space-y-1.5 text-[12px]">
-              <div className="flex justify-between py-[3px]">
-                <span className="text-[#3d4f4c]/70">Plan</span>
-                <span className="font-medium text-[#1e2d2a]">{booking?.planName || "Care Plan"}</span>
-              </div>
-              {booking?.amount && (
-                <div className="flex justify-between py-[3px]">
-                  <span className="text-[#3d4f4c]/70">Amount</span>
-                  <span className="font-medium text-[#1e2d2a]">
-                    {formatPlanPrice(booking.amount, booking.currency || "INR")}
-                    {isAdvanced && <span className="text-[#5c6e6a]/50">/mo</span>}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between py-[3px]">
-                <span className="text-[#3d4f4c]/70">Sessions</span>
-                <span className="font-medium text-[#1e2d2a]">{booking?.sessionsTotal || 1}</span>
-              </div>
-              <div className="flex justify-between py-[3px]">
-                <span className="text-[#3d4f4c]/70">Date</span>
-                <span className="font-medium text-[#1e2d2a]">{today}</span>
-              </div>
-              <div className="flex justify-between py-[3px]">
-                <span className="text-[#3d4f4c]/70">Status</span>
-                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${isPaid ? "bg-emerald-50 text-emerald-700 ring-emerald-200/50" : "bg-amber-50 text-amber-800 ring-amber-200/60"}`}>
-                  <span className={`inline-block h-1.5 w-1.5 animate-pulse rounded-full ${isPaid ? "bg-emerald-500" : "bg-amber-500"}`} />
-                  {isPaid ? "Active" : isFailed ? "Not paid" : "Pending"}
-                </span>
-              </div>
-            </div>
-          </div>
+        <div className="mt-8 space-y-2 px-3 text-center text-[12px] leading-relaxed text-[#5f6f68]">
+          <p>
+            Questions?{" "}
+            <a href={`mailto:${config.resend.supportEmail}`} className="font-medium text-[#24382e] underline underline-offset-2">
+              {config.resend.supportEmail}
+            </a>
+          </p>
+          <p>
+            Reliefy isn&apos;t a crisis service. If you&apos;re in danger or thinking of harming yourself, call{" "}
+            {CRISIS_LINE.name}{" "}
+            <a href={`tel:${CRISIS_LINE.number}`} className="font-semibold text-[#24382e] underline">
+              {CRISIS_LINE.number}
+            </a>{" "}
+            (free, 24×7) or{" "}
+            <a href="tel:112" className="font-semibold text-[#24382e] underline">
+              112
+            </a>
+            .
+          </p>
         </div>
-        )}
-
-        {/* Calendly embed */}
-        {showCalendly && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.8, duration: 0.5 }}
-            className="mt-6 overflow-hidden rounded-3xl border border-emerald-100 bg-white/85 shadow-lg ring-1 ring-white/70 backdrop-blur-xl"
-          >
-            <div className="px-7 py-5 sm:px-8 border-b border-emerald-900/[0.04]">
-              <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>
-                {isAdvanced ? "Book your first session" : "Book your session"}
-              </h2>
-              <p className="mt-1 text-xs text-[#5c6e6a]/70">
-                Select a time that works for you from {therapist.firstName}&apos;s calendar.
-              </p>
-            </div>
-            <div
-              ref={calendlyRef}
-              className="calendly-inline-widget"
-              data-url={therapist.calendly}
-              style={{ minWidth: 320, height: 700 }}
-            />
-          </motion.div>
-        )}
-
-        {/* After booking */}
-        {sessionBooked && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mt-6 overflow-hidden rounded-3xl border border-emerald-100 bg-white/85 p-7 shadow-lg ring-1 ring-white/70 backdrop-blur-xl text-center sm:p-8"
-          >
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-            </div>
-            <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>
-              Session booked!
-            </h2>
-            <p className="mt-2 text-sm text-[#5c6e6a]/70">
-              {isAdvanced
-                ? `Your first session with ${therapist?.firstName || "your therapist"} is confirmed. You have ${Math.max(sessionsLeft - 1, 0)} more session${sessionsLeft - 1 === 1 ? "" : "s"} this month.`
-                : `Your session with ${therapist?.firstName || "your therapist"} is confirmed. You'll receive a reminder before your session.`}
-            </p>
-            <button
-              onClick={() => router.push(`/booking-confirmed?bookingId=${bookingId}`)}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#243834] to-[#1a2b28] px-6 py-3 text-sm font-semibold text-white shadow-md ring-1 ring-white/15 transition-all hover:shadow-lg"
-            >
-              View booking details
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
-            </button>
-          </motion.div>
-        )}
-
-        {/* No calendly fallback */}
-        {isPaid && sessionsLeft > 0 && therapist && !therapist.calendly && !sessionBooked && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.8 }}
-            className="mt-6 rounded-3xl border border-amber-200/50 bg-amber-50/50 p-7 text-center sm:p-8"
-          >
-            <p className="text-sm text-amber-900">
-              Your therapist hasn&apos;t set up online booking yet. We&apos;ll reach out to schedule your session within 24 hours.
-            </p>
-            <Link
-              href="/"
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1a2b28] px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              Go Home
-            </Link>
-          </motion.div>
-        )}
-
-        {/* Already used */}
-        {isPaid && sessionsLeft === 0 && !sessionBooked && (
-          <div className="mt-6 rounded-3xl border border-emerald-100 bg-white/85 p-7 text-center sm:p-8">
-            <p className="text-sm text-[#3d4f4c]">
-              {isAdvanced
-                ? "You've booked all your sessions for this month. New sessions unlock when your plan renews."
-                : "Your session is already booked. Check your email for the invite."}
-            </p>
-            <Link href="/signin?callbackUrl=/dashboard" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1a2b28] px-5 py-2.5 text-sm font-semibold text-white">
-              Go to your dashboard
-            </Link>
-          </div>
-        )}
-
-        {isFailed && (
-          <div className="mt-6 text-center">
-            <Link href="/#pricing" className="inline-flex items-center gap-2 rounded-xl bg-[#1a2b28] px-5 py-2.5 text-sm font-semibold text-white">
-              See plans
-            </Link>
-          </div>
-        )}
-
-        {/* Opened on a different device/browser (e.g. after a UPI app hand-off) */}
-        {!booking && !loading && (
-          <div className="mt-6 rounded-3xl border border-emerald-100 bg-white/85 p-7 text-center sm:p-8">
-            <p className="text-sm text-[#3d4f4c]">
-              We couldn&apos;t open this booking in this browser. If you&apos;ve paid, sign in with the email you used to book your session from your dashboard.
-            </p>
-            <Link
-              href="/signin?callbackUrl=/dashboard"
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1a2b28] px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              Sign in to continue
-            </Link>
-          </div>
-        )}
-
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.2 }}
-          className="mt-4 text-center text-[11px] text-[#5c6e6a]/55"
-        >
-          Questions?{" "}
-          <a
-            href={`mailto:${config.resend.supportEmail}`}
-            className="text-emerald-700/80 underline decoration-emerald-700/15 underline-offset-2"
-          >
-            {config.resend.supportEmail}
-          </a>
-        </motion.p>
-      </motion.div>
-    </div>
+      </div>
+    </main>
   );
 }
 
@@ -403,8 +541,8 @@ export default function BookingSuccess() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[100dvh] items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-200 border-t-emerald-600" />
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[#e9eee6]">
+          <Spinner />
         </div>
       }
     >

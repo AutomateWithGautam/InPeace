@@ -127,6 +127,9 @@ export async function GET() {
         : null,
       plan: activeBooking
         ? {
+            bookingId: String(activeBooking._id),
+            // Paid but no time picked yet: the dashboard shows "Pick your session time" first.
+            needsScheduling: activeBooking.status === "paid",
             planName: activeBooking.planName,
             sessionsTotal: activeBooking.sessionsTotal || 0,
             sessionsUsed: activeBooking.sessionsUsed || 0,

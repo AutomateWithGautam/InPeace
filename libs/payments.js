@@ -10,6 +10,7 @@ import {
   sendPaymentConfirmationEmail,
   sendTherapistNewBookingEmail,
 } from "@/libs/emails";
+import { cancelSubscription } from "@/libs/cashfree";
 
 export const planByName = (name) => config.stripe.plans.find((p) => p.name === name) || null;
 export const planByPriceId = (priceId) => config.stripe.plans.find((p) => p.priceId === priceId) || null;
@@ -102,8 +103,11 @@ export async function markOrderPaid(order) {
 
   const user = await User.findById(booking.user);
   if (user) {
-    user.planName = booking.planName;
-    await user.save();
+    // A Starter session bought on top of a monthly plan doesn't replace that plan's name.
+    if (user.subscriptionStatus !== "ACTIVE") {
+      user.planName = booking.planName;
+      await user.save();
+    }
     await notifyBookingPaid(booking, user);
   }
   return booking;
@@ -128,6 +132,19 @@ export async function activateSubscription(user, subId, planName) {
   const id = String(subId);
   const booking = await Booking.findOne({ orderId: id, user: user._id });
   const plan = planByName(booking?.planName || planName);
+
+  // Upgrading (Community Care -> Advanced Care): stop the old monthly charge so the
+  // member never pays for two plans. Its later "cancelled" webhook is ignored by
+  // deactivateSubscription because it's no longer user.subscriptionId.
+  const previous = user.subscriptionId && user.subscriptionId !== id && user.subscriptionStatus === "ACTIVE" ? user.subscriptionId : null;
+  if (previous) {
+    try {
+      await cancelSubscription(previous);
+    } catch (e) {
+      // Not fatal for the new plan, but someone must cancel it by hand in Cashfree.
+      console.error("Could not cancel replaced subscription", previous, e.status || "", e.message);
+    }
+  }
 
   user.subscriptionId = id;
   if (user.pendingSubscriptionId === id) user.pendingSubscriptionId = undefined;

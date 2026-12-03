@@ -5,6 +5,7 @@ import config from "@/config";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 import { PRICING_SECTION_ID } from "@/lib/pricingHighlight";
 import ButtonCashfreeCheckout from "./ButtonCashfreeCheckout";
+import { useMyPlans } from "@/lib/useMyPlans";
 
 const COMMUNITY_PLAN_NAME = "Community Care";
 
@@ -14,6 +15,8 @@ const cardFade = {
 };
 
 export default function Pricing() {
+  // Signed-in members see their current plan instead of a second "Get Started".
+  const { me } = useMyPlans();
   const plans = config.stripe.plans;
 
   return (
@@ -198,6 +201,8 @@ export default function Pricing() {
                   <div className="mt-10">
                     <ButtonCashfreeCheckout
                       priceId={plan.priceId}
+                      planName={plan.name}
+                      me={me}
                       variant={isFeatured ? "dark" : "default"}
                     />
                     <p className={`mt-4 text-center text-[11px] font-medium ${

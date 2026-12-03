@@ -42,14 +42,18 @@ export async function GET(req, { params }) {
     if (error) return error;
 
     const booking = await Booking.findById(id)
-      .select(PUBLIC_FIELDS)
+      .select(`${PUBLIC_FIELDS} user`)
       .populate({ path: "therapist", select: THERAPIST_FIELDS })
+      .populate({ path: "user", select: "email name" })
       .lean();
 
     // The scheduling link is only handed out while there's a paid session to use.
     if (booking.therapist && !canSchedule(booking)) delete booking.therapist.calendly;
 
-    return NextResponse.json(booking);
+    // Only the person who booked gets here (token or their own session). Their email lets
+    // the page prefill Calendly and send them a sign-in link to their dashboard.
+    const { user, ...rest } = booking;
+    return NextResponse.json({ ...rest, email: user?.email || null, name: user?.name || null });
   } catch (error) {
     console.error("Error fetching booking:", error);
     return NextResponse.json({ error: "Failed to fetch booking" }, { status: 500 });
