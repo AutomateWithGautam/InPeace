@@ -2,6 +2,8 @@
 // Shared by the checkout routes (enforced) and /api/me/plans (shown in the UI).
 // Callers must connectMongo() first.
 import Booking from "@/models/Booking";
+// Registers the Therapist schema for populate("therapist") on a cold start.
+import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-vars
 
 /**
  * The member's live monthly plan ("Advanced Care" or "Community Care"), or null.

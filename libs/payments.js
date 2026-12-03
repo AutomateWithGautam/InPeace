@@ -4,6 +4,8 @@
 import config from "@/config";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
+// Registers the Therapist schema for populate("therapist") on a cold start.
+import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-vars
 import Earning from "@/models/Earning";
 import {
   sendOnboardingEmail,

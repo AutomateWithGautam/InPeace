@@ -3,6 +3,8 @@ import connectMongo from "@/libs/mongoose";
 import { getClientUserId } from "@/libs/requireClient";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
+// Registers the Therapist schema for populate("therapist") on a cold start.
+import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-vars
 import MoodCheckin from "@/models/MoodCheckin";
 import DailyRitual from "@/models/DailyRitual";
 import Habit from "@/models/Habit";

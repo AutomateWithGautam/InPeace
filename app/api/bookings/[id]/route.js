@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import connectMongo from "@/libs/mongoose";
 import Booking from "@/models/Booking";
+// Registers the Therapist schema for populate("therapist") on a cold start.
+import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-vars
+// Registers the User schema for populate("user") on a cold start.
+import User from "@/models/User"; // eslint-disable-line no-unused-vars
 import { canAccessBooking } from "@/libs/bookingAccess";
 
 // Fields a client page may read. Never includes the user's contact details or the token hash.
