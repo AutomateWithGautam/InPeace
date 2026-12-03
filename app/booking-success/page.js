@@ -168,7 +168,9 @@ function SuccessContent() {
   const [gaveUp, setGaveUp] = useState(false);
   const [calendlyLoaded, setCalendlyLoaded] = useState(false);
   const [sessionBooked, setSessionBooked] = useState(false);
-  const calendlyRef = useRef(null);
+  // Callback ref (state, not useRef): the embed mounts after the card-swap animation,
+  // later than the state change that shows it, so the effect below must re-run then.
+  const [calendlyEl, setCalendlyEl] = useState(null);
   const celebrated = useRef(false);
 
   const bookingId = searchParams.get("bookingId") || (typeof window !== "undefined" ? sessionStorage.getItem("bookingId") : null);
@@ -278,10 +280,11 @@ function SuccessContent() {
   // widget.js renders any embed already on the page when it loads; this one mounts after
   // the payment check, which can be later, so start it explicitly once both are ready.
   useEffect(() => {
-    const el = calendlyRef.current;
-    if (!showCalendly || !calendlyLoaded || !el || el.childElementCount > 0) return;
+    const el = calendlyEl;
+    const ready = calendlyLoaded || typeof window.Calendly !== "undefined";
+    if (!showCalendly || !ready || !el || el.childElementCount > 0) return;
     window.Calendly?.initInlineWidget({ url: calendlyUrl, parentElement: el });
-  }, [showCalendly, calendlyLoaded, calendlyUrl]);
+  }, [showCalendly, calendlyLoaded, calendlyUrl, calendlyEl]);
 
   const trackerAt = sessionBooked || (isPaid && sessionsLeft === 0) ? 2 : 1;
 
@@ -442,7 +445,7 @@ function SuccessContent() {
                 These are {therapistFirst}&apos;s open slots. Choose one and confirm; it takes a minute.
               </p>
             </div>
-            <div ref={calendlyRef} className="calendly-inline-widget" data-url={calendlyUrl} style={{ minWidth: 320, height: 700 }} />
+            <div ref={setCalendlyEl} className="calendly-inline-widget" data-url={calendlyUrl} style={{ minWidth: 320, height: 700 }} />
           </Card>
         )}
 
@@ -498,7 +501,7 @@ function SuccessContent() {
 
   return (
     <main className="min-h-[100dvh] bg-[#e9eee6]">
-      <Script src="https://assets.calendly.com/assets/external/widget.js" strategy="lazyOnload" onLoad={() => setCalendlyLoaded(true)} />
+      <Script src="https://assets.calendly.com/assets/external/widget.js" strategy="lazyOnload" onLoad={() => setCalendlyLoaded(true)} onReady={() => setCalendlyLoaded(true)} />
 
       <div className="mx-auto w-full max-w-2xl px-3 pb-12 pt-3 sm:px-4">
         <header className="flex items-center justify-between px-3 py-4">
