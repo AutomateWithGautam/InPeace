@@ -705,7 +705,7 @@ function VerificationCard({ profile, onUpdated }) {
     if (file.size > CERTIFICATE_MAX_BYTES) return setMsg("The file is over 3 MB. Please upload a smaller scan.");
     if (
       profile?.status === "approved" &&
-      !window.confirm("Uploading a new certificate sends your profile back for review, and members can't book you until it's approved again. Continue?")
+      !window.confirm("We'll check your new certificate again. Your profile stays live and members can keep booking you meanwhile. Continue?")
     ) {
       return;
     }
@@ -1113,11 +1113,17 @@ export default function TherapistDashboard() {
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/therapist-signin");
-  }, [status, router]);
+    // A member account, or a session signed out by a password reset, can't use this page.
+    if (status === "authenticated" && session?.user?.role !== "therapist") router.push("/therapist-signin");
+  }, [status, session, router]);
 
   const fetchProfile = useCallback(async () => {
     try {
       const res = await fetch("/api/therapist/me");
+      if (res.status === 401) {
+        await signOut({ callbackUrl: "/therapist-signin" });
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setProfile(data);

@@ -844,7 +844,7 @@ function SessionsTile({ plan, sessionsCompleted }) {
   const total = plan?.sessionsTotal || 0;
   const used = plan?.sessionsUsed || 0;
   return (
-    <Tile bg="bg-[#8d82df]" title="Therapy sessions" icon={Icon.chat()} value={sessionsCompleted} unit="done" href="#sessions" arrowLabel="Go to your therapist">
+    <Tile bg="bg-[#8d82df]" title="Therapy sessions" icon={Icon.chat()} value={sessionsCompleted} unit="booked" href="#sessions" arrowLabel="Go to your therapist">
       {total ? (
         <div className="space-y-2">
           {Array.from({ length: Math.min(total, 3) }).map((_, i) => {
@@ -1173,19 +1173,23 @@ function DashboardContent() {
     (access) =>
       setData((prev) =>
         prev?.companion
-          ? { ...prev, companion: { ...prev.companion, used: access.used, remaining: access.remaining, limit: access.limit } }
+          ? { ...prev, companion: { ...prev.companion, started: true, used: access.used, remaining: access.remaining, limit: access.limit } }
           : prev
       ),
     []
   );
 
-  const onMoodSaved = (entry) =>
+  // Saved just after midnight (India time) the server files it under the new day: reload.
+  const onMoodSaved = (entry) => {
+    if (entry?.day && entry.day !== data?.ritual?.today) return load();
     setData((prev) => ({
       ...prev,
       moods: { ...prev.moods, entries: prev.moods.entries.filter((e) => e.day !== entry.day).concat(entry) },
     }));
+  };
 
-  const onRitualSaved = (r) =>
+  const onRitualSaved = (r) => {
+    if (r?.day && r.day !== data?.ritual?.today) return load();
     setData((prev) => ({
       ...prev,
       ritual: {
@@ -1195,6 +1199,7 @@ function DashboardContent() {
         days: prev.ritual.days.includes(r.day) ? prev.ritual.days : [...prev.ritual.days, r.day],
       },
     }));
+  };
 
   const setHabits = (next) =>
     setData((prev) => ({ ...prev, habits: typeof next === "function" ? next(prev.habits) : next }));
@@ -1269,7 +1274,7 @@ function DashboardContent() {
               <PickTimeCard therapist={data.therapist} plan={data.plan} />
               <div className="grid gap-5 lg:grid-cols-3">
                 <div className="space-y-5 lg:col-span-2">
-                  <RitualCard todayMood={todayMood} ritual={data.ritual} onMoodSaved={onMoodSaved} onRitualSaved={onRitualSaved} />
+                  <RitualCard key={data.ritual.today} todayMood={todayMood} ritual={data.ritual} onMoodSaved={onMoodSaved} onRitualSaved={onRitualSaved} />
                   {todayMood && todayMood.mood <= 2 && <SupportNudge therapist={data.therapist} plan={data.plan} />}
                 </div>
                 <TherapistCard therapist={data.therapist} plan={data.plan} user={data.user} latestNote={data.notes[0]} onHomework={onHomework} />

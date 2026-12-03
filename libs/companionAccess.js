@@ -42,7 +42,8 @@ export async function companionTier(userId) {
     tier = starterEndsAt ? "starter" : "free";
   }
 
-  const withTherapist = advanced || bookings[0] || null;
+  // Only a therapist the member is currently with (not one from an ended plan).
+  const withTherapist = advanced || (tier === "starter" ? bookings.find((b) => b.planType === "starter") : null) || null;
   const latestNote = bookings
     .flatMap((b) => b.sessionNotes || [])
     .sort((a, b) => new Date(b.sessionDate || b.createdAt) - new Date(a.sessionDate || a.createdAt))[0];

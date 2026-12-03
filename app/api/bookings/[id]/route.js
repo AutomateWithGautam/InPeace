@@ -93,7 +93,7 @@ export async function PATCH(req, { params }) {
         $or: [{ accessEndsAt: null }, { accessEndsAt: { $gt: new Date() } }],
         $expr: { $lt: ["$sessionsUsed", "$sessionsTotal"] },
       },
-      { $set: { status: "session_booked", ...(calendlyEventUrl && { calendlyEventUrl }) }, $inc: { sessionsUsed: 1 } },
+      { $set: { status: "session_booked", ...(calendlyEventUrl && { calendlyEventUrl }) }, $inc: { sessionsUsed: 1, sessionsBookedTotal: 1 } },
       { new: true, runValidators: true }
     )
       .select(PUBLIC_FIELDS)

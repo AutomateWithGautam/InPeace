@@ -6,7 +6,7 @@ import { Fraunces } from "next/font/google";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { serializeTherapistAnswersForStorage } from "@/lib/serializeTherapistAnswers";
-import { MAX_PHOTO_BYTES, normalizeCalendly } from "@/lib/therapistProfile";
+import { MAX_BIO, MAX_PHOTO_BYTES, normalizeCalendly } from "@/lib/therapistProfile";
 import {
   COUNTRY_OPTIONS,
   LANGUAGE_OPTIONS,
@@ -124,7 +124,7 @@ const questions = [
 const requirements = [
   "Bachelor's degree or higher in Psychology, Counseling, or a related field.",
   "Valid certification from RCI (Rehabilitation Council of India) or equivalent accreditation.",
-  "Minimum 2+ years of counseling or coaching experience.",
+  "Minimum 2+ years of counselling or therapy experience.",
   "Experience in online counseling or telehealth is preferred.",
   "Proficiency in English and at least one regional language.",
   "Access to a desktop or laptop with stable internet.",
@@ -510,6 +510,7 @@ export default function TherapistSignup() {
               <textarea
                 className={`${inputClass} min-h-28 resize-y`}
                 placeholder="Type your answer"
+                maxLength={MAX_BIO}
                 value={answers[current.id] || ""}
                 onChange={(e) => setField(current.id, e.target.value)}
               />
@@ -533,10 +534,16 @@ export default function TherapistSignup() {
                 </p>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp"
                   className={`${inputClass} cursor-pointer file:mr-4 file:rounded-full file:border-0 file:bg-emerald-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-900`}
                   onChange={(e) => {
                     const file = e.target.files?.[0] || null;
+                    if (file && !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+                      e.target.value = "";
+                      setField(current.id, null);
+                      setErrors((prev) => ({ ...prev, [current.id]: "Please use a JPG, PNG or WebP photo." }));
+                      return;
+                    }
                     if (file && file.size > MAX_PHOTO_BYTES) {
                       e.target.value = "";
                       setField(current.id, null);

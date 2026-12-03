@@ -63,7 +63,12 @@ export default function TherapistInfo() {
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem("therapistSignupAnswers");
-      if (!raw) return;
+      // This is the last step of the application: without the earlier answers (opened
+      // directly, or in a new tab) the sign-up can't succeed, so start the application.
+      if (!raw) {
+        router.replace("/application");
+        return;
+      }
       const data = JSON.parse(raw);
 
       let prefillCode = "+91";
@@ -93,7 +98,7 @@ export default function TherapistInfo() {
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [router]);
 
   const checkPasswordStrength = (password) => {
     const strongRegex = new RegExp(

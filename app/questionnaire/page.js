@@ -12,6 +12,7 @@ import { PHONE_COUNTRY_CODES, validatePhone, phoneDigitHint } from "@/lib/therap
 import { useMyPlans } from "@/lib/useMyPlans";
 import PlanAlreadyActive from "@/components/PlanAlreadyActive";
 import SignInToContinue from "@/components/SignInToContinue";
+import PaymentTerms from "@/components/PaymentTerms";
 import { restoreCheckout } from "@/lib/resumeCheckout";
 
 const display = Fraunces({
@@ -23,11 +24,13 @@ const COUNTRY_CODES = PHONE_COUNTRY_CODES;
 
 const COUNTRIES = [
   "India","Canada","United Kingdom","Australia","United States","China","Japan",
-  "Korea","Thailand","Vietnam","Malaysia","Indonesia","Srilanka","Singapore",
+  "Korea","Thailand","Vietnam","Malaysia","Indonesia","Sri Lanka","Singapore",
   "Hong Kong","Taiwan","Philippines","Other",
 ];
 
-const AGE_GROUPS = ["13–17", "18–24", "25–34", "35–44", "45–54", "55–64", "65+"];
+// Reliefy is for adults (see the privacy policy); "Under 18" stops the flow with help options.
+const UNDER_18 = "Under 18";
+const AGE_GROUPS = [UNDER_18, "18–24", "25–34", "35–44", "45–54", "55–64", "65+"];
 
 const LANGUAGES = [
   "English",
@@ -62,6 +65,7 @@ const buildQuestions = () => {
   return {
     "Community Care": [
       countryQ,
+      ageQ,
       {
         id: "joiningReason",
         question: "What best describes why you're joining?",
@@ -350,6 +354,7 @@ function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signed
         </motion.button>
       </div>
 
+      {plan?.name === "Community Care" && <PaymentTerms className="mt-4" />}
       <p className="mt-4 text-center text-[11px] text-[#5c6e6a]/50">
         Powered by Cashfree &middot; PCI DSS compliant
       </p>
@@ -512,8 +517,10 @@ export default function Questionnaire() {
   const emailTouched = current?.type === "email" && emailValue.length > 0;
   const emailInvalid = emailTouched && !isValidEmail(emailValue);
 
+  const underage = current?.id === "age" && answers.age === UNDER_18;
   const canProceed =
     current &&
+    !underage &&
     (current.optional || hasAnswer) &&
     (current.type !== "email" || isValidEmail(emailValue));
 
@@ -770,6 +777,14 @@ export default function Questionnaire() {
                           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
                         </span>
                       </div>
+                      {underage && (
+                        <div className="mt-3 rounded-2xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-left text-[13px] leading-relaxed text-amber-950/90" role="alert">
+                          Reliefy is for adults aged 18 and over, so we can&apos;t book sessions for you here. Please talk to
+                          a parent, guardian or school counsellor. If you need to talk to someone now, call Tele-MANAS on{" "}
+                          <a href="tel:14416" className="font-semibold underline">14416</a> (free, 24×7), or{" "}
+                          <a href="tel:112" className="font-semibold underline">112</a> in an emergency.
+                        </div>
+                      )}
                       {current.note && (
                         <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-[#5c6e6a]/60">
                           <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>

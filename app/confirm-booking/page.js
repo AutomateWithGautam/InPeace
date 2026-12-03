@@ -14,9 +14,12 @@ import { formatPlanPrice } from "@/lib/formatCurrency";
 import { useMyPlans } from "@/lib/useMyPlans";
 import PlanAlreadyActive from "@/components/PlanAlreadyActive";
 import SignInToContinue from "@/components/SignInToContinue";
+import PaymentTerms from "@/components/PaymentTerms";
 import { restoreCheckout } from "@/lib/resumeCheckout";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
+
+const THERAPY_PLANS = config.stripe.plans.filter((p) => p.name === "Starter Care" || p.name === "Advanced Care");
 
 export default function ConfirmBooking() {
   const router = useRouter();
@@ -32,8 +35,11 @@ export default function ConfirmBooking() {
     restoreCheckout();
     const therapistId = sessionStorage.getItem("selectedTherapistId");
     const priceId = sessionStorage.getItem("selectedPriceId");
-    const p = config.stripe.plans.find((pl) => pl.priceId === priceId);
-    setPlanName(p?.name || "Starter Care");
+    // Arriving from a therapist profile (or with Community Care left over) there may be no
+    // therapy plan chosen yet: default to a single Starter session.
+    const p = THERAPY_PLANS.find((pl) => pl.priceId === priceId) || THERAPY_PLANS[0];
+    sessionStorage.setItem("selectedPriceId", p.priceId);
+    setPlanName(p.name);
 
     if (!therapistId) {
       router.push("/therapist-selection");
@@ -65,7 +71,10 @@ export default function ConfirmBooking() {
 
     try {
       const therapistId = sessionStorage.getItem("selectedTherapistId");
-      const priceId = sessionStorage.getItem("selectedPriceId");
+      // The plan shown on this page (the member may have switched it here).
+      const priceId = plan?.priceId;
+      if (!priceId) throw new Error("Please choose a plan first.");
+      sessionStorage.setItem("selectedPriceId", priceId);
 
       let answers = {};
       try {
@@ -83,15 +92,10 @@ export default function ConfirmBooking() {
       const rawPhone = String(phone || "").replace(/[^\d+]/g, "");
       const fullPhone = rawPhone.startsWith("+") ? rawPhone : `${phoneCode}${rawPhone}`;
 
-      if (!email) {
-        setError("Missing email. Please complete the intake form first.");
-        setSubmitting(false);
-        return;
-      }
-
-      if (!phone) {
-        setError("We need your phone number for payment. Please complete the short intake form first.");
-        setSubmitting(false);
+      // Came straight from a therapist profile without the intake form: do that first
+      // (the chosen therapist and plan are kept).
+      if (!email || !phone) {
+        router.push("/questionnaire");
         return;
       }
 
@@ -345,6 +349,7 @@ export default function ConfirmBooking() {
                   )}
                 </motion.button>
                 )}
+                {!me?.blocked?.[planName] && <PaymentTerms className="mt-4" />}
               </div>
 
               {/* Trust strip */}

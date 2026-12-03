@@ -82,13 +82,22 @@ export async function PATCH(req) {
   }
   const changed = (k) =>
     filtered[k] !== undefined && String(filtered[k] ?? "").trim() !== String(current[k] ?? "").trim();
+  // Types that need an issuing council (medical, foreign) must have one.
+  const type = licenceType(filtered.licenseType ?? current.licenseType);
+  const issuer = String(filtered.licenseIssuer ?? current.licenseIssuer ?? "").trim();
+  if (type?.issuerLabel && !issuer) {
+    return NextResponse.json({ error: `${type.issuerLabel} is required` }, { status: 400 });
+  }
+
   // An approved therapist stays bookable (clients already booked with them) but shows as
-  // "needs re-verification" to the admin; anyone else goes back into the review queue.
+  // "needs re-verification" to the admin.
   if (changed("license") || changed("licenseType") || changed("licenseIssuer")) {
-    if (current.status !== "approved") filtered.status = "pending";
     filtered.licenseVerifiedAt = null;
     filtered.licenseVerifiedBy = null;
   }
+  // A rejected therapist who updates their profile is resubmitting: back into the queue
+  // (the rejection email asks them to update their details).
+  if (current.status === "rejected") filtered.status = "pending";
 
   const therapist = await Therapist.findByIdAndUpdate(
     token.id,

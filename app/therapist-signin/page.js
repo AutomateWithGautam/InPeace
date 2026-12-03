@@ -36,6 +36,8 @@ export default function TherapistSignIn() {
     const code = new URLSearchParams(window.location.search).get("error");
     if (code === "NoTherapistAccount") {
       setError("There's no therapist account with that Google email. Sign in with your password, or apply to join first.");
+    } else if (code === "GoogleEmailUnverified") {
+      setError("Your Google account's email isn't verified. Please sign in with your password.");
     } else if (code) {
       setError("Google sign-in didn't work. Please try again or use your password.");
     }

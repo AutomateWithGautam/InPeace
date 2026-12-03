@@ -168,6 +168,8 @@ function SuccessContent() {
   const [gaveUp, setGaveUp] = useState(false);
   const [calendlyLoaded, setCalendlyLoaded] = useState(false);
   const [sessionBooked, setSessionBooked] = useState(false);
+  // Result of recording the picked time: "conflict" = no paid session was left for it.
+  const [scheduleIssue, setScheduleIssue] = useState(null); // null | "conflict" | "error"
   // Callback ref (state, not useRef): the embed mounts after the card-swap animation,
   // later than the state change that shows it, so the effect below must re-run then.
   const [calendlyEl, setCalendlyEl] = useState(null);
@@ -233,13 +235,24 @@ function SuccessContent() {
     function onMessage(e) {
       if (e.origin !== "https://calendly.com" || e.data?.event !== "calendly.event_scheduled") return;
       setSessionBooked(true);
-      if (bookingId) {
-        fetch(`/api/bookings/${bookingId}`, {
-          method: "PATCH",
-          headers: bookingHeaders(bookingId, { "Content-Type": "application/json" }),
-          body: JSON.stringify({ status: "session_booked", calendlyEventUrl: e.data?.payload?.event?.uri || "" }),
-        }).catch(() => {});
-      }
+      if (!bookingId) return;
+      const body = JSON.stringify({ status: "session_booked", calendlyEventUrl: e.data?.payload?.event?.uri || "" });
+      const record = async (tries) => {
+        try {
+          const res = await fetch(`/api/bookings/${bookingId}`, {
+            method: "PATCH",
+            headers: bookingHeaders(bookingId, { "Content-Type": "application/json" }),
+            body,
+          });
+          if (res.ok) return setScheduleIssue(null);
+          if (res.status === 409) return setScheduleIssue("conflict");
+          throw new Error(String(res.status));
+        } catch {
+          if (tries > 0) return setTimeout(() => record(tries - 1), 3000);
+          setScheduleIssue("error");
+        }
+      };
+      record(2);
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -249,7 +262,9 @@ function SuccessContent() {
   const isAdvanced = booking?.planType === "advanced";
   const isPaid = booking?.paymentStatus === "paid" && booking?.status !== "cancelled";
   const isFailed = booking?.paymentStatus === "failed";
-  const isPending = booking && !isPaid && !isFailed;
+  // Paid once, but the plan has since ended (cancelled, paused or expired).
+  const isEnded = booking?.paymentStatus === "paid" && booking?.status === "cancelled";
+  const isPending = booking && !isPaid && !isFailed && !isEnded;
   const sessionsLeft = isPaid ? Math.max((booking.sessionsTotal || 0) - (booking.sessionsUsed || 0), 0) : 0;
   const canPick = isPaid && sessionsLeft > 0 && !sessionBooked;
   const showCalendly = canPick && therapist?.calendly;
@@ -315,11 +330,30 @@ function SuccessContent() {
       <Card className="text-center">
         <h1 className={`${display.className} text-[1.7rem] leading-tight text-[#1f2d27]`}>The payment didn&apos;t go through</h1>
         <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-[#5f6f68]">
-          You haven&apos;t been charged for this booking. You can try again whenever you&apos;re ready.
+          This plan isn&apos;t active because a payment didn&apos;t go through. You can start again whenever
+          you&apos;re ready, or email support@reliefy.life if something looks wrong.
         </p>
         <Link href="/#pricing" className="mt-6 inline-flex rounded-full bg-[#24382e] px-6 py-3.5 text-sm font-semibold text-white">
           See plans
         </Link>
+      </Card>
+    );
+  } else if (isEnded) {
+    body = (
+      <Card className="text-center">
+        <h1 className={`${display.className} text-[1.7rem] leading-tight text-[#1f2d27]`}>This plan has ended</h1>
+        <p className="mx-auto mt-2 max-w-md text-[14.5px] leading-relaxed text-[#5f6f68]">
+          There are no sessions left to book on it. Your check-ins and notes are still on your dashboard, and you can
+          choose a new plan any time.
+        </p>
+        <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <Link href="/dashboard" className="inline-flex rounded-full bg-[#24382e] px-6 py-3.5 text-sm font-semibold text-white">
+            Go to dashboard
+          </Link>
+          <Link href="/#pricing" className="text-sm font-semibold text-[#24382e] underline">
+            See plans
+          </Link>
+        </div>
       </Card>
     );
   } else if (isPending) {
@@ -362,7 +396,12 @@ function SuccessContent() {
         <Card>
           <div className="text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7efe0] px-3 py-1 text-[12px] font-semibold text-[#24382e]">
-              <Check className="h-3 w-3" /> {fromDashboard ? `${booking.planName} · paid` : "Payment received"}
+              <Check className="h-3 w-3" />{" "}
+              {fromDashboard
+                ? `${booking.planName} · active`
+                : booking.awaitingFirstCharge
+                  ? "Plan active"
+                  : "Payment received"}
             </span>
             <h1 className={`${display.className} mt-3 text-[2rem] leading-[1.1] text-[#1f2d27] sm:text-[2.4rem]`}>
               {sessionBooked
@@ -379,11 +418,21 @@ function SuccessContent() {
                 ? `${therapistFirst} will see you on Google Meet.`
                 : canPick
                   ? `One last step: pick a time with ${therapistFirst} that works for you.`
-                  : isAdvanced
+                  : isAdvanced && booking.awaitingFirstCharge
+                    ? "You've booked your first session. Your other 2 unlock once your first monthly payment goes through."
+                    : isAdvanced
                     ? "You've booked all your sessions for this month. New ones unlock when your plan renews."
                     : "Your session is already booked. Check your email for the invite."}
             </p>
           </div>
+
+          {scheduleIssue && (
+            <p className="mx-auto mt-4 max-w-md rounded-2xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-center text-[13.5px] leading-relaxed text-amber-950/90" role="alert">
+              {scheduleIssue === "conflict"
+                ? "This booking had no paid sessions left, so that time isn't covered. Please cancel it from the Calendly email (or choose a new plan), and write to support@reliefy.life if you think this is wrong."
+                : "We couldn't save your session time on our side. It's still booked with your therapist; please email support@reliefy.life with the time you picked so we can update your plan."}
+            </p>
+          )}
 
           <div className="mt-7">
             <Tracker at={trackerAt} />
@@ -413,7 +462,8 @@ function SuccessContent() {
                 <dd className="font-semibold text-[#1f2d27]">{booking.planName}</dd>
               </div>
               <div>
-                <dt className="text-[#5f6f68]">Paid</dt>
+                {/* Advanced Care only authorises the mandate until the first monthly charge. */}
+                <dt className="text-[#5f6f68]">{booking.awaitingFirstCharge ? "Price" : "Paid"}</dt>
                 <dd className="font-semibold text-[#1f2d27]">
                   {formatPlanPrice(booking.amount, booking.currency || "INR")}
                   {isAdvanced && <span className="font-normal text-[#5f6f68]">/mo</span>}
@@ -439,7 +489,7 @@ function SuccessContent() {
           <Card className="mt-4 !p-0 overflow-hidden" delay={0.15}>
             <div className="border-b border-[#24382e]/[0.06] px-6 py-5 sm:px-8">
               <h2 className={`${display.className} text-xl text-[#1f2d27]`}>
-                {isAdvanced ? "Pick a time for your first session" : "Pick your session time"}
+                {booking.sessionsUsed > 0 ? "Pick a time for your next session" : isAdvanced ? "Pick a time for your first session" : "Pick your session time"}
               </h2>
               <p className="mt-1 text-[13px] text-[#5f6f68]">
                 These are {therapistFirst}&apos;s open slots. Choose one and confirm; it takes a minute.

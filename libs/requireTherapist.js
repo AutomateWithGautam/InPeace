@@ -23,13 +23,8 @@ export async function getSignedInTherapist(select = "-password") {
   // An exclusion list ("-password ...") already returns passwordChangedAt; an inclusion
   // list needs it added. MongoDB rejects a projection that mixes the two.
   const fields = /(^|\s)-/.test(select) ? select : `${select} passwordChangedAt`;
-  let therapist;
-  try {
-    therapist = await Therapist.findById(user.id).select(fields);
-  } catch (e) {
-    console.error("[getSignedInTherapist]", e.message);
-    return null;
-  }
+  // A database error throws (a 500), so it's never mistaken for "not signed in".
+  const therapist = await Therapist.findById(user.id).select(fields);
   if (!therapist || !sessionStillValid(user, therapist)) return null;
   return therapist;
 }

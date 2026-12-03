@@ -27,11 +27,16 @@ export async function GET() {
       .lean();
 
     // Members who opted in and are still in care with this therapist: a 14-day check-in
-    // summary (averages and tags only, never notes). Ended plans don't share any more.
+    // summary (averages and tags only, never notes). Ended plans don't share any more, and
+    // a one-off session stops sharing 45 days after its last activity.
+    const RECENT = Date.now() - 45 * 24 * 60 * 60 * 1000;
+    const inCare = (b) =>
+      b.status !== "cancelled" &&
+      (b.planType === "advanced" || new Date(b.updatedAt || b.createdAt).getTime() > RECENT);
     const sharing = [
       ...new Set(
         bookings
-          .filter((b) => b.status !== "cancelled" && b.user?.shareCheckinsWithTherapist)
+          .filter((b) => inCare(b) && b.user?.shareCheckinsWithTherapist)
           .map((b) => String(b.user._id))
       ),
     ];
@@ -48,7 +53,7 @@ export async function GET() {
       bookings: bookings.map((b) => ({
         ...serializeBooking(b),
         checkins:
-          b.status !== "cancelled" && b.user && summaries[String(b.user._id)] ? summaries[String(b.user._id)] : null,
+          inCare(b) && b.user && summaries[String(b.user._id)] ? summaries[String(b.user._id)] : null,
       })),
     });
   } catch (error) {
