@@ -59,8 +59,8 @@ const Hero = () => {
           </h1>
 
           <p className="max-w-md text-base leading-relaxed text-[#3d4f4c]/85 sm:text-lg">
-            {config.appName} connects you with caring therapists, coaches, and
-            a private peer community — so you never have to carry it all alone.
+            {config.appName} connects you with licensed therapists and a
+            private, caring community, so you never have to carry it all alone.
           </p>
 
           <div className="flex w-full flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center lg:justify-start">

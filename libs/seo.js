@@ -41,7 +41,7 @@ export const getSEOTags = ({
       description: openGraph?.description || config.appDescription,
       url: openGraph?.url || `https://${config.domainName}/`,
       siteName: openGraph?.title || config.appName,
-      locale: "en_US",
+      locale: "en_IN",
       type: "website",
     },
 
