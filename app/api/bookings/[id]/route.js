@@ -10,7 +10,7 @@ import { canAccessBooking } from "@/libs/bookingAccess";
 
 // Fields a client page may read. Never includes the user's contact details or the token hash.
 const PUBLIC_FIELDS =
-  "therapist planName planType status sessionsTotal sessionsUsed paymentStatus calendlyEventUrl amount currency createdAt accessEndsAt";
+  "therapist planName planType status sessionsTotal sessionsUsed paymentStatus calendlyEventUrl amount currency createdAt accessEndsAt awaitingFirstCharge";
 
 const THERAPIST_FIELDS =
   "firstName lastName photo calendly specialties therapyTypes clientFocus language availability yearsOfExperience bio";
@@ -72,7 +72,7 @@ export async function PATCH(req, { params }) {
     const { error, booking } = await loadAuthorized(req, id);
     if (error) return error;
 
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) ?? {};
     if (body.status !== "session_booked") {
       return NextResponse.json({ error: "Unsupported update" }, { status: 400 });
     }

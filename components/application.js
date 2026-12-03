@@ -6,6 +6,7 @@ import { Fraunces } from "next/font/google";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { serializeTherapistAnswersForStorage } from "@/lib/serializeTherapistAnswers";
+import { MAX_PHOTO_BYTES, normalizeCalendly } from "@/lib/therapistProfile";
 import {
   COUNTRY_OPTIONS,
   LANGUAGE_OPTIONS,
@@ -263,8 +264,8 @@ export default function TherapistSignup() {
       case "calendly": {
         const v = String(a.calendly || "").trim();
         if (!v) return "A booking link is required.";
-        if (!isValidHttpUrl(v)) {
-          return "Enter a valid URL (e.g. https://calendly.com/your-link).";
+        if (!isValidHttpUrl(/^https?:\/\//i.test(v) ? v : `https://${v}`) || normalizeCalendly(v).error) {
+          return "Use your Calendly link (e.g. https://calendly.com/your-name/session).";
         }
         break;
       }
@@ -534,9 +535,17 @@ export default function TherapistSignup() {
                   type="file"
                   accept="image/*"
                   className={`${inputClass} cursor-pointer file:mr-4 file:rounded-full file:border-0 file:bg-emerald-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-900`}
-                  onChange={(e) =>
-                    setField(current.id, e.target.files?.[0] || null)
-                  }
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    if (file && file.size > MAX_PHOTO_BYTES) {
+                      e.target.value = "";
+                      setField(current.id, null);
+                      setErrors((prev) => ({ ...prev, [current.id]: "Photo must be under 500 KB. Try a smaller or cropped image." }));
+                      return;
+                    }
+                    setErrors((prev) => ({ ...prev, [current.id]: "" }));
+                    setField(current.id, file);
+                  }}
                 />
                 {answers[current.id] instanceof File && (
                   <div className="mt-3 flex items-center gap-3">

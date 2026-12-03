@@ -422,7 +422,7 @@ function SuccessContent() {
               <div>
                 <dt className="text-[#5f6f68]">Sessions</dt>
                 <dd className="font-semibold text-[#1f2d27]">
-                  {isAdvanced ? `${booking.sessionsTotal} a month` : booking.sessionsTotal}
+                  {isAdvanced ? "3 a month" : booking.sessionsTotal}
                 </dd>
               </div>
             </dl>
@@ -478,6 +478,12 @@ function SuccessContent() {
                 </li>
               ))}
             </ul>
+            {isAdvanced && booking.awaitingFirstCharge && (
+              <p className="mt-4 rounded-2xl bg-[#f2f5f1] px-4 py-3 text-[13px] text-[#3d4f4c]">
+                Your other 2 sessions this month unlock once your first monthly payment of{" "}
+                {formatPlanPrice(booking.amount, booking.currency || "INR")} goes through, usually within 2 days.
+              </p>
+            )}
             {isAdvanced && sessionBooked && sessionsLeft - 1 > 0 && (
               <p className="mt-4 rounded-2xl bg-[#f2f5f1] px-4 py-3 text-[13px] text-[#3d4f4c]">
                 You have {sessionsLeft - 1} more session{sessionsLeft - 1 === 1 ? "" : "s"} this month. Book them any time

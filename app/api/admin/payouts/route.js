@@ -78,7 +78,7 @@ export async function POST(req) {
   }
 
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) ?? {};
     const therapistId = String(body.therapistId || "");
     const reference = String(body.reference || "").trim().slice(0, 120);
     // Guards against marking rows that arrived after the admin looked at the total.

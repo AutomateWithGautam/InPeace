@@ -9,7 +9,7 @@ const MIN_PASSWORD = 8;
 // Sets a new therapist password from a valid, unexpired reset token.
 export async function POST(req) {
   try {
-    const { token, password } = await req.json().catch(() => ({}));
+    const { token, password } = (await req.json().catch(() => null)) ?? {};
     if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
       return NextResponse.json({ error: "This reset link isn't valid. Please request a new one." }, { status: 400 });
     }
@@ -34,6 +34,8 @@ export async function POST(req) {
     therapist.password = await bcrypt.hash(password, 10);
     therapist.passwordResetHash = undefined;
     therapist.passwordResetExpires = undefined;
+    // Signs out every existing session (e.g. someone who had the old password).
+    therapist.passwordChangedAt = new Date();
     await therapist.save({ validateBeforeSave: false });
 
     return NextResponse.json({ ok: true });

@@ -59,7 +59,10 @@ export async function GET(req) {
       planName: order.order_note || "",
     });
   } catch (e) {
-    console.error("Verify order error:", e.message);
+    if (e.response?.status === 404) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    console.error("Verify order error:", e.response?.status || "", e.message);
     return NextResponse.json({ error: "Failed to verify order" }, { status: 500 });
   }
 }

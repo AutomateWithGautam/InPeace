@@ -101,7 +101,7 @@ export default function TherapistInfo() {
     );
     if (strongRegex.test(password)) {
       setPasswordStrength("Strong");
-    } else if (password.length >= 6) {
+    } else if (password.length >= 8) {
       setPasswordStrength("Medium");
     } else if (password.length > 0) {
       setPasswordStrength("Weak");
@@ -124,8 +124,8 @@ export default function TherapistInfo() {
 
     if (!userInfo.password) {
       newErrors.password = "Password is required";
-    } else if (userInfo.password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters";
+    } else if (userInfo.password.length < 8) {
+      newErrors.password = "Password must be at least 8 characters";
     }
 
     if (userInfo.password !== userInfo.confirmPassword) {

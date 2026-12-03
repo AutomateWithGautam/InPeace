@@ -60,7 +60,11 @@ export default function TherapistSignIn() {
       });
 
       if (res?.error) {
-        setError("Invalid email or password. Please try again.");
+        setError(
+          res.error === "TooManyAttempts"
+            ? "Too many sign-in attempts. Please wait 15 minutes, or reset your password."
+            : "Invalid email or password. Please try again."
+        );
         setLoading(false);
         return;
       }

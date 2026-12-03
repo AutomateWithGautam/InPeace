@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { PRICING_ANSWER } from "@/components/StructuredData";
 
 const faqList = [
   {
@@ -27,6 +28,10 @@ const faqList = [
         <p>After each session your therapist shares a short summary and next steps on your dashboard.</p>
       </div>
     ),
+  },
+  {
+    question: "How much does Reliefy cost?",
+    answer: <div className="space-y-2 leading-relaxed">{PRICING_ANSWER}</div>,
   },
   {
     question: "Who are the therapists?",

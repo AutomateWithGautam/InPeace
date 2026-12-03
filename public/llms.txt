@@ -1,0 +1,28 @@
+# Reliefy
+
+> Reliefy (https://reliefy.life) is an India-first online mental health platform. Members book private 40-minute therapy sessions on Google Meet with a therapist they choose, join a private moderated peer community, and use daily mood check-ins, guided habits and an AI wellness companion between sessions. Prices are in Indian rupees.
+
+Reliefy is not an emergency service. Anyone in danger or thinking about suicide in India should call Tele-MANAS on 14416 (free, 24x7) or the emergency number 112.
+
+## Plans
+
+- Community Care: ₹79 a month. Private moderated community, topic-based support channels, daily mood check-ins.
+- Starter Care: ₹1,200 one-time. One private 40-minute session on Google Meet, with a session summary and next steps from the therapist.
+- Advanced Care: ₹4,000 a month. Three private 40-minute sessions a month with the same therapist, session summaries, mood tracking and the community. Cancel anytime from the dashboard.
+
+## How it works
+
+1. Choose a plan and answer a short questionnaire.
+2. Pick a therapist whose profile fits (specialties, languages, experience).
+3. Pay securely, then choose a time on the therapist's calendar.
+4. Join the session on a private Google Meet link.
+
+## Pages
+
+- [Home and pricing](https://reliefy.life/): what Reliefy offers, plans and FAQ
+- [For therapists](https://reliefy.life/therapist-info): how licensed therapists and counsellors join Reliefy
+- [Contact](https://reliefy.life/contact): support@reliefy.life
+- [Privacy policy](https://reliefy.life/privacy-policy)
+- [Refund policy](https://reliefy.life/Refund-Policy)
+- [Terms of service](https://reliefy.life/tos)
+- [Medical disclaimer](https://reliefy.life/Medical-Disclaimer)

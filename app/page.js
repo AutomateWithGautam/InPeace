@@ -1,3 +1,4 @@
+import { getSEOTags } from "@/libs/seo";
 import { Suspense } from "react";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
@@ -5,6 +6,7 @@ import Problem from "@/components/Problem";
 import FeaturesAccordion from "@/components/FeaturesAccordion";
 import Pricing from "@/components/Pricing";
 import FAQ from "@/components/FAQ";
+import StructuredData from "@/components/StructuredData";
 import Footer from "@/components/Footer";
 
 function PricingFallback() {
@@ -15,9 +17,15 @@ function PricingFallback() {
   );
 }
 
+export const metadata = getSEOTags({
+  title: "Online Therapy in India | Reliefy",
+  canonicalUrlRelative: "/",
+});
+
 export default function Home() {
   return (
     <>
+      <StructuredData />
       <Header />
       <main className="min-h-screen">
         <Hero />

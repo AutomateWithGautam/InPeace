@@ -11,6 +11,8 @@ import { formatPlanPrice } from "@/lib/formatCurrency";
 import { PHONE_COUNTRY_CODES, validatePhone, phoneDigitHint } from "@/lib/therapistSignupConstants";
 import { useMyPlans } from "@/lib/useMyPlans";
 import PlanAlreadyActive from "@/components/PlanAlreadyActive";
+import SignInToContinue from "@/components/SignInToContinue";
+import { restoreCheckout } from "@/lib/resumeCheckout";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -209,7 +211,7 @@ const buildQuestions = () => {
   };
 };
 
-function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signedIn }) {
+function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signedIn, signInNeeded }) {
   const currency = plan?.currency ?? "INR";
 
   return (
@@ -294,6 +296,12 @@ function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signed
         ))}
       </div>
 
+      {signInNeeded && (
+        <div className="mb-4">
+          <SignInToContinue email={signInNeeded.email} message={signInNeeded.message} returnTo="/questionnaire" />
+        </div>
+      )}
+
       {error && (
         <p className="mb-4 rounded-2xl border border-red-200/60 bg-red-50 px-4 py-3 text-[13px] text-red-700" role="alert">
           {error}
@@ -359,6 +367,7 @@ export default function Questionnaire() {
   const [phoneCode, setPhoneCode] = useState("+91");
   const [phoneError, setPhoneError] = useState("");
   const [showSummary, setShowSummary] = useState(false);
+  const [signInNeeded, setSignInNeeded] = useState(null); // { email, message }
   // Signed-in members: their email (and phone, if we have it) are already known.
   const { me } = useMyPlans();
 
@@ -370,6 +379,8 @@ export default function Questionnaire() {
   }, [planName]);
 
   useEffect(() => {
+    // Back from the sign-in link: put their answers back and go straight to the summary.
+    const resumed = restoreCheckout();
     const priceId = sessionStorage.getItem("selectedPriceId");
     const p = config.stripe.plans.find((p) => p.priceId === priceId);
     // No (or an outdated) plan selected, e.g. opened /questionnaire directly: pick a plan first.
@@ -378,6 +389,18 @@ export default function Questionnaire() {
       return;
     }
     setPlanName(p.name);
+    if (resumed) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem("questionnaireAnswers") || "null");
+        if (saved && typeof saved === "object") {
+          setAnswers(saved);
+          setPhoneCode(sessionStorage.getItem("phoneCode") || "+91");
+          setShowSummary(true);
+        }
+      } catch {
+        /* start the form again */
+      }
+    }
   }, [router]);
 
   const allQuestions = buildQuestions();
@@ -406,6 +429,7 @@ export default function Questionnaire() {
 
     setLoading(true);
     setCheckoutError("");
+    setSignInNeeded(null);
     try {
       const { email, phone, ...questionnaireAnswers } = answers;
       const priceId = sessionStorage.getItem("selectedPriceId");
@@ -424,6 +448,14 @@ export default function Questionnaire() {
       });
 
       const data = await response.json().catch(() => ({}));
+      if (data.code === "SIGN_IN_REQUIRED") {
+        // Park the answers so the sign-in link can bring them back here.
+        sessionStorage.setItem("questionnaireAnswers", JSON.stringify(answers));
+        sessionStorage.setItem("phoneCode", phoneCode);
+        setSignInNeeded({ email, message: data.error });
+        setLoading(false);
+        return;
+      }
       if (!response.ok) throw new Error(data.error || "We couldn't start the payment. Please try again.");
 
       if (data.type === "subscription") {
@@ -608,6 +640,7 @@ export default function Questionnaire() {
                 loading={loading}
                 error={checkoutError}
                 signedIn={Boolean(me)}
+                signInNeeded={signInNeeded}
               />
             ) : (
               <motion.div

@@ -126,7 +126,7 @@ function HabitCard({ habit, onOpen, onChange, onError }) {
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#24382e] text-white">{Icon.check("h-3 w-3")}</span>
               Done for today
             </span>
-            <button type="button" onClick={() => act("toggle")} disabled={busy} className="rounded-full px-3 py-2.5 text-xs font-medium text-[#5f6f68] hover:text-[#1f2d27]">
+            <button type="button" onClick={() => act("undo")} disabled={busy} className="rounded-full px-3 py-2.5 text-xs font-medium text-[#5f6f68] hover:text-[#1f2d27]">
               Undo
             </button>
           </>
@@ -139,7 +139,7 @@ function HabitCard({ habit, onOpen, onChange, onError }) {
             type="button"
             whileTap={{ scale: 0.97 }}
             disabled={busy}
-            onClick={() => (habit.program && !habit.finished ? onOpen(habit.id) : act("toggle"))}
+            onClick={() => (habit.program && !habit.finished ? onOpen(habit.id) : act("done"))}
             className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#24382e] py-2.5 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgba(36,56,46,0.8)] transition-colors hover:bg-[#1a2a22]"
           >
             {habit.program && !habit.finished ? (
@@ -372,7 +372,7 @@ export default function HabitsPanel({ habits, onHabitsChange }) {
 
   // Marks today done from the activity sheet and returns the updated habit.
   const markDone = async () => {
-    const { habit: h } = await call(`/api/me/habits/${current.id}`, "PATCH", { action: "toggle" });
+    const { habit: h } = await call(`/api/me/habits/${current.id}`, "PATCH", { action: "done" });
     // Keep the sheet's habit stable during the celebration; update the list behind it.
     onHabitsChange((prev) => prev.map((x) => (x.id === h.id ? h : x)));
     return h;

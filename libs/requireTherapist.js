@@ -5,6 +5,26 @@ import { authOptions } from "@/libs/next-auth";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 
+/** False when the password was reset after this session signed in (the session is revoked). */
+function sessionStillValid(user, therapist) {
+  if (!therapist?.passwordChangedAt) return true;
+  return Number(user.authAt || 0) >= new Date(therapist.passwordChangedAt).getTime();
+}
+
+/**
+ * The signed-in therapist (any status), or null. For pages that pending therapists use
+ * too, such as editing the profile or uploading a certificate.
+ */
+export async function getSignedInTherapist(select = "-password") {
+  const session = await getServerSession(authOptions);
+  const user = session?.user;
+  if (!user?.id || user.role !== "therapist" || !mongoose.Types.ObjectId.isValid(user.id)) return null;
+  await connectMongo();
+  const therapist = await Therapist.findById(user.id).select(`${select} passwordChangedAt`);
+  if (!therapist || !sessionStillValid(user, therapist)) return null;
+  return therapist;
+}
+
 /**
  * Returns the signed-in therapist's id, or null unless the caller is a signed-in
  * therapist whose profile is currently approved. Status is read from the database
@@ -17,8 +37,8 @@ export async function getTherapistId() {
   if (!mongoose.Types.ObjectId.isValid(id)) return null;
 
   await connectMongo();
-  const approved = await Therapist.exists({ _id: id, status: "approved" });
-  return approved ? id : null;
+  const therapist = await Therapist.findById(id).select("status passwordChangedAt").lean();
+  return therapist?.status === "approved" && sessionStillValid(session.user, therapist) ? id : null;
 }
 
 /**
@@ -32,8 +52,11 @@ export async function requireApprovedTherapist() {
     return { response: NextResponse.json({ error: "Please sign in as a therapist." }, { status: 401 }) };
   }
   await connectMongo();
-  const therapist = await Therapist.findById(id).select("status").lean();
-  if (therapist?.status !== "approved") {
+  const therapist = await Therapist.findById(id).select("status passwordChangedAt").lean();
+  if (!therapist || !sessionStillValid(session.user, therapist)) {
+    return { response: NextResponse.json({ error: "Please sign in as a therapist." }, { status: 401 }) };
+  }
+  if (therapist.status !== "approved") {
     return {
       response: NextResponse.json(
         { error: "Your profile is still under review.", code: "not_approved", status: therapist?.status || null },

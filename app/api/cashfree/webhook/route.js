@@ -9,8 +9,10 @@ import {
   findUserBySubscription,
   markOrderFailed,
   markOrderPaid,
+  markOrderRefunded,
   recordEarning,
 } from "@/libs/payments";
+import User from "@/models/User";
 
 // Reject events older than this so a captured webhook can't be replayed later.
 const MAX_EVENT_AGE_MS = 10 * 60 * 1000;
@@ -79,6 +81,14 @@ export async function POST(req) {
       if (data?.order?.order_id) await markOrderFailed(data.order.order_id);
       return NextResponse.json({ received: true });
     }
+    // Refund issued from the Cashfree dashboard: don't pay the therapist for returned money.
+    if (type === "REFUND_STATUS_WEBHOOK") {
+      const refund = data?.refund;
+      if (refund?.order_id && refund?.refund_status === "SUCCESS") {
+        await markOrderRefunded(refund.order_id, refund.refund_amount);
+      }
+      return NextResponse.json({ received: true });
+    }
 
     // ── Subscriptions (Community Care, Advanced Care) ──
     const subscriptionId = subIdOf(data);
@@ -90,35 +100,65 @@ export async function POST(req) {
       return NextResponse.json({ received: true });
     }
 
+    const planName = data?.plan_details?.plan_name || data?.subscription_details?.plan_details?.plan_name;
+    // Events for a checkout that isn't the member's live subscription (an upgrade that was
+    // abandoned or declined) must not touch the live plan's status, access or emails.
+    const isLive = user.subscriptionId === subscriptionId;
+
     if (type === "SUBSCRIPTION_STATUS_CHANGED" || type === "SUBSCRIPTION_STATUS_CHANGE") {
       const status =
         data?.subscription_status ||
         data?.subscription_details?.subscription_status ||
         data?.subscription?.subscription_status;
-      user.subscriptionStatus = status;
-      await user.save();
 
       if (status === "ACTIVE") {
-        await activateSubscription(user, subscriptionId, data?.plan_details?.plan_name);
-      } else if (STOPPED.has(status)) {
-        await deactivateSubscription(user, subscriptionId);
+        await activateSubscription(user, subscriptionId, planName);
+      } else if (!isLive) {
+        if (user.pendingSubscriptionId === subscriptionId && STOPPED.has(status)) {
+          await User.updateOne({ _id: user._id }, { $unset: { pendingSubscriptionId: 1, pendingPlanName: 1 } });
+        }
+      } else {
+        user.subscriptionStatus = status;
+        await user.save();
+        if (STOPPED.has(status)) await deactivateSubscription(user, subscriptionId);
       }
       return NextResponse.json({ received: true });
     }
 
     if (type === "SUBSCRIPTION_PAYMENT_SUCCESS") {
-      const { booking } = await activateSubscription(user, subscriptionId, data?.plan_details?.plan_name);
+      const payment = data?.payment || data;
+      const amount = Number(payment?.payment_amount ?? data?.payment_amount);
+      // The mandate authorisation (₹1, refunded) is not a charge: no earning, no refill.
+      const isAuth =
+        payment?.payment_type === "AUTH" || data?.payment_type === "AUTH" || (Number.isFinite(amount) && amount < 10);
+      const { booking } = await activateSubscription(user, subscriptionId, planName);
+      if (isAuth) return NextResponse.json({ received: true });
+
+      await User.updateOne({ _id: user._id }, { $set: { lastChargedAt: new Date() } });
 
       // Each successful monthly charge is money received for the therapist's client.
       if (booking) {
+        // Without a payment id, key on the day (not the month) so a retry later in the
+        // month after a failed charge is still recorded.
         const paymentId =
-          data?.cf_payment_id || data?.payment?.cf_payment_id || data?.payment_id || new Date().toISOString().slice(0, 7);
-        const amount = data?.payment_amount ?? data?.payment?.payment_amount ?? booking.amount;
-        await recordEarning({ key: `sub:${subscriptionId}:${paymentId}`, booking, amount });
+          payment?.cf_payment_id || data?.cf_payment_id || data?.payment_id || new Date().toISOString().slice(0, 10);
+        await recordEarning({
+          key: `sub:${subscriptionId}:${paymentId}`,
+          booking,
+          amount: Number.isFinite(amount) ? amount : booking.amount,
+        });
       }
 
-      // New billing month for Advanced Care: refill sessions (not on the first charge).
       if (booking && booking.planType === "advanced") {
+        // First real charge: unlock the remaining sessions of month 1.
+        if (booking.awaitingFirstCharge) {
+          await Booking.updateOne(
+            { _id: booking._id },
+            { $set: { sessionsTotal: 3 }, $unset: { awaitingFirstCharge: 1 } }
+          );
+          return NextResponse.json({ received: true });
+        }
+        // New billing month: refill sessions.
         const lastReset = booking.sessionsResetAt ? booking.sessionsResetAt.getTime() : 0;
         if (Date.now() - lastReset >= MIN_RESET_GAP_MS) {
           await Booking.updateOne(
@@ -136,6 +176,7 @@ export async function POST(req) {
     }
 
     if (type === "SUBSCRIPTION_PAYMENT_FAILED" || type === "SUBSCRIPTION_PAYMENT_FAILURE") {
+      if (!isLive) return NextResponse.json({ received: true }); // e.g. a declined upgrade authorisation
       await deactivateSubscription(user, subscriptionId, { failed: true });
       user.subscriptionStatus = "PAYMENT_FAILED";
       await user.save();

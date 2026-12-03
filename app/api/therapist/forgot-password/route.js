@@ -4,6 +4,7 @@ import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 import { sendTherapistPasswordResetEmail } from "@/libs/emails";
 import config from "@/config";
+import { isRateLimited, clientIp } from "@/libs/rateLimit";
 
 const EXPIRES_MS = 60 * 60 * 1000;
 // Don't send another email if one went out in the last 2 minutes.
@@ -11,12 +12,15 @@ const RESEND_GAP_MS = 2 * 60 * 1000;
 
 export async function POST(req) {
   try {
-    const { email } = await req.json().catch(() => ({}));
+    const { email } = (await req.json().catch(() => null)) ?? {};
     if (!email || typeof email !== "string") {
       return NextResponse.json({ error: "Email is required." }, { status: 400 });
     }
 
     await connectMongo();
+    if (await isRateLimited(`forgot:${clientIp(req.headers)}`, 10, 60 * 60 * 1000)) {
+      return NextResponse.json({ error: "Too many requests. Please try again in an hour." }, { status: 429 });
+    }
     const therapist = await Therapist.findOne({ email: email.trim().toLowerCase() }).select(
       "+passwordResetHash +passwordResetExpires firstName email"
     );

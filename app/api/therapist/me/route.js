@@ -1,22 +1,18 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 import { licenceType } from "@/lib/licenceTypes";
+import { getSignedInTherapist } from "@/libs/requireTherapist";
+import { normalizeCalendly, validateBio, validatePhoto } from "@/lib/therapistProfile";
 
-export async function GET(req) {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-  if (!token?.id || token.role !== "therapist") {
+export async function GET() {
+  const therapist = await getSignedInTherapist("-password -licenseVerifiedBy");
+  if (!therapist) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  await connectMongo();
-  const therapist = await Therapist.findById(token.id).select("-password");
-  if (!therapist) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
-  return NextResponse.json(therapist);
+  const json = therapist.toJSON();
+  delete json.passwordChangedAt;
+  return NextResponse.json(json);
 }
 
 const ALLOWED_FIELDS = [
@@ -41,12 +37,13 @@ const ALLOWED_FIELDS = [
 ];
 
 export async function PATCH(req) {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-  if (!token?.id || token.role !== "therapist") {
+  const me = await getSignedInTherapist("_id");
+  if (!me) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const token = { id: String(me._id) };
 
-  const updates = await req.json();
+  const updates = (await req.json().catch(() => null)) ?? {};
   const filtered = {};
   for (const key of ALLOWED_FIELDS) {
     if (updates[key] !== undefined) {
@@ -59,15 +56,17 @@ export async function PATCH(req) {
   }
 
   // The scheduling link is shown to clients as a link/embed: only real Calendly URLs.
-  if (filtered.calendly !== undefined && filtered.calendly !== "") {
-    const ok = /^https:\/\/(www\.)?calendly\.com\/[A-Za-z0-9._~\-/]+$/.test(String(filtered.calendly).trim());
-    if (!ok) {
-      return NextResponse.json(
-        { error: "Please use your Calendly link, e.g. https://calendly.com/your-name/session" },
-        { status: 400 }
-      );
+  for (const [key, check] of [["calendly", normalizeCalendly], ["photo", validatePhoto], ["bio", validateBio]]) {
+    if (filtered[key] === undefined) continue;
+    const r = check(filtered[key]);
+    if (r.error) return NextResponse.json({ error: r.error }, { status: 400 });
+    filtered[key] = r.value;
+  }
+  for (const key of ["firstName", "lastName"]) {
+    if (filtered[key] !== undefined) {
+      filtered[key] = String(filtered[key]).trim().slice(0, 80);
+      if (!filtered[key]) return NextResponse.json({ error: "Name can't be empty" }, { status: 400 });
     }
-    filtered.calendly = String(filtered.calendly).trim();
   }
 
   await connectMongo();
@@ -76,15 +75,17 @@ export async function PATCH(req) {
     return NextResponse.json({ error: "Choose your type of licence" }, { status: 400 });
   }
 
-  // A changed credential needs to be checked again before clients can book.
+  // A changed credential needs to be checked again by the admin.
   const current = await Therapist.findById(token.id).select("license licenseType licenseIssuer status").lean();
   if (!current) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   const changed = (k) =>
     filtered[k] !== undefined && String(filtered[k] ?? "").trim() !== String(current[k] ?? "").trim();
+  // An approved therapist stays bookable (clients already booked with them) but shows as
+  // "needs re-verification" to the admin; anyone else goes back into the review queue.
   if (changed("license") || changed("licenseType") || changed("licenseIssuer")) {
-    filtered.status = "pending";
+    if (current.status !== "approved") filtered.status = "pending";
     filtered.licenseVerifiedAt = null;
     filtered.licenseVerifiedBy = null;
   }
@@ -93,7 +94,7 @@ export async function PATCH(req) {
     token.id,
     { $set: filtered },
     { new: true, runValidators: true }
-  ).select("-password");
+  ).select("-password -licenseVerifiedBy -passwordChangedAt");
 
   if (!therapist) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

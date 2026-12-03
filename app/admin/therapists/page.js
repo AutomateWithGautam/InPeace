@@ -10,6 +10,8 @@ const fmt = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric"
 
 function Row({ t, onDone }) {
   const type = licenceType(t.licenseType);
+  // Approved therapists who changed their licence or certificate need checking again.
+  const needsReview = t.status !== "approved" || !t.licenseVerifiedAt;
   const [checked, setChecked] = useState(false);
   const [note, setNote] = useState(t.reviewNote || "");
   const [busy, setBusy] = useState(false);
@@ -43,10 +45,16 @@ function Row({ t, onDone }) {
             {t.email} · {t.phone} · {t.country} · applied {fmt(t.createdAt)}
           </p>
         </div>
-        {t.licenseVerifiedAt && (
+        {t.licenseVerifiedAt ? (
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
             Verified {fmt(t.licenseVerifiedAt)} by {t.licenseVerifiedBy}
           </span>
+        ) : (
+          t.status === "approved" && (
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">
+              Needs verification
+            </span>
+          )
         )}
       </div>
 
@@ -77,6 +85,18 @@ function Row({ t, onDone }) {
             )}
           </dd>
         </div>
+        <div>
+          <dt className="text-xs text-[#5c6e6a]">Booking link</dt>
+          <dd className="break-all">
+            {t.calendly ? (
+              <a className="link link-primary" href={t.calendly} target="_blank" rel="noopener noreferrer">
+                {t.calendly}
+              </a>
+            ) : (
+              <span className="text-amber-700">Not added (members can&apos;t book them yet)</span>
+            )}
+          </dd>
+        </div>
       </dl>
 
       <div className="mt-4 rounded-xl bg-[#f6f9f7] p-3 text-sm text-[#3d4f4c]">
@@ -95,7 +115,7 @@ function Row({ t, onDone }) {
         )}
       </div>
 
-      {t.status !== "approved" && (
+      {needsReview && (
         <label className="mt-4 flex items-start gap-2 text-sm">
           <input type="checkbox" className="checkbox checkbox-sm mt-0.5" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
           I checked this credential and it matches the person applying.
@@ -114,9 +134,9 @@ function Row({ t, onDone }) {
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
 
       <div className="mt-3 flex flex-wrap gap-2">
-        {t.status !== "approved" && (
+        {needsReview && (
           <button className="btn btn-sm btn-primary" disabled={busy || !checked} onClick={() => act("approve")}>
-            Approve
+            {t.status === "approved" ? "Mark verified" : "Approve"}
           </button>
         )}
         <button className="btn btn-sm btn-outline btn-error" disabled={busy || !note.trim()} onClick={() => act("reject")}>

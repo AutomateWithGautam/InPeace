@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
 import config from "@/config";
-import { MOODS } from "@/lib/moodDay";
+import { MOODS, dayKey } from "@/lib/moodDay";
 import { CHECKIN_TAGS } from "@/lib/checkinTags";
 import { Icon, Panel, display } from "@/components/dashboard/ui";
 import HabitsPanel from "@/components/dashboard/HabitsPanel";
@@ -32,7 +32,8 @@ function formatDate(value) {
 
 function dayLabel(day, style = "narrow") {
   const [y, m, d] = day.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-IN", { weekday: style }).format(new Date(Date.UTC(y, m - 1, d, 6)));
+  // Format in UTC so the weekday is right in every time zone (not only India).
+  return new Intl.DateTimeFormat("en-IN", { weekday: style, timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d, 6)));
 }
 
 /* ───────────────────────── Icons ───────────────────────── */
@@ -226,6 +227,7 @@ function BreatheStep({ done, onDone }) {
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(0); // index across all rounds
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const timer = useRef(null);
   const total = PHASES.length * ROUNDS;
   const phase = PHASES[step % PHASES.length];
@@ -238,13 +240,17 @@ function BreatheStep({ done, onDone }) {
       setRunning(false);
       (async () => {
         setSaving(true);
+        setSaveError("");
         try {
           const res = await fetch("/api/me/ritual", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ step: "breathe" }),
           });
-          if (res.ok) onDone(await res.json());
+          if (!res.ok) throw new Error();
+          onDone(await res.json());
+        } catch {
+          setSaveError("Nicely done. We couldn't save it just now, so try the breath again later to mark it.");
         } finally {
           setSaving(false);
         }
@@ -295,6 +301,7 @@ function BreatheStep({ done, onDone }) {
           {saving ? "Saving…" : done ? "Breathe again" : "Start"}
         </button>
       )}
+      {saveError && !running && <p className="mt-3 max-w-sm text-sm text-red-700" role="alert">{saveError}</p>}
     </div>
   );
 }
@@ -470,17 +477,19 @@ function RitualCard({ todayMood, ritual, onMoodSaved, onRitualSaved }) {
   );
 }
 
-function SupportNudge({ therapist }) {
+function SupportNudge({ therapist, plan }) {
+  const left = plan ? Math.max(plan.sessionsTotal - plan.sessionsUsed, 0) : 0;
   return (
     <section className="rounded-[28px] border border-amber-200/70 bg-amber-50 p-6">
       <p className={`${display.className} text-xl text-amber-950`}>Rough day? You don&apos;t have to carry it alone.</p>
       <ul className="mt-3 space-y-2 text-sm leading-relaxed text-amber-950/85">
-        {therapist?.calendly && (
+        {therapist?.calendly && left > 0 && plan?.bookingId && (
           <li>
             Book a session with {therapist.name.split(" ")[0]}:{" "}
-            <a href={therapist.calendly} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+            {/* Through our page, so the session counts against the plan. */}
+            <Link href={`/booking-success?bookingId=${plan.bookingId}&from=dashboard`} className="font-semibold underline">
               see open slots
-            </a>
+            </Link>
           </li>
         )}
         <li>The one-minute breath above can help take the edge off.</li>
@@ -654,6 +663,12 @@ function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
           </div>
         )}
       </div>
+
+      {plan?.awaitingFirstCharge && (
+        <p className="mt-3 rounded-2xl bg-[#f6f4ee] px-4 py-2.5 text-[12.5px] leading-snug text-[#5f6f68]">
+          Your other 2 sessions this month unlock once your first monthly payment goes through, usually within 2 days.
+        </p>
+      )}
 
       <div className="mt-4 rounded-2xl border border-dashed border-[#9cb88a] p-4">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#24382e]/70">
@@ -1136,6 +1151,21 @@ function DashboardContent() {
     load();
   }, [load]);
 
+  // Left open overnight: when the member comes back on a new day, load the new day's ritual.
+  const loadedDay = data?.ritual?.today;
+  useEffect(() => {
+    if (!loadedDay) return;
+    const check = () => {
+      if (document.visibilityState === "visible" && dayKey() !== loadedDay) load();
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, [loadedDay, load]);
+
   const today = data?.ritual?.today;
   const todayMood = data?.moods.entries.find((e) => e.day === today) || null;
 
@@ -1240,7 +1270,7 @@ function DashboardContent() {
               <div className="grid gap-5 lg:grid-cols-3">
                 <div className="space-y-5 lg:col-span-2">
                   <RitualCard todayMood={todayMood} ritual={data.ritual} onMoodSaved={onMoodSaved} onRitualSaved={onRitualSaved} />
-                  {todayMood && todayMood.mood <= 2 && <SupportNudge therapist={data.therapist} />}
+                  {todayMood && todayMood.mood <= 2 && <SupportNudge therapist={data.therapist} plan={data.plan} />}
                 </div>
                 <TherapistCard therapist={data.therapist} plan={data.plan} user={data.user} latestNote={data.notes[0]} onHomework={onHomework} />
               </div>

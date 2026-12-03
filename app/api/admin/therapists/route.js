@@ -20,7 +20,7 @@ export async function GET(req) {
       .sort({ updatedAt: -1 })
       .limit(200)
       .select(
-        "firstName lastName email phone country license licenseType licenseIssuer certificateUploadedAt licenseVerifiedAt licenseVerifiedBy reviewNote yearsOfExperience therapyTypes bio createdAt updatedAt status"
+        "firstName lastName email phone country license licenseType licenseIssuer certificateUploadedAt calendly licenseVerifiedAt licenseVerifiedBy reviewNote yearsOfExperience therapyTypes bio createdAt updatedAt status"
       )
       .lean();
     return NextResponse.json({

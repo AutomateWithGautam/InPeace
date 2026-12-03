@@ -14,7 +14,7 @@ const DAY_MS = 86400000;
 export async function companionTier(userId) {
   const now = new Date();
   const [user, bookings] = await Promise.all([
-    User.findById(userId).select("name hasAccess").lean(),
+    User.findById(userId).select("name hasAccess accessEndsAt").lean(),
     Booking.find({ user: userId, paymentStatus: "paid", status: { $ne: "cancelled" } })
       .sort({ createdAt: -1 })
       .populate({ path: "therapist", select: "firstName lastName" })
@@ -28,7 +28,7 @@ export async function companionTier(userId) {
   let starterEndsAt = null;
 
   if (advanced) tier = "advanced";
-  else if (user?.hasAccess) tier = "community";
+  else if (user?.hasAccess && (!user.accessEndsAt || new Date(user.accessEndsAt) > now)) tier = "community";
   else {
     // Starter Care: 7 days from the latest session (or from purchase, if no session yet).
     for (const b of bookings.filter((x) => x.planType === "starter")) {

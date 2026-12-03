@@ -45,23 +45,38 @@ export async function DELETE() {
     }
     const now = new Date();
     const maxEnd = new Date(now.getTime() + 35 * 24 * 60 * 60 * 1000);
+    // No date from Cashfree: the last charge covers 30 days. No charge yet (mandate only
+    // authorised): nothing has been paid for, so access ends now.
+    if (!accessEndsAt && user.lastChargedAt) {
+      accessEndsAt = new Date(new Date(user.lastChargedAt).getTime() + 30 * 24 * 60 * 60 * 1000);
+    }
     if (!accessEndsAt || accessEndsAt < now) accessEndsAt = now;
     if (accessEndsAt > maxEnd) accessEndsAt = maxEnd;
+
+    // Save the paid-through date BEFORE cancelling: Cashfree's "cancelled" webhook can
+    // arrive before we'd otherwise save, and without it would cut access off at once.
+    const previous = { status: user.subscriptionStatus, accessEndsAt: user.accessEndsAt };
+    user.subscriptionStatus = "CANCELLED";
+    user.accessEndsAt = accessEndsAt;
+    await user.save();
 
     try {
       await cancelSubscription(subId);
     } catch (e) {
       console.error("Cancel: Cashfree cancel failed:", e.status, e.message);
+      user.subscriptionStatus = previous.status;
+      user.accessEndsAt = previous.accessEndsAt;
+      await user.save();
       return NextResponse.json(
-        { error: "We couldn't cancel with the payment provider. Please try again, or email support." },
+        { error: "We couldn't cancel with the payment provider. Nothing was changed. Please try again, or email support." },
         { status: 502 }
       );
     }
 
-    user.subscriptionStatus = "CANCELLED";
-    user.accessEndsAt = accessEndsAt;
-    if (accessEndsAt <= now) user.hasAccess = false;
-    await user.save();
+    if (accessEndsAt <= now) {
+      user.hasAccess = false;
+      await user.save();
+    }
 
     await Booking.updateOne(
       { orderId: String(subId), user: user._id, status: { $ne: "cancelled" } },
