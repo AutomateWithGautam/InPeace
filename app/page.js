@@ -6,6 +6,7 @@ import Problem from "@/components/Problem";
 import FeaturesAccordion from "@/components/FeaturesAccordion";
 import Pricing from "@/components/Pricing";
 import FAQ from "@/components/FAQ";
+import StructuredData from "@/components/StructuredData";
 import Footer from "@/components/Footer";
 
 function PricingFallback() {
@@ -24,6 +25,7 @@ export const metadata = getSEOTags({
 export default function Home() {
   return (
     <>
+      <StructuredData />
       <Header />
       <main className="min-h-screen">
         <Hero />
