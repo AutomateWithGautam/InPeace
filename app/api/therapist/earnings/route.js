@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import connectMongo from "@/libs/mongoose";
 import { getSignedInTherapist } from "@/libs/requireTherapist";
 import Earning from "@/models/Earning";
+import Therapist from "@/models/Therapist";
 import config from "@/config";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export async function GET() {
     await connectMongo();
     const tid = new mongoose.Types.ObjectId(therapistId);
 
-    const [totals, recent] = await Promise.all([
+    const [totals, recent, hasPayout] = await Promise.all([
       Earning.aggregate([
         { $match: { therapist: tid } },
         { $group: { _id: "$status", amount: { $sum: "$therapistAmount" }, count: { $sum: 1 } } },
@@ -26,8 +27,9 @@ export async function GET() {
       Earning.find({ therapist: tid })
         .sort({ receivedAt: -1 })
         .limit(50)
-        .select("planName grossAmount platformFee therapistAmount currency receivedAt status paidOutAt payoutReference")
+        .select("planName grossAmount platformFee therapistAmount currency receivedAt status paidOutAt payoutReference payoutTo")
         .lean(),
+      Therapist.exists({ _id: tid, "payout.method": { $exists: true } }),
     ]);
 
     const byStatus = Object.fromEntries(totals.map((t) => [t._id, t]));
@@ -35,6 +37,7 @@ export async function GET() {
       platformFeePercent: config.payouts?.platformFeePercent ?? 10,
       due: byStatus.due?.amount || 0,
       paidOut: byStatus.paid_out?.amount || 0,
+      hasPayoutDetails: Boolean(hasPayout),
       entries: recent.map((e) => ({
         id: String(e._id),
         planName: e.planName,
@@ -46,6 +49,7 @@ export async function GET() {
         status: e.status,
         paidOutAt: e.paidOutAt || null,
         payoutReference: e.payoutReference || null,
+        payoutTo: e.payoutTo || null,
       })),
     });
   } catch (error) {

@@ -124,6 +124,22 @@ const therapistSchema = mongoose.Schema(
       enum: ["pending", "approved", "rejected"],
       default: "pending",
     },
+    // Where earnings are paid. Never returned unless asked for with select("+payout"):
+    // only the payout-details API (masked) and the admin payouts page read it.
+    payout: {
+      type: new mongoose.Schema(
+        {
+          method: { type: String, enum: ["upi", "bank"], required: true },
+          accountHolder: { type: String, trim: true, maxlength: 100, required: true },
+          upiId: { type: String, trim: true, maxlength: 320 },
+          accountNumber: { type: String, trim: true, maxlength: 18 },
+          ifsc: { type: String, trim: true, uppercase: true, maxlength: 11 },
+          updatedAt: { type: Date },
+        },
+        { _id: false }
+      ),
+      select: false,
+    },
   },
   {
     timestamps: true,

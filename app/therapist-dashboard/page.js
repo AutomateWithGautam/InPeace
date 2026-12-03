@@ -7,6 +7,7 @@ import { Fraunces } from "next/font/google";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import ProfileMenu from "@/components/dashboard/ProfileMenu";
+import { normalizePayout } from "@/lib/payoutDetails";
 import { CERTIFICATE_MAX_BYTES, CERTIFICATE_MIME_TYPES, LICENCE_TYPES, licenceType } from "@/lib/licenceTypes";
 import {
   COUNTRY_OPTIONS,
@@ -515,6 +516,211 @@ const inr = (n) =>
 
 const CARD = "rounded-[28px] bg-white shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)]";
 
+const EMPTY_PAYOUT_FORM = { method: "upi", accountHolder: "", upiId: "", accountNumber: "", accountNumberConfirm: "", ifsc: "" };
+
+/** Where the therapist's earnings are paid: a UPI ID or a bank account. */
+function PayoutDetailsCard({ onSaved }) {
+  const [saved, setSaved] = useState(undefined); // undefined = loading, null = none yet
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(EMPTY_PAYOUT_FORM);
+  const [error, setError] = useState({ message: "", field: "" });
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/therapist/payout-details");
+        const json = await res.json().catch(() => ({}));
+        if (!cancelled) setSaved(res.ok ? json.payout : null);
+      } catch {
+        if (!cancelled) setSaved(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const startEdit = () => {
+    // Account numbers are never sent back, so a change means typing the details in again.
+    setForm({ ...EMPTY_PAYOUT_FORM, method: saved?.method || "upi", accountHolder: saved?.accountHolder || "" });
+    setError({ message: "", field: "" });
+    setNotice("");
+    setEditing(true);
+  };
+
+  const save = async (e) => {
+    e.preventDefault();
+    const { value, error: msg, field } = normalizePayout(form);
+    if (msg) {
+      setError({ message: msg, field });
+      return;
+    }
+    setBusy(true);
+    setError({ message: "", field: "" });
+    try {
+      const res = await fetch("/api/therapist/payout-details", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...value, accountNumberConfirm: form.accountNumberConfirm }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError({ message: json.error || "Couldn't save. Please try again.", field: json.field || "" });
+        return;
+      }
+      setSaved(json.payout);
+      setEditing(false);
+      setNotice("Saved. We've emailed you a confirmation.");
+      onSaved?.();
+    } catch {
+      setError({ message: "Network error. Please try again.", field: "" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (saved === undefined) return <div className={`${CARD} h-28 animate-pulse`} />;
+
+  const fieldClass = (k) => `${inputClass} ${error.field === k ? "border-red-400 focus:border-red-400 focus:ring-red-400/15" : ""}`;
+  const label = "mb-1.5 block text-xs font-semibold text-[#5c6e6a]";
+
+  return (
+    <div className={`${CARD} px-6 py-5 sm:px-8`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>Payout details</h2>
+          <p className="mt-0.5 text-sm text-[#5c6e6a]">Where we send your earnings.</p>
+        </div>
+        {!editing && (
+          <button
+            type="button"
+            onClick={startEdit}
+            className={`rounded-full px-4 py-2 text-sm font-semibold ${
+              saved ? "text-emerald-700 ring-1 ring-emerald-600/30 hover:bg-emerald-50" : "bg-emerald-600 text-white hover:bg-emerald-700"
+            }`}
+          >
+            {saved ? "Change" : "Add payout details"}
+          </button>
+        )}
+      </div>
+
+      {!editing && !saved && (
+        <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Add a UPI ID or bank account so we can pay you. Payouts can&apos;t be sent until you do.
+        </p>
+      )}
+
+      {!editing && saved && (
+        <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-[#5c6e6a]/70">Account holder</dt>
+            <dd className="font-medium text-[#1e2d2a]">{saved.accountHolder}</dd>
+          </div>
+          {saved.method === "upi" ? (
+            <div>
+              <dt className="text-xs text-[#5c6e6a]/70">UPI ID</dt>
+              <dd className="break-all font-medium text-[#1e2d2a]">{saved.upiId}</dd>
+            </div>
+          ) : (
+            <>
+              <div>
+                <dt className="text-xs text-[#5c6e6a]/70">Bank account</dt>
+                <dd className="font-medium text-[#1e2d2a]">{saved.accountNumberMasked}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#5c6e6a]/70">IFSC</dt>
+                <dd className="font-medium text-[#1e2d2a]">{saved.ifsc}</dd>
+              </div>
+            </>
+          )}
+        </dl>
+      )}
+
+      {notice && !editing && <p className="mt-3 text-sm text-emerald-700">{notice}</p>}
+
+      {editing && (
+        <form onSubmit={save} className="mt-4 space-y-4" noValidate>
+          <div role="radiogroup" aria-label="Payout method" className="inline-flex rounded-full bg-emerald-50 p-1">
+            {[
+              ["upi", "UPI"],
+              ["bank", "Bank account"],
+            ].map(([m, l]) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={form.method === m}
+                onClick={() => setForm((f) => ({ ...f, method: m }))}
+                className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+                  form.method === m ? "bg-white text-emerald-800 shadow-sm" : "text-[#5c6e6a] hover:text-emerald-800"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className={label}>Account holder name</span>
+              <input className={fieldClass("accountHolder")} value={form.accountHolder} onChange={set("accountHolder")} autoComplete="name" maxLength={100} placeholder="As on your bank account" />
+            </label>
+
+            {form.method === "upi" ? (
+              <label className="block">
+                <span className={label}>UPI ID</span>
+                <input className={fieldClass("upiId")} value={form.upiId} onChange={set("upiId")} autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={320} placeholder="name@okhdfcbank" />
+              </label>
+            ) : (
+              <>
+                <label className="block">
+                  <span className={label}>IFSC code</span>
+                  <input className={`${fieldClass("ifsc")} uppercase`} value={form.ifsc} onChange={set("ifsc")} autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={11} placeholder="HDFC0001234" />
+                </label>
+                <label className="block">
+                  <span className={label}>Account number</span>
+                  <input className={fieldClass("accountNumber")} value={form.accountNumber} onChange={set("accountNumber")} inputMode="numeric" autoComplete="off" maxLength={22} />
+                </label>
+                <label className="block">
+                  <span className={label}>Account number again</span>
+                  <input
+                    className={fieldClass("accountNumberConfirm")}
+                    value={form.accountNumberConfirm}
+                    onChange={set("accountNumberConfirm")}
+                    onPaste={(e) => e.preventDefault()}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={22}
+                  />
+                </label>
+              </>
+            )}
+          </div>
+
+          {error.message && <p className="text-sm text-red-700">{error.message}</p>}
+          <p className="text-xs text-[#5c6e6a]/70">
+            Only the Reliefy team sees these details, to send your payouts. We email you whenever they change.
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={busy} className="rounded-full bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
+              {busy ? "Saving…" : "Save payout details"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setEditing(false)} className="rounded-full px-5 py-2 text-sm font-semibold text-[#5c6e6a] hover:bg-emerald-50">
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function EarningsPanel({ approved = true, reviewStatus }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -545,7 +751,15 @@ function EarningsPanel({ approved = true, reviewStatus }) {
     };
   }, [approved]);
 
-  if (!approved) return <ReviewNotice status={reviewStatus} what="earnings" />;
+  // Pending therapists can set up payout details early; earnings appear once approved.
+  if (!approved) {
+    return (
+      <div className="space-y-5">
+        <PayoutDetailsCard />
+        <ReviewNotice status={reviewStatus} what="earnings" />
+      </div>
+    );
+  }
 
   if (data === null) {
     return (
@@ -574,6 +788,8 @@ function EarningsPanel({ approved = true, reviewStatus }) {
         </div>
       </div>
 
+      <PayoutDetailsCard />
+
       <div className={`${CARD} overflow-hidden`}>
         <div className="border-b border-emerald-900/5 px-6 py-4 sm:px-8">
           <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>Payments from your members</h2>
@@ -592,6 +808,7 @@ function EarningsPanel({ approved = true, reviewStatus }) {
                     {new Date(e.receivedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                     {" · "}paid {inr(e.grossAmount)} − fee {inr(e.platformFee)}
                     {e.payoutReference ? ` · ref ${e.payoutReference}` : ""}
+                    {e.payoutTo ? ` · to ${e.payoutTo}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -1000,7 +1217,13 @@ function TherapistOverview({ profile, approved, onEdit, goTo }) {
           bg="bg-[#8d82df]"
           title="Due to you"
           value={earnings ? inr(earnings.due) : "₹0"}
-          sub={earnings ? `${inr(earnings.paidOut)} paid out so far` : "after your first member"}
+          sub={
+            earnings && earnings.hasPayoutDetails === false
+              ? "Add your payout details →"
+              : earnings
+                ? `${inr(earnings.paidOut)} paid out so far`
+                : "after your first member"
+          }
           onClick={() => goTo("earnings")}
           icon={<OvIcon d={<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />} />}
         />

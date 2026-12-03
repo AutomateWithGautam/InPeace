@@ -4,6 +4,7 @@ import connectMongo from "@/libs/mongoose";
 import { getAdminEmail } from "@/libs/requireAdmin";
 import Earning from "@/models/Earning";
 import Therapist from "@/models/Therapist";
+import { payoutSummary } from "@/lib/payoutDetails";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function GET() {
     ]);
 
     const therapists = await Therapist.find({ _id: { $in: due.map((d) => d._id) } })
-      .select("firstName lastName email")
+      .select("firstName lastName email +payout")
       .lean();
     const byId = Object.fromEntries(therapists.map((t) => [String(t._id), t]));
     const sum = (k) => round2(totals.reduce((a, t) => a + (t[k] || 0), 0));
@@ -61,6 +62,17 @@ export async function GET() {
           fee: round2(d.fee),
           payments: d.count,
           oldest: d.oldest,
+          // Full details: the admin needs them to send the money.
+          payout: t?.payout?.method
+            ? {
+                method: t.payout.method,
+                accountHolder: t.payout.accountHolder,
+                upiId: t.payout.upiId || null,
+                accountNumber: t.payout.accountNumber || null,
+                ifsc: t.payout.ifsc || null,
+                updatedAt: t.payout.updatedAt || null,
+              }
+            : null,
         };
       }),
     });
@@ -92,6 +104,7 @@ export async function POST(req) {
     }
 
     await connectMongo();
+    const therapist = await Therapist.findById(therapistId).select("+payout").lean();
     const rows = await Earning.find({ therapist: therapistId, status: "due" }).select("_id therapistAmount").lean();
     if (!rows.length) {
       return NextResponse.json({ error: "Nothing due for this therapist" }, { status: 409 });
@@ -106,7 +119,14 @@ export async function POST(req) {
 
     const result = await Earning.updateMany(
       { _id: { $in: rows.map((r) => r._id) }, status: "due" },
-      { $set: { status: "paid_out", paidOutAt: new Date(), payoutReference: reference } }
+      {
+        $set: {
+          status: "paid_out",
+          paidOutAt: new Date(),
+          payoutReference: reference,
+          ...(therapist?.payout?.method && { payoutTo: payoutSummary(therapist.payout) }),
+        },
+      }
     );
     console.log(`Payout marked by ${admin}: therapist ${therapistId}, ${result.modifiedCount} rows, ₹${total}, ref ${reference}`);
 
