@@ -3,6 +3,8 @@ import connectMongo from "@/libs/mongoose";
 import { getClientUserId } from "@/libs/requireClient";
 import User from "@/models/User";
 import Booking from "@/models/Booking";
+// Registers the Therapist schema for populate("therapist") on a cold start.
+import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-vars
 import MoodCheckin from "@/models/MoodCheckin";
 import DailyRitual from "@/models/DailyRitual";
 import Habit from "@/models/Habit";
@@ -127,6 +129,9 @@ export async function GET() {
         : null,
       plan: activeBooking
         ? {
+            bookingId: String(activeBooking._id),
+            // Paid but no time picked yet: the dashboard shows "Pick your session time" first.
+            needsScheduling: activeBooking.status === "paid",
             planName: activeBooking.planName,
             sessionsTotal: activeBooking.sessionsTotal || 0,
             sessionsUsed: activeBooking.sessionsUsed || 0,

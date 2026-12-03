@@ -9,6 +9,8 @@ import Header from "@/components/Header";
 import config from "@/config";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 import { PHONE_COUNTRY_CODES, validatePhone, phoneDigitHint } from "@/lib/therapistSignupConstants";
+import { useMyPlans } from "@/lib/useMyPlans";
+import PlanAlreadyActive from "@/components/PlanAlreadyActive";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -207,7 +209,7 @@ const buildQuestions = () => {
   };
 };
 
-function OrderSummary({ plan, answers, onConfirm, onBack, loading, error }) {
+function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signedIn }) {
   const currency = plan?.currency ?? "INR";
 
   return (
@@ -264,12 +266,12 @@ function OrderSummary({ plan, answers, onConfirm, onBack, loading, error }) {
       {/* Contact info */}
       <div className="mb-5 rounded-2xl border border-emerald-900/6 bg-white/60 px-5 py-4">
         <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5c6e6a]/50">
-          Contact details
+          {signedIn ? "Booking as you" : "Contact details"}
         </p>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs text-[#5c6e6a]/60">Email</span>
-            <span className="text-sm font-medium text-[#1e2d2a]">{answers.email || "—"}</span>
+            <span className="truncate pl-3 text-sm font-medium text-[#1e2d2a]">{answers.email || "—"}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-xs text-[#5c6e6a]/60">Phone</span>
@@ -357,6 +359,8 @@ export default function Questionnaire() {
   const [phoneCode, setPhoneCode] = useState("+91");
   const [phoneError, setPhoneError] = useState("");
   const [showSummary, setShowSummary] = useState(false);
+  // Signed-in members: their email (and phone, if we have it) are already known.
+  const { me } = useMyPlans();
 
   const isCommunity = planName === "Community Care";
 
@@ -377,8 +381,16 @@ export default function Questionnaire() {
   }, [router]);
 
   const allQuestions = buildQuestions();
-  const questions = allQuestions[planName] || allQuestions["Advanced Care"];
-  const current = questions[step];
+  const known = { email: me?.email, phone: me?.phone };
+  // Contact questions come last, so dropping the known ones never shifts earlier steps.
+  const questions = (allQuestions[planName] || allQuestions["Advanced Care"]).filter((q) => !known[q.id]);
+  const current = questions[Math.min(step, questions.length - 1)];
+  const blockedReason = planName && me?.blocked?.[planName];
+
+  useEffect(() => {
+    if (!me) return;
+    setAnswers((prev) => ({ ...prev, email: me.email, ...(me.phone && { phone: me.phone }) }));
+  }, [me]);
 
   const handleAnswer = (id, value) => {
     setAnswers((prev) => ({ ...prev, [id]: value }));
@@ -397,7 +409,7 @@ export default function Questionnaire() {
     try {
       const { email, phone, ...questionnaireAnswers } = answers;
       const priceId = sessionStorage.getItem("selectedPriceId");
-      const fullPhone = `${phoneCode}${phone}`;
+      const fullPhone = String(phone || "").startsWith("+") ? phone : `${phoneCode}${phone}`;
 
       const response = await fetch("/api/cashfree/create-checkout", {
         method: "POST",
@@ -533,11 +545,13 @@ export default function Questionnaire() {
           <h1
             className={`${display.className} mt-3 text-2xl font-semibold leading-[1.2] text-[#1e2d2a] sm:text-3xl`}
           >
-            {showSummary
-              ? "You\u2019re almost there"
-              : "Tell us what you need"}
+            {blockedReason
+              ? "You\u2019re covered"
+              : showSummary
+                ? "You\u2019re almost there"
+                : "Tell us what you need"}
           </h1>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5c6e6a]/70">
+          <p className={`mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#5c6e6a]/70 ${blockedReason ? "hidden" : ""}`}>
             {showSummary
               ? "Review your details and proceed to secure checkout"
               : "Your answers help us match you with the right support."}
@@ -552,7 +566,7 @@ export default function Questionnaire() {
           className="rounded-3xl border border-white/60 bg-white/80 p-6 shadow-xl shadow-emerald-900/8 backdrop-blur-md sm:p-8"
         >
           {/* Progress */}
-          <div className="mb-7">
+          <div className={blockedReason ? "hidden" : "mb-7"}>
             <div className="mb-2 flex items-center justify-between text-xs">
               <span className="font-medium text-[#5c6e6a]/70">
                 {showSummary ? "Review & pay" : `Step ${step + 1} of ${questions.length}`}
@@ -572,7 +586,19 @@ export default function Questionnaire() {
           </div>
 
           <AnimatePresence mode="wait">
-            {showSummary ? (
+            {blockedReason ? (
+              <motion.div key="blocked" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
+                <PlanAlreadyActive
+                  reason={blockedReason}
+                  currentPlan={me.currentPlan}
+                  onUpgrade={(p) => {
+                    setPlanName(p.name);
+                    setStep(0);
+                    setShowSummary(false);
+                  }}
+                />
+              </motion.div>
+            ) : showSummary ? (
               <OrderSummary
                 key="summary"
                 plan={plan}
@@ -581,6 +607,7 @@ export default function Questionnaire() {
                 onBack={handleBack}
                 loading={loading}
                 error={checkoutError}
+                signedIn={Boolean(me)}
               />
             ) : (
               <motion.div
@@ -838,7 +865,7 @@ export default function Questionnaire() {
             )}
           </AnimatePresence>
 
-          {!showSummary && (
+          {!showSummary && !blockedReason && (
             <p className="mt-8 text-center text-xs leading-relaxed text-[#5c6e6a]/55">
               Your responses are used only to personalize your care — we treat
               them with respect and confidentiality.
@@ -847,7 +874,7 @@ export default function Questionnaire() {
         </motion.div>
 
         {/* Plan indicator strip */}
-        {!showSummary && plan && (
+        {!showSummary && !blockedReason && plan && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

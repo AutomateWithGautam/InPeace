@@ -1,4 +1,6 @@
 import Booking from "@/models/Booking";
+// Registers the Therapist schema for populate("therapist") on a cold start.
+import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-vars
 import User from "@/models/User";
 import { STARTER_DAYS, TIERS } from "@/lib/companion";
 import { dayKey } from "@/lib/moodDay";

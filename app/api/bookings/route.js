@@ -7,13 +7,28 @@ import Therapist from "@/models/Therapist";
 import { createBookingToken } from "@/libs/bookingAccess";
 import { planByPriceId, isTherapyPlan } from "@/libs/payments";
 import { normalizePhone, isValidPhone } from "@/lib/phone";
+import { getClientUserId } from "@/libs/requireClient";
+import { activeSubscriptionPlan, planBlockedReason } from "@/libs/planRules";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { therapistId, priceId, userEmail, userPhone, questionnaireAnswers } = body;
+    const { therapistId, priceId, questionnaireAnswers } = body;
+    let { userEmail, userPhone } = body;
+
+    // Signed-in members always book as themselves (their account email wins).
+    const sessionUserId = await getClientUserId();
+    let sessionUser = null;
+    if (sessionUserId) {
+      await connectMongo();
+      sessionUser = await User.findById(sessionUserId);
+      if (sessionUser) {
+        userEmail = sessionUser.email;
+        userPhone = userPhone || sessionUser.phone;
+      }
+    }
 
     if (!therapistId || !priceId || !userEmail || !userPhone) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -44,7 +59,7 @@ export async function POST(req) {
 
     // Unauthenticated endpoint: create the user if new, but never overwrite an
     // existing user's details (only fill in what's missing).
-    let user = await User.findOne({ email });
+    let user = sessionUser || (await User.findOne({ email }));
     if (!user) {
       user = await User.create({ email, phone, questionnaireAnswers, hasAccess: false });
     } else {
@@ -52,6 +67,15 @@ export async function POST(req) {
       if (!user.phone) { user.phone = phone; changed = true; }
       if (!user.questionnaireAnswers && questionnaireAnswers) { user.questionnaireAnswers = questionnaireAnswers; changed = true; }
       if (changed) await user.save();
+    }
+
+    // One monthly plan per account (see libs/planRules.js).
+    const blocked = planBlockedReason(await activeSubscriptionPlan(user), plan.name);
+    if (blocked) {
+      return NextResponse.json(
+        { error: sessionUser ? blocked : `${blocked.replace("You're", "This email is")} Sign in to see your plan.`, code: "PLAN_ACTIVE" },
+        { status: 409 }
+      );
     }
 
     const isStarter = plan.name === "Starter Care";

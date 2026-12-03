@@ -6,6 +6,8 @@ import Booking from "@/models/Booking";
 import { canAccessBooking } from "@/libs/bookingAccess";
 import { planByPriceId, isTherapyPlan } from "@/libs/payments";
 import { normalizePhone, isValidPhone } from "@/lib/phone";
+import { getClientUserId } from "@/libs/requireClient";
+import { activeSubscriptionPlan, planBlockedReason } from "@/libs/planRules";
 
 function validateInput(body) {
   const { priceId, userInfo } = body;
@@ -36,7 +38,23 @@ function validateInput(body) {
 }
 
 export async function POST(req) {
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
+
+  // Signed-in members always pay as themselves: their account email wins over
+  // whatever the form sent, so a plan can't land on a different account by mistake.
+  const sessionUserId = await getClientUserId();
+  let sessionUser = null;
+  if (sessionUserId) {
+    await connectMongo();
+    sessionUser = await User.findById(sessionUserId);
+    if (sessionUser) {
+      body.userInfo = {
+        ...(body.userInfo || {}),
+        email: sessionUser.email,
+        phone: body.userInfo?.phone || sessionUser.phone || "",
+      };
+    }
+  }
 
   const validationError = validateInput(body);
   if (validationError) {
@@ -77,9 +95,18 @@ export async function POST(req) {
 
     // Unauthenticated: create new users, but never modify an existing user here.
     // Plan and subscription fields are written only once payment is confirmed.
-    let user = await User.findOne({ email });
+    let user = sessionUser || (await User.findOne({ email }));
     if (!user) {
       user = await User.create({ email, phone, questionnaireAnswers, hasAccess: false });
+    }
+
+    // One monthly plan per account (see libs/planRules.js).
+    const blocked = planBlockedReason(await activeSubscriptionPlan(user), plan.name);
+    if (blocked) {
+      return NextResponse.json(
+        { error: sessionUser ? blocked : `${blocked.replace("You're", "This email is")} Sign in to see your plan.`, code: "PLAN_ACTIVE" },
+        { status: 409 }
+      );
     }
     if (booking && String(booking.user) !== String(user._id)) {
       return NextResponse.json({ error: "This booking has expired. Please go back and choose your therapist again." }, { status: 404 });
