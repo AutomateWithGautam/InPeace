@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
+import { PUBLIC_FILTER, PUBLIC_THERAPIST_FIELDS, toPublic } from "@/libs/publicTherapists";
 
 export const dynamic = "force-dynamic";
 
-const PUBLIC_THERAPIST_FIELDS =
-  "firstName lastName photo bio license yearsOfExperience therapyTypes specialties clientFocus language languageOther country availability licenseType licenseIssuer licenseVerifiedAt";
-
-// Clients see whether the credential was checked, not who checked it or when.
-const toPublic = ({ licenseVerifiedAt, ...t }) => ({ ...t, licenseVerified: Boolean(licenseVerifiedAt) });
 
 export async function GET(req) {
   try {
@@ -19,7 +15,7 @@ export async function GET(req) {
     await connectMongo();
 
     // Only therapists members can actually schedule with (approved and with a booking link).
-    const filter = { status: "approved", calendly: { $nin: [null, ""] } };
+    const filter = { ...PUBLIC_FILTER };
     if (specialty) filter.specialties = specialty;
     if (language) filter.language = language;
 

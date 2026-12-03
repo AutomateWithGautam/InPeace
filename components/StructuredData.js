@@ -1,4 +1,5 @@
 import config from "@/config";
+import JsonLd from "@/components/JsonLd";
 
 // schema.org data for search engines and AI answer engines: who Reliefy is, the site,
 // and the FAQ (kept in step with components/FAQ.js; plain text only).
@@ -65,11 +66,5 @@ export default function StructuredData() {
       },
     ],
   };
-  return (
-    <script
-      type="application/ld+json"
-      // JSON from our own config; "<" escaped so text can never close the script tag.
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
-    />
-  );
+  return <JsonLd data={data} />;
 }

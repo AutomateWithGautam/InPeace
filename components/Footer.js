@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import config from "@/config";
+import { TOPICS } from "@/lib/seoTopics";
 
 const LOGO_SRC = "/logo-light.svg";
 
@@ -37,6 +38,25 @@ const Footer = () => {
               © {new Date().getFullYear()} {config.appName}. All rights reserved.
             </p>
             <p className="mt-2 text-xs text-emerald-200/45">Built with ❤️ by Gautam</p>
+          </div>
+
+          <div className="flex flex-col items-center gap-4 md:items-start">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400/70">
+              Get support
+            </p>
+            <nav className="flex flex-col items-center gap-3 text-sm md:items-start">
+              {TOPICS.map((t) => (
+                <Link key={t.slug} href={`/${t.slug}`} className="text-emerald-100/85 transition hover:text-white">
+                  {t.nav}
+                </Link>
+              ))}
+              <Link href="/pricing" className="text-emerald-100/85 transition hover:text-white">
+                Pricing
+              </Link>
+              <Link href="/therapist-info" className="text-emerald-100/85 transition hover:text-white">
+                For therapists
+              </Link>
+            </nav>
           </div>
 
           <div className="flex flex-col items-center gap-4 md:items-end">
