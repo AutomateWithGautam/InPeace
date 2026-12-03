@@ -53,7 +53,7 @@ export const Icon = {
 
 export function Panel({ id, title, action, children, className = "" }) {
   return (
-    <section id={id} className={`scroll-mt-6 rounded-[28px] bg-white p-6 shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)] ${className}`}>
+    <section id={id} className={`scroll-mt-20 lg:scroll-mt-6 rounded-[28px] bg-white p-6 shadow-[0_1px_2px_rgba(31,45,39,0.04),0_8px_24px_-12px_rgba(31,45,39,0.08)] ${className}`}>
       {(title || action) && (
         <div className="mb-5 flex items-center justify-between gap-3">
           {title && <h2 className={`${display.className} text-xl text-[#1f2d27]`}>{title}</h2>}

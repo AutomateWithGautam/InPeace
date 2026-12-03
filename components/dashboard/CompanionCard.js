@@ -16,7 +16,7 @@ export default function CompanionCard({ companion }) {
   return (
     <section
       id="companion"
-      className="relative flex scroll-mt-6 flex-col overflow-hidden rounded-[28px] bg-gradient-to-br from-[#8d82df] via-[#7c72d4] to-[#5b52b5] p-6 text-white shadow-[0_8px_24px_-12px_rgba(91,82,181,0.6)]"
+      className="relative flex scroll-mt-20 lg:scroll-mt-6 flex-col overflow-hidden rounded-[28px] bg-gradient-to-br from-[#8d82df] via-[#7c72d4] to-[#5b52b5] p-6 text-white shadow-[0_8px_24px_-12px_rgba(91,82,181,0.6)]"
     >
       <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10" />
       <span aria-hidden className="pointer-events-none absolute -bottom-16 right-10 h-32 w-32 rounded-full bg-white/5" />
