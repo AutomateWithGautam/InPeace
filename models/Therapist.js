@@ -127,6 +127,22 @@ const therapistSchema = mongoose.Schema(
       enum: ["pending", "approved", "rejected"],
       default: "pending",
     },
+    // The therapist's Calendly account, connected so every booking on it reaches us (webhook).
+    // The refresh token is encrypted (libs/secretBox.js). Never returned unless asked for.
+    calendlyConnection: {
+      type: new mongoose.Schema(
+        {
+          userUri: { type: String },
+          organizationUri: { type: String },
+          webhookUri: { type: String },
+          schedulingUrl: { type: String },
+          refreshToken: { type: String },
+          connectedAt: { type: Date },
+        },
+        { _id: false }
+      ),
+      select: false,
+    },
     // Where earnings are paid. Never returned unless asked for with select("+payout"):
     // only the payout-details API (masked) and the admin payouts page read it.
     payout: {

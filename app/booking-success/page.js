@@ -236,7 +236,11 @@ function SuccessContent() {
       if (e.origin !== "https://calendly.com" || e.data?.event !== "calendly.event_scheduled") return;
       setSessionBooked(true);
       if (!bookingId) return;
-      const body = JSON.stringify({ status: "session_booked", calendlyEventUrl: e.data?.payload?.event?.uri || "" });
+      const body = JSON.stringify({
+        status: "session_booked",
+        calendlyEventUrl: e.data?.payload?.event?.uri || "",
+        calendlyInviteeUrl: e.data?.payload?.invitee?.uri || "",
+      });
       const record = async (tries) => {
         try {
           const res = await fetch(`/api/bookings/${bookingId}`, {
@@ -286,6 +290,11 @@ function SuccessContent() {
       const u = new URL(therapist.calendly);
       if (booking?.email) u.searchParams.set("email", booking.email);
       if (booking?.name) u.searchParams.set("name", booking.name);
+      // Comes back on Calendly's webhook, so the booking is matched even if the email is changed.
+      if (bookingId) {
+        u.searchParams.set("utm_source", "reliefy");
+        u.searchParams.set("utm_content", bookingId);
+      }
       return u.toString();
     } catch {
       return therapist.calendly;

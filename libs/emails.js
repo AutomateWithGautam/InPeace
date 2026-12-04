@@ -804,3 +804,30 @@ export async function sendPayoutDetailsChangedEmail(to, firstName, destination) 
     text: `Hi ${firstName || "there"},\n\nThe account your ${config.appName} earnings are paid to was changed to: ${destination}\n\nIf this wasn't you, reset your password and reply to this email so we can hold your payouts.`,
   });
 }
+
+/** A member booked their therapist's calendar directly with no paid session left on their plan. */
+export async function sendUncoveredSessionEmail(to, name, startTime) {
+  const send = await getSendEmail();
+  if (!send) return;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+  const when = startTime
+    ? new Date(startTime).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }) + " IST"
+    : "";
+  const inner = `
+  ${emailHeader({ eyebrow: "Your session", title: "This session isn't covered by your plan" })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px;font-family:${font};font-size:15px;line-height:1.65;color:${C.text};">
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(name || "there")}, you booked a session${when ? ` for <strong>${escapeHtml(when)}</strong>` : ""}, but your plan has no paid sessions left.</p>
+        <p style="margin:0 0 20px;">To keep it, add a session from your dashboard before it starts. If you don't need it, please cancel it using the link in your calendar invite so your therapist can offer the time to someone else.</p>
+        ${ctaButton(`${siteUrl}/dashboard`, "Open your dashboard")}
+      </td>
+    </tr>
+  </table>`;
+  await send({
+    to,
+    subject: `${config.appName}: your session isn't covered by your plan`,
+    html: emailShell({ preheader: "Add a session to keep it, or cancel it.", children: inner }),
+    text: `Hi ${name || "there"},\n\nYou booked a session${when ? ` for ${when}` : ""}, but your plan has no paid sessions left. Add a session from your dashboard to keep it, or cancel it with the link in your calendar invite.\n\n${siteUrl}/dashboard`,
+  });
+}
