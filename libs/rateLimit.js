@@ -36,6 +36,18 @@ export async function isRateLimited(key, max, windowMs) {
   }
 }
 
+/** True when `key` is already over `max` in its current window. Doesn't count an attempt. */
+export async function isOverLimit(key, max) {
+  try {
+    const id = crypto.createHash("sha256").update(String(key)).digest("hex");
+    const doc = await collection().findOne({ _id: id, expiresAt: { $gt: new Date() } });
+    return (doc?.count || 0) >= max;
+  } catch (e) {
+    console.error("[rateLimit]", e.message);
+    return false;
+  }
+}
+
 /** The caller's IP from Vercel's forwarding headers (a Headers object or a plain object). */
 export function clientIp(headers) {
   const get = (k) => (typeof headers?.get === "function" ? headers.get(k) : headers?.[k]);

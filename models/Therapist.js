@@ -29,6 +29,9 @@ const therapistSchema = mongoose.Schema(
     passwordResetExpires: { type: Date, select: false },
     // Sessions signed in before this are no longer accepted (set when the password is reset).
     passwordChangedAt: { type: Date },
+    // Set once the therapist proves they own the email (Google sign-in or a reset link).
+    // Signup doesn't check the address, so until then the password may be someone else's.
+    emailVerifiedAt: { type: Date },
     phone: {
       type: String,
       trim: true,

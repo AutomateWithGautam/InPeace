@@ -15,6 +15,9 @@ function parseCashfreeDate(v) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+// A plan whose charge failed or is on hold can still be cancelled, so the mandate stops.
+const CANCELLABLE = new Set(["ACTIVE", "PAYMENT_FAILED", "ON_HOLD", "PAUSED", "CUSTOMER_PAUSED"]);
+
 // The member cancels their monthly plan. No further charges; what they've paid for
 // (community, remaining sessions) stays available until the next billing date.
 export async function DELETE() {
@@ -25,9 +28,10 @@ export async function DELETE() {
     await connectMongo();
     const user = await User.findById(userId);
     const subId = user?.subscriptionId;
-    if (!subId || user.subscriptionStatus !== "ACTIVE") {
+    if (!subId || !CANCELLABLE.has(user.subscriptionStatus)) {
       return NextResponse.json({ error: "You don't have an active monthly plan to cancel." }, { status: 400 });
     }
+    const booking = await Booking.findOne({ orderId: String(subId), user: user._id }).select("awaitingFirstCharge").lean();
 
     // Paid-through date = the next scheduled charge (read before cancelling).
     // If Cashfree can't tell us, stop here rather than cancel and cut off a month
@@ -44,6 +48,10 @@ export async function DELETE() {
       );
     }
     const now = new Date();
+    // Nothing has been charged on this plan yet (only the ₹1 authorisation), or its last
+    // charge failed: there's no paid period to keep, so access ends now.
+    const nothingPaid = user.subscriptionStatus !== "ACTIVE" || booking?.awaitingFirstCharge || !user.lastChargedAt;
+    if (nothingPaid) accessEndsAt = now;
     const maxEnd = new Date(now.getTime() + 35 * 24 * 60 * 60 * 1000);
     // No date from Cashfree: the last charge covers 30 days. No charge yet (mandate only
     // authorised): nothing has been paid for, so access ends now.

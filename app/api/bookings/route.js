@@ -13,10 +13,24 @@ import { isEstablishedAccount, SIGN_IN_REQUIRED } from "@/libs/accountCheck";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Intake answers are stored as given, so keep them to a small object of short values.
+function cleanAnswers(a) {
+  if (!a || typeof a !== "object" || Array.isArray(a)) return undefined;
+  const out = {};
+  for (const [k, v] of Object.entries(a).slice(0, 40)) {
+    if (!/^[\w-]{1,60}$/.test(k) || k.startsWith("$")) continue;
+    if (typeof v === "string") out[k] = v.slice(0, 500);
+    else if (typeof v === "number" || typeof v === "boolean") out[k] = v;
+    else if (Array.isArray(v)) out[k] = v.filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 200));
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export async function POST(req) {
   try {
     const body = (await req.json().catch(() => null)) ?? {};
-    const { therapistId, priceId, questionnaireAnswers } = body;
+    const { therapistId, priceId } = body;
+    const questionnaireAnswers = cleanAnswers(body.questionnaireAnswers);
     let { userEmail, userPhone } = body;
 
     // Signed-in members always book as themselves (their account email wins).

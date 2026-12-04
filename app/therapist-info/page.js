@@ -223,10 +223,13 @@ export default function TherapistInfo() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setApiError(data.error || "Something went wrong. Please try again.");
+        setApiError(
+          data.error ||
+            (res.status === 413 ? "Your photo is too large. Please use a smaller image." : "Something went wrong. Please try again.")
+        );
         setSubmitting(false);
         return;
       }

@@ -14,7 +14,7 @@ const display = Fraunces({ subsets: ["latin"], display: "swap" });
 // NextAuth sends people back here with ?error=<code> when a link fails.
 const ERROR_MESSAGES = {
   Verification: "That sign-in link has expired or was already used. Enter your email for a fresh one.",
-  EmailSignin: "We couldn't send the email. Please check the address and try again.",
+  EmailSignin: "We couldn't send the email. Check the address, or if you've asked for several links, wait an hour and try again.",
   GoogleEmailUnverified: "Your Google account's email isn't verified. Use the email link instead.",
   OAuthAccountNotLinked: "This email is already linked to another sign-in method. Use the email link instead.",
   OAuthSignin: "Google sign-in didn't start. Please try again, or use the email link.",

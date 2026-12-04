@@ -29,6 +29,8 @@ function Row({ t, onDone }) {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) return setError(json.error || "Failed.");
       onDone();
+    } catch {
+      setError("Network error. Please try again.");
     } finally {
       setBusy(false);
     }

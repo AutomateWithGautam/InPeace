@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
+import Booking from "@/models/Booking";
 import { licenceType } from "@/lib/licenceTypes";
 import { getSignedInTherapist } from "@/libs/requireTherapist";
 import { normalizeCalendly, validateBio, validatePhoto } from "@/lib/therapistProfile";
@@ -95,15 +96,41 @@ export async function PATCH(req) {
     filtered.licenseVerifiedAt = null;
     filtered.licenseVerifiedBy = null;
   }
+  // Members who've paid book through this link: it can be changed, not removed, while
+  // any of them still has a session left.
+  if (filtered.calendly === "" || filtered.calendly === null) {
+    const waiting = await Booking.exists({
+      therapist: token.id,
+      paymentStatus: "paid",
+      status: { $ne: "cancelled" },
+      $expr: { $lt: ["$sessionsUsed", "$sessionsTotal"] },
+    });
+    if (waiting) {
+      return NextResponse.json(
+        { error: "Members with paid sessions book through this link. Replace it with your new Calendly link instead of removing it." },
+        { status: 400 }
+      );
+    }
+  }
+
   // A rejected therapist who updates their profile is resubmitting: back into the queue
   // (the rejection email asks them to update their details).
   if (current.status === "rejected") filtered.status = "pending";
 
-  const therapist = await Therapist.findByIdAndUpdate(
-    token.id,
-    { $set: filtered },
-    { new: true, runValidators: true }
-  ).select("-password -licenseVerifiedBy -passwordChangedAt");
+  let therapist;
+  try {
+    therapist = await Therapist.findByIdAndUpdate(
+      token.id,
+      { $set: filtered },
+      { new: true, runValidators: true }
+    ).select("-password -licenseVerifiedBy -passwordChangedAt");
+  } catch (e) {
+    // Bad input (wrong type, too long, unknown option) rather than a server fault.
+    if (e.name === "ValidationError" || e.name === "CastError") {
+      return NextResponse.json({ error: "Some of your details aren't in the right format. Please check and try again." }, { status: 400 });
+    }
+    throw e;
+  }
 
   if (!therapist) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

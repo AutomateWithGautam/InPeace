@@ -499,10 +499,16 @@ function SuccessContent() {
           </Card>
         )}
 
-        {canPick && therapist && !therapist.calendly && (
+        {canPick && !therapist?.calendly && (
           <Card className="mt-4 text-center" delay={0.15}>
             <p className="text-[14px] leading-relaxed text-[#3d4f4c]">
-              {therapistFirst} hasn&apos;t opened online booking yet. We&apos;ll email you within 24 hours to set a time.
+              {therapist
+                ? `${therapistFirst} hasn't opened online booking yet. We'll email you within 24 hours to set a time.`
+                : "Your therapist is no longer taking sessions on Reliefy. We'll email you within 24 hours to arrange another therapist or a refund for your unused session."}{" "}
+              Questions?{" "}
+              <a href={`mailto:${config.resend.supportEmail}`} className="font-medium text-[#24382e] underline underline-offset-2">
+                {config.resend.supportEmail}
+              </a>
             </p>
           </Card>
         )}

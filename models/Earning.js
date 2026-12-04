@@ -22,6 +22,8 @@ const earningSchema = mongoose.Schema(
     // "reversed": the client was refunded before payout, so nothing is owed.
     status: { type: String, enum: ["due", "paid_out", "reversed"], default: "due", index: true },
     refundedAmount: { type: Number, min: 0 },
+    // Cashfree refund ids already counted (webhooks are retried).
+    refundIds: { type: [String], default: undefined },
     reversedAt: { type: Date },
     paidOutAt: { type: Date },
     // Bank/UPI transfer reference noted by the admin when paying out.

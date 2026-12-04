@@ -3,12 +3,13 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import { MongoDBAdapter } from "@auth/mongodb-adapter";
 import bcrypt from "bcryptjs";
+import crypto from "node:crypto";
 import config from "@/config";
 import clientPromise from "@/libs/mongo";
 import connectMongo from "@/libs/mongoose";
 import Therapist from "@/models/Therapist";
 import { sendMagicLinkEmail } from "@/libs/emails";
-import { isRateLimited, clientIp } from "@/libs/rateLimit";
+import { isRateLimited, isOverLimit, clientIp } from "@/libs/rateLimit";
 
 const MAGIC_LINK_MAX_AGE_SECONDS = 60 * 60; // 1 hour
 
@@ -38,7 +39,28 @@ const googleProviders = googleEnabled
 async function findTherapistByEmail(email) {
   if (!email) return null;
   await connectMongo();
-  return Therapist.findOne({ email: String(email).toLowerCase() }).select("_id email firstName lastName status").lean();
+  return Therapist.findOne({ email: String(email).toLowerCase() }).select("_id email firstName lastName status emailVerifiedAt").lean();
+}
+
+/**
+ * Therapist signup doesn't verify the email, so someone could register an account in a
+ * real therapist's name with a password of their own. The first Google sign-in proves who
+ * owns the address: if it wasn't proven before, the old password stops working and any
+ * other sessions are signed out. The therapist can set a password later with "forgot password".
+ */
+async function claimTherapistEmail(therapist) {
+  if (therapist.emailVerifiedAt) return;
+  const now = new Date();
+  await Therapist.updateOne(
+    { _id: therapist._id, emailVerifiedAt: { $exists: false } },
+    {
+      $set: {
+        emailVerifiedAt: now,
+        passwordChangedAt: now,
+        password: await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10),
+      },
+    }
+  );
 }
 
 export const authOptions = {
@@ -57,6 +79,11 @@ export const authOptions = {
       maxAge: MAGIC_LINK_MAX_AGE_SECONDS,
       // Branded email via the Resend API instead of NextAuth's default template.
       async sendVerificationRequest({ identifier, url }) {
+        // Stops anyone using the sign-in form to flood an inbox (and our sending quota).
+        await connectMongo();
+        if (await isRateLimited(`magic:${String(identifier).toLowerCase()}`, 5, 60 * 60 * 1000)) {
+          throw new Error("Too many sign-in emails for this address. Please try again in an hour.");
+        }
         await sendMagicLinkEmail({
           to: identifier,
           url,
@@ -76,22 +103,26 @@ export const authOptions = {
         const email = String(credentials.email).trim().toLowerCase();
 
         await connectMongo();
-        // Slow down password guessing: per account and per IP, over 15 minutes.
+        // Slow down password guessing. Only wrong passwords count, and per address+IP, so a
+        // stranger can't lock a therapist out; a high per-address cap still stops spread-out guessing.
         const window = 15 * 60 * 1000;
-        const [byEmail, byIp] = await Promise.all([
-          isRateLimited(`login:${email}`, 10, window),
-          isRateLimited(`login-ip:${clientIp(req?.headers)}`, 30, window),
+        const ip = clientIp(req?.headers);
+        const [byIp, blockedHere, blockedEverywhere] = await Promise.all([
+          isRateLimited(`login-ip:${ip}`, 30, window),
+          isOverLimit(`login-fail:${email}:${ip}`, 10),
+          isOverLimit(`login-fail:${email}`, 100),
         ]);
-        if (byEmail || byIp) throw new Error("TooManyAttempts");
+        if (byIp || blockedHere || blockedEverywhere) throw new Error("TooManyAttempts");
 
         const therapist = await Therapist.findOne({ email });
-        if (!therapist) return null;
-
-        const valid = await bcrypt.compare(
-          credentials.password,
-          therapist.password
-        );
-        if (!valid) return null;
+        const valid = therapist ? await bcrypt.compare(credentials.password, therapist.password) : false;
+        if (!valid) {
+          await Promise.all([
+            isRateLimited(`login-fail:${email}:${ip}`, 10, window),
+            isRateLimited(`login-fail:${email}`, 100, window),
+          ]);
+          return null;
+        }
 
         return {
           id: therapist._id.toString(),
@@ -125,6 +156,7 @@ export const authOptions = {
       if (user && account?.provider === "therapist-google") {
         const therapist = await findTherapistByEmail(user.email);
         if (therapist) {
+          await claimTherapistEmail(therapist);
           token.id = therapist._id.toString();
           token.email = therapist.email;
           token.name = `${therapist.firstName} ${therapist.lastName}`.trim();

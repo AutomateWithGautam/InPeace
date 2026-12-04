@@ -103,7 +103,8 @@ async function notifyBookingPaid(booking, user) {
  */
 export async function markOrderPaid(order) {
   const orderId = String(order.order_id);
-  const existing = await Booking.findOne({ orderId });
+  // A booking checked out twice (double submit, retry) keeps every order id it was given.
+  const existing = await Booking.findOne({ $or: [{ orderId }, { orderIds: orderId }] });
   if (!existing || existing.paymentStatus === "paid") return existing;
 
   // The amount charged must match what the booking was priced at.
@@ -114,7 +115,7 @@ export async function markOrderPaid(order) {
 
   const booking = await Booking.findOneAndUpdate(
     { _id: existing._id, paymentStatus: { $ne: "paid" } },
-    { $set: { status: "paid", paymentStatus: "paid" } },
+    { $set: { status: "paid", paymentStatus: "paid", orderId } },
     { new: true }
   );
   if (!booking) return Booking.findById(existing._id); // the other caller got there first
@@ -144,22 +145,40 @@ export async function markOrderFailed(orderId) {
 /**
  * A refund went through at Cashfree for a one-time order. If the therapist's share
  * hasn't been paid out yet it's reversed, so it's never paid out for returned money.
+ * A full refund also ends the booking, so a refunded session can't still be scheduled.
+ * Cashfree retries webhooks, so each refund id is counted once.
  */
-export async function markOrderRefunded(orderId, refundAmount) {
+export async function markOrderRefunded(orderId, refundAmount, refundId) {
   const key = `order:${String(orderId)}`;
+  const rid = refundId ? String(refundId) : null;
   const earning = await Earning.findOne({ key });
-  if (!earning) return null;
-  const refunded = round2((earning.refundedAmount || 0) + Number(refundAmount || 0));
-  const full = refunded >= earning.grossAmount;
-  if (earning.status === "due" && full) {
-    earning.status = "reversed";
-    earning.reversedAt = new Date();
-  } else if (earning.status === "paid_out" || !full) {
-    // Already paid to the therapist, or a partial refund: needs a manual adjustment.
-    console.error("PAYOUT NEEDS REVIEW: refund on", key, "status", earning.status, "refunded", refunded, "of", earning.grossAmount);
+  let full = false;
+  if (earning) {
+    if (rid && (earning.refundIds || []).includes(rid)) return earning; // already counted
+    const refunded = round2((earning.refundedAmount || 0) + Number(refundAmount || 0));
+    full = refunded >= earning.grossAmount;
+    if (earning.status === "due" && full) {
+      earning.status = "reversed";
+      earning.reversedAt = new Date();
+    } else if (earning.status === "paid_out" || !full) {
+      // Already paid to the therapist, or a partial refund: needs a manual adjustment.
+      console.error("PAYOUT NEEDS REVIEW: refund on", key, "status", earning.status, "refunded", refunded, "of", earning.grossAmount);
+    }
+    earning.refundedAmount = refunded;
+    if (rid) earning.refundIds = [...(earning.refundIds || []), rid];
+    await earning.save();
   }
-  earning.refundedAmount = refunded;
-  await earning.save();
+
+  const booking = await Booking.findOne({ $or: [{ orderId: String(orderId) }, { orderIds: String(orderId) }] });
+  if (booking && booking.paymentStatus === "paid" && (full || (!earning && Number(refundAmount) >= booking.amount))) {
+    if ((booking.sessionsUsed || 0) > 0) {
+      console.error("BOOKING NEEDS REVIEW: full refund on a booking with a session already scheduled", String(booking._id));
+    }
+    await Booking.updateOne(
+      { _id: booking._id },
+      { $set: { status: "cancelled", accessEndsAt: new Date(), refundedAt: new Date() } }
+    );
+  }
   return earning;
 }
 
@@ -177,10 +196,44 @@ function subscriptionPlan(user, id, booking, planName) {
  * Cashfree reports the subscription ACTIVE (mandate authorised), or a charge on it succeeded.
  * Binds it to the user, grants community access if the plan includes it, and marks the
  * booking this subscription was created for as paid.
+ * `upfrontAmount`: the first month paid at authorisation (see create-checkout). When it covers
+ * the plan's price, all of month 1 unlocks at once and the therapist's share is recorded.
  * Returns { booking, plan, firstActivation }.
  */
-export async function activateSubscription(user, subId, planName) {
+export async function activateSubscription(user, subId, planName, { upfrontAmount } = {}) {
   const id = String(subId);
+  const isLive = user.subscriptionId === id;
+  const isPending = user.pendingSubscriptionId === id;
+
+  // The member cancelled this plan: a late "active" or an in-flight charge must not
+  // reopen access (Cashfree won't bill it again, so access would never end).
+  if (isLive && user.subscriptionStatus === "CANCELLED") {
+    console.error("PAYMENT NEEDS REVIEW: event on a subscription the member cancelled", id);
+    return { booking: null, plan: null, firstActivation: false, ignored: true };
+  }
+
+  // An old or abandoned checkout going live while the member already has a live plan
+  // (a replaced plan still charging, or a second checkout approved late) must not
+  // replace that plan. Stop it at Cashfree instead.
+  const replacedEarlier = (user.subscriptionsToCancel || []).includes(id);
+  const hasOtherLivePlan = Boolean(user.subscriptionId) && !isLive && user.subscriptionStatus === "ACTIVE";
+  if (!isLive && !isPending && (replacedEarlier || hasOtherLivePlan)) {
+    console.error("Ignoring stray subscription", id, "for user", String(user._id));
+    try {
+      await cancelSubscription(id);
+    } catch (e) {
+      console.error("Could not cancel stray subscription (will retry)", id, e.status || "", e.message);
+      if (!replacedEarlier) {
+        await User.updateOne({ _id: user._id }, { $addToSet: { subscriptionsToCancel: id } });
+      }
+    }
+    await Booking.updateOne(
+      { user: user._id, $or: [{ orderId: id }, { subscriptionIds: id }], paymentStatus: "pending" },
+      { $set: { paymentStatus: "failed", status: "cancelled" } }
+    );
+    return { booking: null, plan: null, firstActivation: false, ignored: true };
+  }
+
   let booking = await findSubscriptionBooking(id, user._id);
   // The subscription that actually went live is the one later events and cancels refer to.
   if (booking && booking.orderId !== id) {
@@ -210,6 +263,9 @@ export async function activateSubscription(user, subId, planName) {
   }
   user.subscriptionStatus = "ACTIVE";
   user.accessEndsAt = undefined;
+  // Month 1 was paid at authorisation. Older checkouts only authorised ₹1 (refunded).
+  const upfront = plan && Number(upfrontAmount) >= plan.price ? Number(upfrontAmount) : null;
+  if (upfront) user.lastChargedAt = new Date();
   if (plan) {
     user.planName = plan.name;
     user.subscriptionPlanName = plan.name;
@@ -227,8 +283,10 @@ export async function activateSubscription(user, subId, planName) {
           status: "paid",
           paymentStatus: "paid",
           sessionsResetAt: new Date(),
-          // Only ₹1 has been authorised so far: unlock the rest after the first real charge.
-          ...(booking.planType === "advanced" && { sessionsTotal: 1, awaitingFirstCharge: true }),
+          // Paid upfront: the whole month. An older ₹1-authorisation checkout: one session
+          // now, the rest after its first real charge.
+          ...(booking.planType === "advanced" &&
+            (upfront ? { sessionsTotal: 3 } : { sessionsTotal: 1, awaitingFirstCharge: true })),
         },
       },
       { new: true }
@@ -249,7 +307,20 @@ export async function activateSubscription(user, subId, planName) {
         { new: true }
       );
     }
-  } else if (includesCommunity(plan) && !user.onboardingEmailSent) {
+  }
+  if (booking && upfront) {
+    // The "active" event can arrive before the payment event that carries the amount.
+    if (booking.awaitingFirstCharge) {
+      booking = await Booking.findByIdAndUpdate(
+        booking._id,
+        { $set: { sessionsTotal: 3 }, $unset: { awaitingFirstCharge: 1 } },
+        { new: true }
+      );
+    }
+    // One fixed key: the status, auth and payment events all describe the same payment.
+    await recordEarning({ key: `sub:${id}:upfront`, booking, amount: upfront });
+  }
+  if (!booking && includesCommunity(plan) && !user.onboardingEmailSent) {
     try {
       await sendOnboardingEmail(user.email, displayName(user));
       user.onboardingEmailSent = true;

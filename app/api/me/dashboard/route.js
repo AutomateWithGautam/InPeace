@@ -15,6 +15,9 @@ import { kindNoteForDay, promptForDay } from "@/lib/dailyRitual";
 import { expireAccessIfDue, retryReplacedCancels } from "@/libs/payments";
 import { lastNDays } from "@/lib/moodDay";
 
+// Plans the member can still cancel (the mandate is live at Cashfree).
+const CANCELLABLE = new Set(["ACTIVE", "PAYMENT_FAILED", "ON_HOLD", "PAUSED", "CUSTOMER_PAUSED"]);
+
 export const dynamic = "force-dynamic";
 
 const MOOD_WINDOW_DAYS = 28;
@@ -110,11 +113,12 @@ export async function GET() {
         communityInviteUrl: user.hasAccess ? process.env.DISCORD_INVITE_LINK || null : null,
       },
       subscription:
-        user.subscriptionId && (user.subscriptionStatus === "ACTIVE" || user.accessEndsAt)
+        user.subscriptionId && (CANCELLABLE.has(user.subscriptionStatus) || user.accessEndsAt)
           ? {
               planName: user.subscriptionPlanName || user.planName || null,
-              canCancel: user.subscriptionStatus === "ACTIVE",
-              accessEndsAt: user.subscriptionStatus === "ACTIVE" ? null : user.accessEndsAt || null,
+              canCancel: CANCELLABLE.has(user.subscriptionStatus),
+              paymentFailed: user.subscriptionStatus !== "ACTIVE" && CANCELLABLE.has(user.subscriptionStatus),
+              accessEndsAt: CANCELLABLE.has(user.subscriptionStatus) ? null : user.accessEndsAt || null,
             }
           : null,
       therapist: therapist
