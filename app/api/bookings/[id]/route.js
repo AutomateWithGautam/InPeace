@@ -7,6 +7,7 @@ import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-var
 // Registers the User schema for populate("user") on a cold start.
 import User from "@/models/User"; // eslint-disable-line no-unused-vars
 import { canAccessBooking } from "@/libs/bookingAccess";
+import { recordBookedSession } from "@/libs/scheduledSessions";
 
 // Fields a client page may read. Never includes the user's contact details or the token hash.
 const PUBLIC_FIELDS =
@@ -77,10 +78,33 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: "Unsupported update" }, { status: 400 });
     }
 
-    const calendlyEventUrl =
-      typeof body.calendlyEventUrl === "string" && /^https:\/\/api\.calendly\.com\//.test(body.calendlyEventUrl)
-        ? body.calendlyEventUrl.slice(0, 500)
-        : undefined;
+    const calendlyUri = (v) =>
+      typeof v === "string" && /^https:\/\/api\.calendly\.com\/[\w/-]{1,200}$/.test(v) ? v : undefined;
+    const calendlyEventUrl = calendlyUri(body.calendlyEventUrl);
+
+    // Counted once per Calendly event, shared with the Calendly webhook (which may have
+    // reported this booking already, including when the therapist's Calendly is connected).
+    if (calendlyEventUrl) {
+      const full = await Booking.findById(booking._id).select("therapist").lean();
+      const session = await recordBookedSession({
+        therapistId: full?.therapist,
+        eventUri: calendlyEventUrl,
+        inviteeUri: calendlyUri(body.calendlyInviteeUrl),
+        bookingHint: String(booking._id),
+        source: "page",
+      });
+      // Counted (here, or by the webhook against another of this member's bookings) is fine.
+      if (!session?.counted) {
+        return NextResponse.json({ error: "No paid sessions left on this booking" }, { status: 409 });
+      }
+      await Booking.updateOne({ _id: booking._id }, { $set: { calendlyEventUrl } });
+      const updated = await Booking.findById(booking._id)
+        .select(PUBLIC_FIELDS)
+        .populate({ path: "therapist", select: "firstName lastName photo calendly specialties" })
+        .lean();
+      if (updated.therapist && !canSchedule(updated)) delete updated.therapist.calendly;
+      return NextResponse.json(updated);
+    }
 
     // Scheduling uses up one session. Atomic: only succeeds while a paid session is left,
     // so one payment can't be turned into several bookings.

@@ -873,6 +873,152 @@ const SETUP_STEPS = [
   },
 ];
 
+const CALENDLY_RESULT = {
+  connected: { ok: true, text: "Calendly connected. Every booking on your calendar now shows up here." },
+  declined: { ok: false, text: "Calendly wasn't connected: access was declined." },
+  expired: { ok: false, text: "That took too long. Please try connecting again." },
+  failed: { ok: false, text: "We couldn't connect Calendly. Please try again in a minute." },
+  unavailable: { ok: false, text: "Connecting Calendly isn't switched on yet. Please try again later." },
+};
+
+/** Connect the therapist's Calendly so bookings made outside Reliefy are seen and counted. */
+function CalendlyConnectCard() {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/therapist/calendly");
+      if (res.ok) setState(await res.json());
+    } catch {
+      /* card stays hidden */
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    // Back from Calendly: show the outcome once, then tidy the address bar.
+    const q = new URLSearchParams(window.location.search).get("calendly");
+    if (q && CALENDLY_RESULT[q]) {
+      setResult(CALENDLY_RESULT[q]);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [load]);
+
+  const disconnect = async () => {
+    if (!window.confirm("Disconnect Calendly? Bookings made directly on your calendar will stop showing here.")) return;
+    setBusy(true);
+    try {
+      await fetch("/api/therapist/calendly", { method: "DELETE" });
+      await load();
+      setResult(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!state?.available && !result) return null;
+
+  return (
+    <div className={`${CARD} px-6 py-5 sm:px-8`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="max-w-xl">
+          <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>Connect your Calendly</h2>
+          <p className="mt-1 text-sm leading-relaxed text-[#5c6e6a]">
+            {state?.connected
+              ? "Connected. Every session booked on your calendar, even from a saved or shared link, is checked against the member's paid plan."
+              : "One click, free. Then every session booked on your calendar is checked against the member's paid plan, so you know which ones are paid for."}
+          </p>
+        </div>
+        {state?.connected ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={disconnect}
+            className="rounded-full px-4 py-2 text-sm font-semibold text-[#5c6e6a] ring-1 ring-emerald-900/10 hover:bg-emerald-50 disabled:opacity-60"
+          >
+            Disconnect
+          </button>
+        ) : (
+          state?.available && (
+            <a
+              href="/api/therapist/calendly/connect"
+              className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              Connect Calendly
+            </a>
+          )
+        )}
+      </div>
+      {result && (
+        <p className={`mt-3 rounded-xl px-4 py-2.5 text-sm ${result.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+          {result.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const COVERAGE = {
+  covered: { label: "Paid", cls: "bg-emerald-50 text-emerald-700" },
+  not_covered: { label: "Not paid for", cls: "bg-red-50 text-red-700" },
+  outside: { label: "Not from Reliefy", cls: "bg-slate-100 text-slate-600" },
+};
+
+/** Upcoming and recent sessions on the therapist's calendar, with whether each is paid for. */
+function BookedSessionsCard() {
+  const [rows, setRows] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/therapist/sessions")
+      .then((r) => (r.ok ? r.json() : { sessions: [] }))
+      .then((j) => !cancelled && setRows(j.sessions || []))
+      .catch(() => !cancelled && setRows([]));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!rows?.length) return null;
+  const unpaid = rows.filter((r) => r.coverage === "not_covered").length;
+
+  return (
+    <div className={`${CARD} overflow-hidden`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-900/5 px-6 py-4 sm:px-8">
+        <h2 className={`${display.className} text-lg font-semibold text-[#1e2d2a]`}>Booked sessions</h2>
+        {unpaid > 0 && (
+          <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700">
+            {unpaid} not paid for
+          </span>
+        )}
+      </div>
+      {unpaid > 0 && (
+        <p className="border-b border-emerald-900/5 bg-red-50/40 px-6 py-3 text-xs leading-relaxed text-red-800 sm:px-8">
+          &ldquo;Not paid for&rdquo; means a member booked with no paid session left. We&apos;ve emailed them to add one or
+          cancel. Whether to hold the time is up to you.
+        </p>
+      )}
+      <ul className="divide-y divide-emerald-900/5">
+        {rows.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 sm:px-8">
+            <div>
+              <p className="text-sm font-medium text-[#1e2d2a]">{r.name}</p>
+              <p className="text-xs text-[#5c6e6a]/70">
+                {r.startTime
+                  ? new Date(r.startTime).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+                  : "Time not known"}
+              </p>
+            </div>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${COVERAGE[r.coverage].cls}`}>{COVERAGE[r.coverage].label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function SessionSetupPanel({ calendly, onEdit }) {
   const ready = Boolean(calendly);
   return (
@@ -1344,6 +1490,10 @@ export default function TherapistDashboard() {
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
+  // Back from connecting Calendly: open the Sessions tab, where the result is shown.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("calendly")) setActiveTab("schedule");
+  }, []);
 
   const todayStr = useMemo(() => {
     return new Date().toLocaleDateString("en-US", {
@@ -2153,7 +2303,11 @@ export default function TherapistDashboard() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.3 }}
               >
-                <SessionSetupPanel calendly={profile?.calendly} onEdit={startEdit} />
+                <div className="space-y-5">
+                  <CalendlyConnectCard />
+                  <BookedSessionsCard />
+                  <SessionSetupPanel calendly={profile?.calendly} onEdit={startEdit} />
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
