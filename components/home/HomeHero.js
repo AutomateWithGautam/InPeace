@@ -9,12 +9,12 @@ import Magnetic from "@/components/motion/Magnetic";
 import DawnArc from "./DawnArc";
 import { display, sessionFrom, Check } from "./theme";
 
-// Photo by Tye Doring on Unsplash (Unsplash License: free for commercial use), with the laptop
-// screen replaced by our own session screen. Served from /public, no third-party image hosts.
-// Set to null to fall back to the illustrated dawn scene.
+// Photo by Priscilla Du Preez on Unsplash (Unsplash License: free for commercial use).
+// Served from /public, no third-party image hosts. Set to null to fall back to the
+// illustrated dawn scene.
 const HERO_PHOTO = {
   src: "/images/hero.jpg",
-  alt: "Someone relaxing on a sofa at home with a laptop, about to join their Reliefy session",
+  alt: "Two people holding hands across a table, one comforting the other",
 };
 
 const TRUST = [
@@ -97,7 +97,9 @@ export default function HomeHero() {
               {HERO_PHOTO ? (
                 <>
                   <Image src={HERO_PHOTO.src} alt={HERO_PHOTO.alt} fill priority sizes="(min-width: 1024px) 34rem, 90vw" className="object-cover" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#1d382f]/45 via-transparent to-[#f1ddb2]/10" aria-hidden />
+                  {/* Warm the photo slightly so it sits in the page's dawn palette. */}
+                  <div className="absolute inset-0 bg-[#f3d6a8]/30 mix-blend-multiply" aria-hidden />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1d382f]/40 via-transparent to-[#f1ddb2]/15" aria-hidden />
                 </>
               ) : (
                 <AuthScene />
