@@ -25,12 +25,7 @@ export default function ButtonCashfreeCheckout({ priceId, planName, me, variant 
     );
   }
 
-  const label =
-    me?.currentPlan === "Community Care" && planName === "Advanced Care"
-      ? "Upgrade"
-      : me && planName === "Starter Care"
-        ? "Book a session"
-        : "Get Started";
+  const label = me && planName === "Starter Care" ? "Book a session" : "Get Started";
 
   const handleBuyNow = () => {
     sessionStorage.setItem("selectedPriceId", priceId);

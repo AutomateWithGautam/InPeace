@@ -28,7 +28,6 @@ function FailedContent() {
   const reason = searchParams.get("reason");
   const planName = searchParams.get("plan") || "your plan";
 
-  const isCommunity = planName === "Community Care";
   const hasBooking = !!bookingId;
 
   const handleRetry = async () => {
@@ -36,8 +35,6 @@ function FailedContent() {
 
     if (hasBooking) {
       router.push(`/confirm-booking`);
-    } else if (isCommunity) {
-      router.push("/#pricing");
     } else {
       router.push("/#pricing");
     }

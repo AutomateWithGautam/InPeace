@@ -405,7 +405,7 @@ function ChatPanel({ firstName, onClose, onUsage, phone }) {
               <div className="rounded-2xl bg-white p-4 text-sm text-[#1f2d27] shadow-sm">
                 {a.period === "total" ? (
                   <>
-                    You&apos;ve used your free messages. <strong>Community Care</strong> includes the companion every day, plus the community.{" "}
+                    You&apos;ve used your free messages. <strong>Advanced Care</strong> includes the companion every day, and Starter Care for a week after each session.{" "}
                     <Link href="/#pricing" className="font-semibold text-[#5b52b5] underline">See plans</Link>
                   </>
                 ) : (

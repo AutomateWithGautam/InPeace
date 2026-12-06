@@ -107,10 +107,7 @@ export async function GET() {
         email: user.email,
         phone: user.phone || null,
         planName: user.planName || null,
-        hasCommunity: Boolean(user.hasAccess),
         shareCheckins: Boolean(user.shareCheckinsWithTherapist),
-        // Served only to members, from a server-only env var (never bundled into client JS).
-        communityInviteUrl: user.hasAccess ? process.env.DISCORD_INVITE_LINK || null : null,
       },
       subscription:
         user.subscriptionId && (CANCELLABLE.has(user.subscriptionStatus) || user.accessEndsAt)

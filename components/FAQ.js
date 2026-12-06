@@ -9,8 +9,8 @@ const faqList = [
     answer: (
       <div className="space-y-2 leading-relaxed">
         Reliefy makes mental health support affordable and easy to reach, 100% online. You can talk one-to-one with a
-        verified therapist, join a private, moderated community, and use daily tools on your dashboard (mood check-ins,
-        guided habits and an AI wellness companion) between sessions.
+        verified therapist and use daily tools on your dashboard (mood check-ins, guided habits and an AI wellness
+        companion) between sessions.
       </div>
     ),
   },
@@ -44,16 +44,6 @@ const faqList = [
     ),
   },
   {
-    question: "What is the community?",
-    answer: (
-      <div className="space-y-2 leading-relaxed">
-        A safe, moderated space to talk openly with people going through similar things. You can use a nickname.
-        It&apos;s included with Community Care and Advanced Care. It&apos;s for support and connection, and it isn&apos;t
-        a replacement for therapy or crisis care.
-      </div>
-    ),
-  },
-  {
     question: "Is my information private?",
     answer: (
       <div className="space-y-2 leading-relaxed">
@@ -77,8 +67,8 @@ const faqList = [
     answer: (
       <div className="space-y-2 leading-relaxed">
         For therapy sessions, yes: if you cancel at least 24 hours before your session, if your therapist doesn&apos;t
-        attend, or if a technical problem stops the session from happening. Completed or missed sessions and community
-        membership aren&apos;t refundable. Email{" "}
+        attend, or if a technical problem stops the session from happening. Completed or missed sessions aren&apos;t
+        refundable. Email{" "}
         <a href="mailto:support@reliefy.life" className="font-medium text-emerald-800 underline">support@reliefy.life</a>{" "}
         with your order details. See the full{" "}
         <a href="/Refund-Policy" className="font-medium text-emerald-800 underline">Refund Policy</a>.

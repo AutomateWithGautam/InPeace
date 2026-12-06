@@ -31,7 +31,7 @@ const RefundPolicy = () => {
 
         <div className="leading-relaxed space-y-6">
           <p className="text-sm text-base-content/60">
-            Last Updated: March 6, 2026
+            Last Updated: December 6, 2026
           </p>
 
           <p>
@@ -45,21 +45,7 @@ const RefundPolicy = () => {
           </p>
 
           <div>
-            <h2 className="font-bold text-lg mb-2">
-              1. Community Membership
-            </h2>
-            <p>
-              Community membership fees are non-refundable once access to the
-              community has been granted.
-            </p>
-            <p className="mt-2">
-              Users may cancel their subscription at any time to avoid future
-              billing.
-            </p>
-          </div>
-
-          <div>
-            <h2 className="font-bold text-lg mb-2">2. Therapy Sessions</h2>
+            <h2 className="font-bold text-lg mb-2">1. Therapy Sessions</h2>
             <p>
               Refunds for therapy sessions may be issued under the following
               circumstances:
@@ -90,7 +76,7 @@ const RefundPolicy = () => {
           </div>
 
           <div>
-            <h2 className="font-bold text-lg mb-2">3. Subscription Plans</h2>
+            <h2 className="font-bold text-lg mb-2">2. Subscription Plans</h2>
             <p>For subscription-based plans:</p>
             <ul className="list-disc list-inside mt-2">
               <li>Users may cancel their subscription at any time.</li>
@@ -106,7 +92,7 @@ const RefundPolicy = () => {
           </div>
 
           <div>
-            <h2 className="font-bold text-lg mb-2">4. Exceptional Cases</h2>
+            <h2 className="font-bold text-lg mb-2">3. Exceptional Cases</h2>
             <p>
               In rare situations, {config.appName} may provide refunds at its
               sole discretion if a service could not be delivered as promised.
@@ -115,7 +101,7 @@ const RefundPolicy = () => {
 
           <div>
             <h2 className="font-bold text-lg mb-2">
-              5. How to Request a Refund
+              4. How to Request a Refund
             </h2>
             <p>
               To request a refund, please contact our support team with your
@@ -137,7 +123,7 @@ const RefundPolicy = () => {
           </div>
 
           <div>
-            <h2 className="font-bold text-lg mb-2">6. Payment Processing</h2>
+            <h2 className="font-bold text-lg mb-2">5. Payment Processing</h2>
             <p>
               Approved refunds will be issued using the original payment method
               and may take 5–10 business days depending on your bank or payment

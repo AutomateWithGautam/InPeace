@@ -163,15 +163,11 @@ function SuccessContent() {
     );
   }
 
-  const planName = searchParams.get("plan") || "Community Care";
+  const planName = searchParams.get("plan") || "Your plan";
   const amount = searchParams.get("amount");
   const subId = searchParams.get("sub_id");
 
-  const communityPlan = config.stripe.plans.find(
-    (p) => p.name === "Community Care"
-  );
-  const displayAmount =
-    amount || (communityPlan ? String(communityPlan.price) : null);
+  const displayAmount = amount || null;
 
   const today = new Date();
   const dateStr = today.toLocaleDateString("en-IN", {
@@ -180,17 +176,11 @@ function SuccessContent() {
     year: "numeric",
   });
 
-  const steps = planName === "Advanced Care"
-    ? [
-        "Check your email for your payment confirmation",
-        "Sign in with the same email to open your dashboard",
-        "Book your first session from there",
-      ]
-    : [
-        "Check your email for your community invite",
-        "Sign in with the same email to find it on your dashboard anytime",
-        "Introduce yourself when you\u2019re ready",
-      ];
+  const steps = [
+    "Check your email for your payment confirmation",
+    "Sign in with the same email to open your dashboard",
+    "Book your first session from there",
+  ];
 
   return (
     <StatusShell>
@@ -316,8 +306,6 @@ function SuccessContent() {
               transition={{ duration: 0.35 }}
               className="mt-5 flex items-center gap-2.5"
             >
-              {/* The Discord invite is only emailed to payers and shown on the signed-in
-                  dashboard; this page is public, so it never shows the link. */}
               <Link
                 href="/signin?callbackUrl=/dashboard"
                 className="btn btn-primary h-auto min-h-10 flex-1 rounded-full border-0 px-5 py-2 text-[13px] shadow-lg shadow-primary/20 transition hover:shadow-xl hover:shadow-primary/25"

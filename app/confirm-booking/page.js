@@ -35,7 +35,7 @@ export default function ConfirmBooking() {
     restoreCheckout();
     const therapistId = sessionStorage.getItem("selectedTherapistId");
     const priceId = sessionStorage.getItem("selectedPriceId");
-    // Arriving from a therapist profile (or with Community Care left over) there may be no
+    // Arriving from a therapist profile (or with an old plan left over) there may be no
     // therapy plan chosen yet: default to a single Starter session.
     const p = THERAPY_PLANS.find((pl) => pl.priceId === priceId) || THERAPY_PLANS[0];
     sessionStorage.setItem("selectedPriceId", p.priceId);
@@ -322,7 +322,6 @@ export default function ConfirmBooking() {
                     <PlanAlreadyActive
                       reason={me.blocked[planName]}
                       currentPlan={me.currentPlan}
-                      onUpgrade={(p) => setPlanName(p.name)}
                     />
                   </div>
                 ) : (

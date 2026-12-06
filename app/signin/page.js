@@ -90,7 +90,7 @@ function SignInContent() {
               {[
                 "Private 40-minute sessions on Google Meet",
                 "Therapists whose licence we check",
-                "A moderated community where you can use a nickname",
+                "Daily check-ins and small habits between sessions",
               ].map((t) => (
                 <li key={t} className="flex items-start gap-3">
                   <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25" aria-hidden>
