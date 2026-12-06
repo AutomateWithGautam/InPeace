@@ -18,8 +18,6 @@ const config = {
     // Create multiple plans in your Stripe dashboard, then add them here. You can add as many plans as you want, just make sure to add the priceId
     plans: [
       {
-        // Highlighted on the pricing page (only one plan should have isFeatured: true)
-        isFeatured: true,
         // ISO 4217 — must match Stripe/Cashfree currency for this priceId
         currency: "INR",
         // Internal plan key (Cashfree charges by amount). Must be unique per plan.
@@ -42,8 +40,12 @@ const config = {
         priceId: "price_starter",
         //  REQUIRED - Name of the plan, displayed on the pricing page
         name: "Starter Care",
+        // Highlighted on the pricing page (only one plan should have isFeatured: true),
+        // with this label. Keep the label true: no "most popular" until it is.
+        isFeatured: true,
+        featuredLabel: "Best place to start",
         // A friendly description of the plan, displayed on the pricing page. Tip: explain why this plan and not others
-        description: "Perfect for quick talks with a therapist",
+        description: "One full session with a therapist you choose",
         // The price you want to display, the one user will be charged on Stripe.
         price: 1200,
         // priceAnchor (a crossed-out "was" price) is shown only if set. Only use a price this

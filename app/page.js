@@ -1,9 +1,12 @@
 import { getSEOTags } from "@/libs/seo";
 import { Suspense } from "react";
 import Header from "@/components/Header";
-import Hero from "@/components/Hero";
-import Problem from "@/components/Problem";
-import FeaturesAccordion from "@/components/FeaturesAccordion";
+import HomeHero from "@/components/home/HomeHero";
+import Familiar from "@/components/home/Familiar";
+import HowItWorks from "@/components/home/HowItWorks";
+import BetweenSessions from "@/components/home/BetweenSessions";
+import TrustPrivacy from "@/components/home/TrustPrivacy";
+import FinalCTA from "@/components/home/FinalCTA";
 import Pricing from "@/components/Pricing";
 import FAQ from "@/components/FAQ";
 import StructuredData from "@/components/StructuredData";
@@ -28,13 +31,16 @@ export default function Home() {
       <StructuredData />
       <Header />
       <main className="min-h-screen">
-        <Hero />
-        <Problem />
-        <FeaturesAccordion />
+        <HomeHero />
+        <Familiar />
+        <HowItWorks />
+        <BetweenSessions />
+        <TrustPrivacy />
         <Suspense fallback={<PricingFallback />}>
           <Pricing />
         </Suspense>
         <FAQ />
+        <FinalCTA />
       </main>
       <div className="border-y border-amber-200/40 bg-gradient-to-r from-amber-50/95 via-amber-100/50 to-amber-50/95 px-4 py-3 text-center text-sm leading-relaxed text-amber-950/85">
         <strong className="font-semibold">Not a crisis service.</strong> If you are in
