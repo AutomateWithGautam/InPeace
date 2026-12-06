@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Icon, display } from "./ui";
-import { CRISIS_LINE, EMERGENCY_NUMBER, MAX_MESSAGE_CHARS } from "@/lib/companion";
+import { CRISIS_LINE, EMERGENCY_NUMBER, HELPLINE_DIRECTORY, MAX_MESSAGE_CHARS } from "@/lib/companion";
 
 // Floating AI companion: a launcher in the bottom-right corner that opens a chat
 // panel in place (a bottom sheet on phones). Anything on the page can open it
@@ -117,9 +117,19 @@ function Bubble({ m, showAvatar }) {
       >
         {m.content}
         {m.crisis && !mine && (
-          <a href={`tel:${CRISIS_LINE.number}`} className="mt-3 flex w-fit items-center gap-2 rounded-full bg-[#24382e] px-4 py-2 text-sm font-semibold text-white">
-            Call {CRISIS_LINE.name} {CRISIS_LINE.number}
-          </a>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a href={`tel:${CRISIS_LINE.number}`} className="flex w-fit items-center gap-2 rounded-full bg-[#24382e] px-4 py-2 text-sm font-semibold text-white">
+              In India: call {CRISIS_LINE.name} {CRISIS_LINE.number}
+            </a>
+            <a
+              href={HELPLINE_DIRECTORY.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#24382e] ring-1 ring-[#24382e]/20"
+            >
+              Elsewhere: find a helpline
+            </a>
+          </div>
         )}
       </div>
     </motion.div>
@@ -138,8 +148,10 @@ function Consent({ onAgree, busy }) {
         <li>• Your messages are stored so it can remember the conversation, and are processed by our AI provider, Anthropic, to write replies. You can delete the conversation at any time.</li>
         <li>• Your therapist doesn&apos;t see these chats.</li>
         <li>
-          • <strong>It is not a crisis service.</strong> If you&apos;re in danger or thinking about suicide, call {CRISIS_LINE.name}{" "}
-          <a className="font-semibold underline" href={`tel:${CRISIS_LINE.number}`}>{CRISIS_LINE.number}</a> or {EMERGENCY_NUMBER}.
+          • <strong>It is not a crisis service.</strong> If you&apos;re in danger or thinking about suicide, call your local emergency number. In India, call{" "}
+          {CRISIS_LINE.name} <a className="font-semibold underline" href={`tel:${CRISIS_LINE.number}`}>{CRISIS_LINE.number}</a> or{" "}
+          {EMERGENCY_NUMBER}; elsewhere, find a free helpline at{" "}
+          <a className="font-semibold underline" href={HELPLINE_DIRECTORY.url} target="_blank" rel="noopener noreferrer">{HELPLINE_DIRECTORY.name}</a>.
         </li>
       </ul>
       <label className="mt-5 flex items-start gap-3 text-sm text-[#1f2d27]">
@@ -407,8 +419,10 @@ function ChatPanel({ firstName, onClose, onUsage, phone }) {
         {offline && (
           <p className="mx-4 mb-3 rounded-2xl bg-[#f6f4fc] px-4 py-2 text-sm text-[#3d3a5c]">
             The companion is switched off for now. Your check-ins and habits still work as usual. If you&apos;re
-            struggling, call Tele-MANAS on <a href="tel:14416" className="font-semibold underline">14416</a> (free,
-            24×7).
+            struggling, call {CRISIS_LINE.name} on{" "}
+            <a href={`tel:${CRISIS_LINE.number}`} className="font-semibold underline">{CRISIS_LINE.number}</a> (India, free,
+            24×7) or find a free helpline at{" "}
+            <a href={HELPLINE_DIRECTORY.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{HELPLINE_DIRECTORY.name}</a>.
           </p>
         )}
         {error && <p className="mx-4 mb-3 rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-800">{error}</p>}
@@ -456,8 +470,9 @@ function ChatPanel({ firstName, onClose, onUsage, phone }) {
             </motion.button>
           </form>
           <p className="mt-1.5 text-center text-[10.5px] text-[#5f6f68]">
-            AI companion, not a therapist. In a crisis call {CRISIS_LINE.name}{" "}
-            <a href={`tel:${CRISIS_LINE.number}`} className="font-semibold underline">{CRISIS_LINE.number}</a> or {EMERGENCY_NUMBER}.
+            AI companion, not a therapist. In a crisis call your local emergency number (India:{" "}
+            <a href={`tel:${CRISIS_LINE.number}`} className="font-semibold underline">{CRISIS_LINE.number}</a>) or visit{" "}
+            <a href={HELPLINE_DIRECTORY.url} target="_blank" rel="noopener noreferrer" className="font-semibold underline">{HELPLINE_DIRECTORY.name}</a>.
           </p>
         </div>
       )}

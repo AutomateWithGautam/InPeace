@@ -13,7 +13,8 @@ import { display } from "@/components/dashboard/ui";
 import { bookingHeaders } from "@/lib/bookingToken";
 import { formatPlanPrice } from "@/lib/formatCurrency";
 
-const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" };
+const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" }; // India
+const HELPLINE_URL = "https://findahelpline.com"; // everywhere else
 
 // One-time payments usually settle in seconds; a monthly plan waits for the bank to
 // approve the mandate, which can take several minutes.
@@ -594,14 +595,18 @@ function SuccessContent() {
             </a>
           </p>
           <p>
-            Reliefy isn&apos;t a crisis service. If you&apos;re in danger or thinking of harming yourself, call{" "}
-            {CRISIS_LINE.name}{" "}
+            Reliefy isn&apos;t a crisis service. If you&apos;re in danger or thinking of harming yourself, call your local
+            emergency number. In India, call {CRISIS_LINE.name}{" "}
             <a href={`tel:${CRISIS_LINE.number}`} className="font-semibold text-[#24382e] underline">
               {CRISIS_LINE.number}
             </a>{" "}
             (free, 24×7) or{" "}
             <a href="tel:112" className="font-semibold text-[#24382e] underline">
               112
+            </a>
+            ; elsewhere, find a free helpline at{" "}
+            <a href={HELPLINE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#24382e] underline">
+              findahelpline.com
             </a>
             .
           </p>

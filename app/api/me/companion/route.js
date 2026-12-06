@@ -213,7 +213,7 @@ export async function POST(req) {
 
         if (response.stop_reason === "refusal") {
           replyText =
-            "I'm not able to help with that one, but I'm here for anything else on your mind. If something feels urgent, Tele-MANAS (14416) is free and open 24×7.";
+            "I'm not able to help with that one, but I'm here for anything else on your mind. If something feels urgent, call your local emergency number. In India, Tele-MANAS (14416) is free and open 24×7; elsewhere, findahelpline.com lists free helplines.";
         } else {
           replyText = response.content
             .filter((b) => b.type === "text")

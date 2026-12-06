@@ -15,7 +15,8 @@ import CompanionWidget, { openCompanion } from "@/components/dashboard/Companion
 import ProfileMenu from "@/components/dashboard/ProfileMenu";
 
 
-const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" };
+const CRISIS_LINE = { name: "Tele-MANAS", number: "14416" }; // India
+const HELPLINE_URL = "https://findahelpline.com"; // everywhere else
 
 // Colours used outside Tailwind classes (SVG strokes).
 const C = {
@@ -494,11 +495,15 @@ function SupportNudge({ therapist, plan }) {
         )}
         <li>The one-minute breath above can help take the edge off.</li>
         <li>
-          If you feel unsafe or are thinking about hurting yourself, call{" "}
+          If you feel unsafe or are thinking about hurting yourself, call your local emergency number. In India, call{" "}
           <a href={`tel:${CRISIS_LINE.number}`} className="font-semibold underline">
             {CRISIS_LINE.name} {CRISIS_LINE.number}
           </a>{" "}
-          (free, 24×7) or your local emergency number.
+          (free, 24×7); elsewhere, find a free helpline at{" "}
+          <a href={HELPLINE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+            findahelpline.com
+          </a>
+          .
         </li>
       </ul>
     </section>
@@ -1421,11 +1426,16 @@ function DashboardContent() {
           )}
 
           <p className="mt-12 text-center text-xs leading-relaxed text-[#5f6f68]/90">
-            {config.appName} is not a crisis service. If you&apos;re in danger or thinking about suicide, call{" "}
+            {config.appName} is not a crisis service. If you&apos;re in danger or thinking about suicide, call your local
+            emergency number. In India, call{" "}
             <a href={`tel:${CRISIS_LINE.number}`} className="font-semibold underline">
               {CRISIS_LINE.name} {CRISIS_LINE.number}
-            </a>{" "}
-            or your local emergency number.
+            </a>
+            ; elsewhere, find a free helpline at{" "}
+            <a href={HELPLINE_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+              findahelpline.com
+            </a>
+            .
           </p>
         </div>
       </div>
