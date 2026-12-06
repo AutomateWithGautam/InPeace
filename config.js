@@ -80,7 +80,7 @@ const config = {
   },
   payouts: {
     // Reliefy keeps this share of every therapy payment; the rest is owed to the therapist.
-    platformFeePercent: 10,
+    platformFeePercent: 15,
   },
   resend: {
     // REQUIRED — Email 'From' field to be used when sending magic login links

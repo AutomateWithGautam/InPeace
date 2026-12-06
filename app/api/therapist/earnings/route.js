@@ -34,7 +34,7 @@ export async function GET() {
 
     const byStatus = Object.fromEntries(totals.map((t) => [t._id, t]));
     return NextResponse.json({
-      platformFeePercent: config.payouts?.platformFeePercent ?? 10,
+      platformFeePercent: config.payouts?.platformFeePercent ?? 15,
       due: byStatus.due?.amount || 0,
       paidOut: byStatus.paid_out?.amount || 0,
       hasPayoutDetails: Boolean(hasPayout),

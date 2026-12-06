@@ -789,7 +789,7 @@ function EarningsPanel({ approved = true, reviewStatus }) {
     );
   }
 
-  const pct = data.platformFeePercent ?? 10;
+  const pct = data.platformFeePercent ?? 15;
 
   return (
     <div className="space-y-5">

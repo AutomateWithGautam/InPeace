@@ -9,6 +9,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import config from "@/config";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
+import AuthScene from "@/components/AuthScene";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -79,15 +80,23 @@ export default function TherapistSignIn() {
   };
 
   return (
-    <main className="flex min-h-screen bg-[#fafbfa]">
+    <main className="flex min-h-screen flex-col bg-[#fafbfa] lg:flex-row">
+      {/* ─── Phones and tablets: a short strip of the scene above the form ─── */}
+      <div className="relative h-40 shrink-0 overflow-hidden bg-[#1d382f] lg:hidden">
+        <AuthScene />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#10211b]/40 to-transparent" aria-hidden />
+        <Link href="/" className="relative z-10 m-4 inline-flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-sm font-medium text-white backdrop-blur-md ring-1 ring-white/20">
+          <Image src="/logo.svg" alt="" width={22} height={22} className="h-[22px] w-[22px] rounded bg-white p-0.5" />
+          {config.appName}
+        </Link>
+      </div>
+
       {/* ─── Left panel — Image ─── */}
       <div className="relative hidden w-1/2 shrink-0 lg:block">
-        {/* Brand panel (no third-party image). */}
-        <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#24382e] via-[#1f3a31] to-[#152520]" aria-hidden>
-          <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl" />
-          <div className="absolute -bottom-32 -left-16 h-[28rem] w-[28rem] rounded-full bg-[#9cb88a]/20 blur-3xl" />
-          <div className="absolute right-12 top-1/3 h-40 w-40 rounded-full border border-white/10" />
-          <div className="absolute right-24 top-[42%] h-64 w-64 rounded-full border border-white/5" />
+        {/* Our own illustrated scene, darkened at the bottom so the quote stays readable. */}
+        <div className="absolute inset-0 overflow-hidden bg-[#1d382f]" aria-hidden>
+          <AuthScene />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#10211b]/80 via-transparent to-[#10211b]/20" />
         </div>
 
         <div className="relative z-10 flex h-full flex-col justify-between p-10 lg:p-12">
@@ -135,7 +144,7 @@ export default function TherapistSignIn() {
       </div>
 
       {/* ─── Right panel — Form ─── */}
-      <div className="flex min-w-0 w-full flex-1 items-center justify-center px-5 py-12 sm:px-8 lg:w-1/2 lg:flex-none lg:px-10 lg:py-0">
+      <div className="relative z-10 -mt-10 flex min-w-0 w-full flex-1 items-start justify-center px-5 pb-12 sm:px-8 lg:mt-0 lg:w-1/2 lg:flex-none lg:items-center lg:px-10 lg:py-0">
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
