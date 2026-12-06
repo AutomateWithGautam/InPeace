@@ -47,7 +47,7 @@ export default function HomeHero() {
         <div className="text-center lg:text-left">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-xs font-semibold text-emerald-900 ring-1 ring-emerald-900/10">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-            Online therapy across India
+            Online therapy, wherever you are
           </p>
 
           <h1 className={`${display.className} mt-6 text-[2.6rem] font-medium leading-[1.04] tracking-[-0.02em] text-[#1e2d2a] sm:text-[3.4rem] lg:text-[4.1rem]`}>

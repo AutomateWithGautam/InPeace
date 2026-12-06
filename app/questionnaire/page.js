@@ -822,9 +822,10 @@ export default function Questionnaire() {
                       {underage && (
                         <div className="mt-3 rounded-2xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-left text-[13px] leading-relaxed text-amber-950/90" role="alert">
                           Reliefy is for adults aged 18 and over, so we can&apos;t book sessions for you here. Please talk to
-                          a parent, guardian or school counsellor. If you need to talk to someone now, call Tele-MANAS on{" "}
-                          <a href="tel:14416" className="font-semibold underline">14416</a> (free, 24×7), or{" "}
-                          <a href="tel:112" className="font-semibold underline">112</a> in an emergency.
+                          a parent, guardian or school counsellor. If you need to talk to someone now, find a free helpline at{" "}
+                          <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer" className="font-semibold underline">findahelpline.com</a> (in India, Tele-MANAS{" "}
+                          <a href="tel:14416" className="font-semibold underline">14416</a>, free, 24×7), or call your local
+                          emergency number.
                         </div>
                       )}
                       {current.note && (
