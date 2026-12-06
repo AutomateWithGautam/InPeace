@@ -84,7 +84,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "Plan not found" }, { status: 404 });
     }
 
-    // Therapy plans are always paid through a booking; Community never has one.
+    // Every plan is paid through a booking with a chosen therapist.
     if (isTherapyPlan(plan) !== Boolean(bookingId)) {
       return NextResponse.json({ error: "Please choose a therapist first" }, { status: 400 });
     }
@@ -226,9 +226,7 @@ export async function POST(req) {
           customer_phone: phone,
         },
         order_meta: {
-          return_url: bookingId
-            ? `${process.env.NEXTAUTH_URL}/booking-success?bookingId=${bookingId}&order_id=${orderId}`
-            : `${process.env.NEXTAUTH_URL}/dashboard?order_id=${orderId}`,
+          return_url: `${process.env.NEXTAUTH_URL}/booking-success?bookingId=${bookingId}&order_id=${orderId}`,
         },
       },
       {

@@ -6,7 +6,7 @@ import { activeSubscriptionPlan, planBlockedReason, unscheduledBooking } from "@
 
 export const dynamic = "force-dynamic";
 
-const PLAN_NAMES = ["Community Care", "Starter Care", "Advanced Care"];
+const PLAN_NAMES = ["Starter Care", "Advanced Care"];
 
 // What a signed-in member already has, so the pricing and booking pages can
 // show "your current plan" and skip asking for details we already know.

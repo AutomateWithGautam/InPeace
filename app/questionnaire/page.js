@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { load } from "@cashfreepayments/cashfree-js";
 import { motion, AnimatePresence } from "framer-motion";
 import { Fraunces } from "next/font/google";
 import Footer from "@/components/Footer";
@@ -13,8 +12,6 @@ import { formatPlanPrice } from "@/lib/formatCurrency";
 import { PHONE_COUNTRY_CODES, validatePhone, phoneDigitHint } from "@/lib/therapistSignupConstants";
 import { useMyPlans } from "@/lib/useMyPlans";
 import PlanAlreadyActive from "@/components/PlanAlreadyActive";
-import SignInToContinue from "@/components/SignInToContinue";
-import PaymentTerms from "@/components/PaymentTerms";
 import { restoreCheckout } from "@/lib/resumeCheckout";
 
 const display = Fraunces({
@@ -65,37 +62,6 @@ const buildQuestions = () => {
   ];
 
   return {
-    "Community Care": [
-      countryQ,
-      ageQ,
-      {
-        id: "joiningReason",
-        question: "What best describes why you're joining?",
-        type: "radio",
-        options: [
-          "Stress / burnout",
-          "Anxiety",
-          "Relationships",
-          "Feeling low",
-          "Just need a safe space",
-        ],
-      },
-      {
-        id: "currentFeeling",
-        question: "How are you feeling right now?",
-        type: "radio",
-        options: ["Okay", "Overwhelmed", "Anxious", "Exhausted"],
-      },
-      {
-        id: "openToTherapist",
-        question: "Are you open to talking to a coach or therapist later?",
-        type: "radio",
-        options: ["Yes", "Maybe", "Not right now"],
-        optional: true,
-      },
-      ...contactQuestions,
-    ],
-
     "Starter Care": [
       countryQ,
       ageQ,
@@ -217,7 +183,7 @@ const buildQuestions = () => {
   };
 };
 
-function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signedIn, signInNeeded }) {
+function OrderSummary({ plan, answers, onConfirm, onBack, signedIn }) {
   const currency = plan?.currency ?? "INR";
 
   return (
@@ -302,18 +268,6 @@ function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signed
         ))}
       </div>
 
-      {signInNeeded && (
-        <div className="mb-4">
-          <SignInToContinue email={signInNeeded.email} message={signInNeeded.message} returnTo="/questionnaire" />
-        </div>
-      )}
-
-      {error && (
-        <p className="mb-4 rounded-2xl border border-red-200/60 bg-red-50 px-4 py-3 text-[13px] text-red-700" role="alert">
-          {error}
-        </p>
-      )}
-
       {/* Actions */}
       <div className="flex flex-col gap-3 sm:flex-row">
         <button
@@ -326,37 +280,18 @@ function OrderSummary({ plan, answers, onConfirm, onBack, loading, error, signed
         <motion.button
           type="button"
           onClick={onConfirm}
-          disabled={loading}
-          whileHover={!loading ? { scale: 1.01 } : {}}
-          whileTap={!loading ? { scale: 0.98 } : {}}
-          className={`group relative order-1 w-full overflow-hidden rounded-full py-3.5 text-sm font-semibold text-white shadow-lg transition-all duration-300 sm:order-2 sm:w-2/3 ${
-            loading
-              ? "cursor-not-allowed bg-[#5c6e6a]/30 shadow-none"
-              : "bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-700 shadow-emerald-900/20 hover:shadow-xl hover:shadow-emerald-900/25"
-          }`}
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.98 }}
+          className="group relative order-1 w-full overflow-hidden rounded-full bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-700 py-3.5 text-sm font-semibold text-white shadow-lg shadow-emerald-900/20 transition-all duration-300 hover:shadow-xl hover:shadow-emerald-900/25 sm:order-2 sm:w-2/3"
         >
           <span className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 translate-x-[-200%] transition-transform duration-700 group-hover:translate-x-[200%]" />
-          {loading ? (
-            <span className="relative inline-flex items-center justify-center gap-2">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
-              {plan?.name === "Community Care" ? "Connecting to payment…" : "Loading…"}
-            </span>
-          ) : plan?.name === "Community Care" ? (
-            <span className="relative inline-flex items-center justify-center gap-2">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
-              Pay {formatPlanPrice(plan?.price, currency)}
-              {plan?.isSubscription ? "/mo" : ""}
-            </span>
-          ) : (
-            <span className="relative inline-flex items-center justify-center gap-2">
-              Choose your therapist
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
-            </span>
-          )}
+          <span className="relative inline-flex items-center justify-center gap-2">
+            Choose your therapist
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+          </span>
         </motion.button>
       </div>
 
-      {plan?.name === "Community Care" && <PaymentTerms className="mt-4" monthly />}
       <p className="mt-4 text-center text-[11px] text-[#5c6e6a]/50">
         Powered by Cashfree &middot; PCI DSS compliant
       </p>
@@ -369,20 +304,16 @@ export default function Questionnaire() {
   const [answers, setAnswers] = useState({});
   const [step, setStep] = useState(0);
   const [planName, setPlanName] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [checkoutError, setCheckoutError] = useState("");
   const [phoneCode, setPhoneCode] = useState("+91");
   const [phoneError, setPhoneError] = useState("");
   const [showSummary, setShowSummary] = useState(false);
-  const [signInNeeded, setSignInNeeded] = useState(null); // { email, message }
   // Signed-in members: their email (and phone, if we have it) are already known.
   const { me } = useMyPlans();
 
-  const isCommunity = planName === "Community Care";
   const [therapistCount, setTherapistCount] = useState(null);
 
   useEffect(() => {
-    if (!planName || planName === "Community Care") return;
+    if (!planName) return;
     let cancelled = false;
     fetch("/api/therapists")
       .then((r) => (r.ok ? r.json() : null))
@@ -432,7 +363,7 @@ export default function Questionnaire() {
   const current = questions[Math.min(step, questions.length - 1)];
   const blockedReason = planName && me?.blocked?.[planName];
   // Therapy plans need someone to book with: don't ask the intake questions when nobody is listed yet.
-  const noTherapistsYet = Boolean(planName) && !isCommunity && therapistCount === 0;
+  const noTherapistsYet = Boolean(planName) && therapistCount === 0;
   const holdForm = Boolean(blockedReason) || noTherapistsYet;
 
   useEffect(() => {
@@ -444,65 +375,14 @@ export default function Questionnaire() {
     setAnswers((prev) => ({ ...prev, [id]: value }));
   };
 
-  const handleCheckout = async () => {
-    if (!isCommunity) {
-      sessionStorage.setItem("questionnaireAnswers", JSON.stringify(answers));
-      sessionStorage.setItem("phoneCode", phoneCode);
-      // Sent here from a therapist's booking page: go back to it, not to the list.
-      const resume = sessionStorage.getItem("resumeConfirmBooking") && sessionStorage.getItem("selectedTherapistId");
-      sessionStorage.removeItem("resumeConfirmBooking");
-      router.push(resume ? "/confirm-booking" : "/therapist-selection");
-      return;
-    }
-
-    setLoading(true);
-    setCheckoutError("");
-    setSignInNeeded(null);
-    try {
-      const { email, phone, ...questionnaireAnswers } = answers;
-      const priceId = sessionStorage.getItem("selectedPriceId");
-      const fullPhone = String(phone || "").startsWith("+") ? phone : `${phoneCode}${phone}`;
-
-      const response = await fetch("/api/cashfree/create-checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          priceId,
-          userInfo: { email, phone: fullPhone },
-          questionnaireAnswers,
-          successUrl: `${window.location.origin}/dashboard`,
-        }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-      if (data.code === "SIGN_IN_REQUIRED") {
-        // Park the answers so the sign-in link can bring them back here.
-        sessionStorage.setItem("questionnaireAnswers", JSON.stringify(answers));
-        sessionStorage.setItem("phoneCode", phoneCode);
-        setSignInNeeded({ email, message: data.error });
-        setLoading(false);
-        return;
-      }
-      if (!response.ok) throw new Error(data.error || "We couldn't start the payment. Please try again.");
-
-      if (data.type === "subscription") {
-        const cashfreeEnv =
-          process.env.NEXT_PUBLIC_CASHFREE_ENVIRONMENT === "PRODUCTION"
-            ? "production"
-            : "sandbox";
-        const cashfree = await load({ mode: cashfreeEnv });
-        await cashfree.subscriptionsCheckout({
-          subsSessionId: data.subscriptionSessionId,
-          redirectTarget: "_self",
-        });
-      } else if (data.url) {
-        window.location.href = data.url;
-      }
-    } catch (error) {
-      console.error("Payment error:", error);
-      setCheckoutError(error.message || "We couldn't start the payment. Please try again.");
-      setLoading(false);
-    }
+  // Every plan is booked with a therapist: save the answers and go pick one.
+  const handleCheckout = () => {
+    sessionStorage.setItem("questionnaireAnswers", JSON.stringify(answers));
+    sessionStorage.setItem("phoneCode", phoneCode);
+    // Sent here from a therapist's booking page: go back to it, not to the list.
+    const resume = sessionStorage.getItem("resumeConfirmBooking") && sessionStorage.getItem("selectedTherapistId");
+    sessionStorage.removeItem("resumeConfirmBooking");
+    router.push(resume ? "/confirm-booking" : "/therapist-selection");
   };
 
   const handleNext = () => {
@@ -655,14 +535,8 @@ export default function Questionnaire() {
                   We&apos;re verifying our first therapists right now, so {planName} can&apos;t be booked yet.
                   Nothing has been charged.
                 </p>
-                <p className="mt-3 text-sm leading-relaxed text-[#5c6e6a]">
-                  In the meantime, Community Care gives you our peer community and daily support for ₹79 a month.
-                </p>
                 <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-                  <Link href="/#pricing" className="rounded-full bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
-                    See Community Care
-                  </Link>
-                  <Link href="/contact" className="rounded-full px-6 py-2.5 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-600/30 hover:bg-emerald-50">
+                  <Link href="/contact" className="rounded-full bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
                     Ask to be notified
                   </Link>
                 </div>
@@ -672,11 +546,6 @@ export default function Questionnaire() {
                 <PlanAlreadyActive
                   reason={blockedReason}
                   currentPlan={me.currentPlan}
-                  onUpgrade={(p) => {
-                    setPlanName(p.name);
-                    setStep(0);
-                    setShowSummary(false);
-                  }}
                 />
               </motion.div>
             ) : showSummary ? (
@@ -686,10 +555,7 @@ export default function Questionnaire() {
                 answers={answers}
                 onConfirm={handleCheckout}
                 onBack={handleBack}
-                loading={loading}
-                error={checkoutError}
                 signedIn={Boolean(me)}
-                signInNeeded={signInNeeded}
               />
             ) : (
               <motion.div

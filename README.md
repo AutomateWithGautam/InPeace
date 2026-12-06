@@ -6,9 +6,8 @@ Accessible and affordable mental health support — 100% online.
 
 ## About
 
-Reliefy connects individuals with professional therapists, coaches, and a supportive peer community. The platform offers three plans:
+Reliefy connects individuals with professional therapists, coaches, and a supportive peer community. The platform offers two plans:
 
-- **Community Care** — Monthly subscription for access to a private, moderated Discord community with peer support channels and topic-based mental health discussions.
 - **Starter Care** — One-time session (40 min) with a therapist, including a post-session summary and mental health guide.
 - **Advanced Care** — 3 sessions/month with a personalized wellness plan, coach-moderated chat, and monthly progress reports.
 

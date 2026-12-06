@@ -6,32 +6,26 @@ import Booking from "@/models/Booking";
 import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-vars
 
 /**
- * The member's live monthly plan ("Advanced Care" or "Community Care"), or null.
+ * The member's live monthly plan ("Advanced Care"), or null.
  * Read from the subscription's own booking, not user.planName (a Starter purchase
- * changes that). Advanced Care subscriptions have a booking; Community Care doesn't.
+ * changes that).
  */
 export async function activeSubscriptionPlan(user) {
   if (!user?.subscriptionId || user.subscriptionStatus !== "ACTIVE") return null;
   const booking = await Booking.findOne({ orderId: String(user.subscriptionId), user: user._id })
     .select("planName")
     .lean();
-  return booking?.planName === "Advanced Care" ? "Advanced Care" : "Community Care";
+  return booking?.planName === "Advanced Care" ? "Advanced Care" : null;
 }
 
 /**
  * Why `planName` can't be bought by someone whose live plan is `current`, or null if it can.
- * - Advanced Care already includes the community, so neither monthly plan can be bought again.
- * - Community Care can't be bought twice; upgrading to Advanced replaces it.
+ * - Advanced Care can't be bought twice.
  * - Starter Care (one session) can always be added.
  */
 export function planBlockedReason(current, planName) {
-  if (current === "Advanced Care" && (planName === "Advanced Care" || planName === "Community Care")) {
-    return planName === "Community Care"
-      ? "You're on Advanced Care, which already includes the community."
-      : "You're already on Advanced Care. Your sessions are on your dashboard.";
-  }
-  if (current === "Community Care" && planName === "Community Care") {
-    return "You're already on Community Care.";
+  if (current === "Advanced Care" && planName === "Advanced Care") {
+    return "You're already on Advanced Care. Your sessions are on your dashboard.";
   }
   return null;
 }

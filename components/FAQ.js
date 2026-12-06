@@ -48,7 +48,7 @@ const faqList = [
     answer: (
       <div className="space-y-2 leading-relaxed">
         A safe, moderated space to talk openly with people going through similar things. You can use a nickname.
-        It&apos;s included with Community Care and Advanced Care. It&apos;s for support and connection, and it isn&apos;t
+        It&apos;s included with Advanced Care. It&apos;s for support and connection, and it isn&apos;t
         a replacement for therapy or crisis care.
       </div>
     ),

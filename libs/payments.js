@@ -8,7 +8,6 @@ import Booking from "@/models/Booking";
 import Therapist from "@/models/Therapist"; // eslint-disable-line no-unused-vars
 import Earning from "@/models/Earning";
 import {
-  sendOnboardingEmail,
   sendPaymentConfirmationEmail,
   sendTherapistNewBookingEmail,
 } from "@/libs/emails";
@@ -21,7 +20,7 @@ export const planByPriceId = (priceId) => config.stripe.plans.find((p) => p.pric
 export const isTherapyPlan = (plan) => plan?.name === "Starter Care" || plan?.name === "Advanced Care";
 
 /** Plans whose active subscription unlocks the community. */
-export const includesCommunity = (plan) => plan?.name === "Community Care" || plan?.name === "Advanced Care";
+export const includesCommunity = (plan) => plan?.name === "Advanced Care";
 
 const displayName = (user) => user.name || user.email.split("@")[0];
 
@@ -242,7 +241,7 @@ export async function activateSubscription(user, subId, planName, { upfrontAmoun
   }
   const plan = subscriptionPlan(user, id, booking, planName);
 
-  // Upgrading (Community Care -> Advanced Care): stop the old monthly charge so the
+  // A different live subscription is being replaced: stop the old monthly charge so the
   // member never pays for two plans. Its later "cancelled" webhook is ignored by
   // deactivateSubscription because it's no longer user.subscriptionId.
   const previous = user.subscriptionId && user.subscriptionId !== id && user.subscriptionStatus === "ACTIVE" ? user.subscriptionId : null;
@@ -319,15 +318,6 @@ export async function activateSubscription(user, subId, planName, { upfrontAmoun
     }
     // One fixed key: the status, auth and payment events all describe the same payment.
     await recordEarning({ key: `sub:${id}:upfront`, booking, amount: upfront });
-  }
-  if (!booking && includesCommunity(plan) && !user.onboardingEmailSent) {
-    try {
-      await sendOnboardingEmail(user.email, displayName(user));
-      user.onboardingEmailSent = true;
-      await user.save();
-    } catch (e) {
-      console.error("Onboarding email failed:", e.message);
-    }
   }
   return { booking, plan, firstActivation };
 }

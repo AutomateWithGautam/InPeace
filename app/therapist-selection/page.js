@@ -203,7 +203,7 @@ function SkeletonCard() {
 
 const STEPS = ["Your answers", "Choose a therapist", "Confirm & pay"];
 
-// Plans that include sessions with a therapist (Community Care has none).
+// Plans that include sessions with a therapist.
 const THERAPY_PLANS = config.stripe.plans.filter((p) => p.name === "Starter Care" || p.name === "Advanced Care");
 
 const priceLabel = (p) => `₹${p.price.toLocaleString("en-IN")}${p.isSubscription ? " / month" : " one-time"}`;
@@ -283,32 +283,18 @@ function PlanCard({ plan, onChange, me }) {
                           Your current plan
                         </span>
                       )}
-                      {me?.currentPlan === "Community Care" && p.name === "Advanced Care" && (
-                        <span className="mt-1 block text-[12px] leading-snug text-[#5f6f68]">
-                          Replaces your Community Care subscription, so you never pay for both.
-                        </span>
-                      )}
                     </span>
                   </button>
                 );
               })}
-              <p className="px-4 pb-2 pt-1 text-[12px] text-[#5f6f68]">
-                {me?.currentPlan ? (
-                  <>
-                    Your plan and sessions are on{" "}
-                    <Link href="/dashboard" className="font-semibold text-[#24382e] underline-offset-2 hover:underline">
-                      your dashboard
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    Just want the community?{" "}
-                    <Link href="/#pricing" className="font-semibold text-[#24382e] underline-offset-2 hover:underline">
-                      See Community Care
-                    </Link>
-                  </>
-                )}
-              </p>
+              {me?.currentPlan && (
+                <p className="px-4 pb-2 pt-1 text-[12px] text-[#5f6f68]">
+                  Your plan and sessions are on{" "}
+                  <Link href="/dashboard" className="font-semibold text-[#24382e] underline-offset-2 hover:underline">
+                    your dashboard
+                  </Link>
+                </p>
+              )}
             </div>
           </motion.div>
         )}
@@ -531,14 +517,11 @@ export default function TherapistSelection() {
                 <p className="mt-1.5 max-w-sm text-sm text-[#5f6f68]">
                   {therapists.length
                     ? "Try another specialty, or see everyone."
-                    : "We're verifying our first therapists. Nothing has been charged. Join the community meanwhile, or ask us to tell you when booking opens."}
+                    : "We're verifying our first therapists. Nothing has been charged. Ask us to tell you when booking opens."}
                 </p>
                 {!therapists.length && (
                   <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row">
-                    <Link href="/#pricing" className="rounded-full bg-[#24382e] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1a2a22]">
-                      See Community Care
-                    </Link>
-                    <Link href="/contact" className="rounded-full px-5 py-2.5 text-sm font-semibold text-[#24382e] ring-1 ring-[#24382e]/15 hover:bg-[#f3f7f0]">
+                    <Link href="/contact" className="rounded-full bg-[#24382e] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1a2a22]">
                       Ask to be notified
                     </Link>
                   </div>

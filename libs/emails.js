@@ -1,8 +1,5 @@
 import config from "@/config";
 
-// Server-only (never NEXT_PUBLIC_): the invite is sent only to people who paid.
-const DISCORD_INVITE_LINK = process.env.DISCORD_INVITE_LINK || "";
-
 /** Inline palette — matches site mood; safe for major email clients. */
 const C = {
   pageBg: "#eef6f2",
@@ -253,90 +250,6 @@ export async function sendTherapistNewBookingEmail(to, firstName, planName) {
     html: emailShell({ preheader: `A new member booked ${planName} with you.`, children: inner }),
     text: `Hi ${firstName || "there"},\n\nA member has paid for ${planName} with you. They'll pick a time on your calendar.\nAfter each session, add notes in your dashboard: ${siteUrl}/therapist-dashboard`,
   });
-}
-
-export async function sendOnboardingEmail(to, name) {
-  const send = await getSendEmail();
-  if (!send) return;
-
-  const safeName = escapeHtml(name);
-  const subject = `Welcome to ${config.appName} — you’re in`;
-
-  const inner = `
-  ${emailHeader({
-    eyebrow: config.appName,
-    title: `Welcome, ${safeName}`,
-  })}
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-    <tr>
-      <td style="padding:28px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.65;color:${C.text};">
-        Your <strong style="color:${C.text};">Community Care</strong> membership is active. Here’s a calm path into the space we’ve built for you.
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:20px 32px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.accentSoft};border-radius:16px;border:1px solid ${C.border};">
-          <tr>
-            <td style="padding:22px 24px;">
-              <p style="margin:0 0 6px;font-family:Georgia,serif;font-size:18px;font-weight:600;color:${C.primary};">Step inside the community</p>
-              <p style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:${C.muted};">
-                Private, moderated Discord — introduce yourself when you’re ready.
-              </p>
-              ${DISCORD_INVITE_LINK ? ctaButton(DISCORD_INVITE_LINK, "Join Discord") : ctaButton(`${siteUrl}/signin?callbackUrl=/dashboard`, "Open your dashboard")}
-              <p style="margin:16px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.5;color:${C.muted};">
-                You can always find the community link on your dashboard.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:0 32px 20px;">
-        <p style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:${C.muted};">What you unlock</p>
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-          ${bulletRow("Peer support channels — share and listen on your terms")}
-          ${bulletRow("Topic-based conversations around mental health &amp; growth")}
-          ${bulletRow("Book 1:1 sessions with therapists when you need deeper support")}
-        </table>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:0 32px 20px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8faf9;border-radius:14px;border:1px solid #e7ece9;">
-          <tr>
-            <td style="padding:20px 22px;">
-              <p style="margin:0 0 10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;font-weight:600;color:${C.text};">Community guidelines</p>
-              <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.65;color:${C.muted};">
-                Be kind and respectful · Keep what’s shared here confidential · No medical advice or diagnosis · Anonymous names welcome ·
-                <strong style="color:${C.text};">In crisis, use emergency services or a crisis line</strong> — not this community.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:0 32px 28px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.warningBg};border-radius:14px;border:1px solid ${C.warningBorder};">
-          <tr>
-            <td style="padding:18px 20px;">
-              <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.65;color:${C.text};">
-                <strong>Important:</strong> ${escapeHtml(config.appName)} is a <strong>peer support</strong> space, not therapy, medical care, or crisis support. For emergencies, contact local emergency services or a helpline immediately.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>`;
-
-  const html = emailShell({
-    preheader: `You're in — join Discord and explore ${config.appName} Community Care.`,
-    children: inner,
-  });
-
-  return send({ to, subject, html });
 }
 
 export async function sendPaymentConfirmationEmail(to, name, planName, amount, therapistName) {
@@ -698,7 +611,7 @@ export async function sendPaymentFailureEmail(to, name) {
     </tr>
     <tr>
       <td style="padding:24px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:16px;line-height:1.65;color:${C.text};">
-        Your latest payment for <strong>${escapeHtml(config.appName)} Community Care</strong> didn’t go through. It happens — cards expire, limits shift — and we’d love to keep you with the community.
+        Your latest payment for <strong>${escapeHtml(config.appName)} Advanced Care</strong> didn’t go through. It happens — cards expire, limits shift — and we’d love to keep supporting you.
       </td>
     </tr>
     <tr>
@@ -708,8 +621,7 @@ export async function sendPaymentFailureEmail(to, name) {
             <td style="padding:22px 24px;">
               <p style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;font-weight:600;color:${C.text};">What this means</p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                ${bulletRow("Community access is paused until payment succeeds", { icon: "•", iconColor: C.danger })}
-                ${bulletRow("Community and session access pause until the payment goes through", { icon: "•", iconColor: C.danger })}
+                ${bulletRow("Your sessions and community access pause until the payment goes through", { icon: "•", iconColor: C.danger })}
                 ${bulletRow("If you already updated your card, we’ll retry — no extra step needed", { icon: "•", iconColor: C.danger })}
               </table>
             </td>
@@ -734,7 +646,7 @@ export async function sendPaymentFailureEmail(to, name) {
   </table>`;
 
   const html = emailShell({
-    preheader: `Action needed: update payment to restore ${config.appName} Community access.`,
+    preheader: `Action needed: update your payment to keep your ${config.appName} sessions.`,
     children: inner,
   });
 

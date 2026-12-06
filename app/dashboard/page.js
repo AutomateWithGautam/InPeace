@@ -898,10 +898,10 @@ function CommunityTile({ hasCommunity, inviteUrl }) {
       bg="bg-[#4a3a2c]"
       title="Community"
       icon={Icon.people()}
-      value={hasCommunity ? "You're in" : "Join us"}
+      value={hasCommunity ? "You're in" : "With Advanced Care"}
       href={hasCommunity ? inviteUrl || null : "/#pricing"}
       external={Boolean(hasCommunity && inviteUrl)}
-      arrowLabel={hasCommunity ? "Open the community" : "See community plans"}
+      arrowLabel={hasCommunity ? "Open the community" : "See Advanced Care"}
     >
       <p className={`${display.className} text-xl leading-snug text-white/95`}>
         {hasCommunity ? "People who get it, whenever you need them." : "Talk to people going through the same thing."}
@@ -1212,30 +1212,11 @@ function MobileNav() {
 
 function DashboardContent() {
   const { data: session } = useSession();
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const orderId = searchParams.get("order_id");
   const openChat = searchParams.get("companion") === "open";
 
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
-
-  // Cashfree redirects here after a Community Care checkout; send failed payments to the retry page.
-  useEffect(() => {
-    if (!orderId) return;
-    (async () => {
-      try {
-        const res = await fetch(`/api/cashfree/verify-order?order_id=${encodeURIComponent(orderId)}`);
-        if (!res.ok) return;
-        const v = await res.json();
-        if (!v.paid && v.status !== "ACTIVE" && v.status !== "PENDING") {
-          router.replace(`/payment-failed?order_id=${encodeURIComponent(orderId)}&plan=${encodeURIComponent("Community Care")}`);
-        }
-      } catch {
-        /* show the dashboard anyway */
-      }
-    })();
-  }, [orderId, router]);
 
   const load = useCallback(async () => {
     try {

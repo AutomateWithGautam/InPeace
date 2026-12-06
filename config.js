@@ -18,23 +18,6 @@ const config = {
     // Create multiple plans in your Stripe dashboard, then add them here. You can add as many plans as you want, just make sure to add the priceId
     plans: [
       {
-        // ISO 4217 — must match Stripe/Cashfree currency for this priceId
-        currency: "INR",
-        // Internal plan key (Cashfree charges by amount). Must be unique per plan.
-        priceId: "price_community",
-        name: "Community Care",
-        description: "Join a supportive mental health community",
-        price: 79,
-        isSubscription: true,
-        subscriptionInterval: "MONTH",
-        features: [
-          { name: "Private, moderated community (use a nickname)" },
-          { name: "Topic-based support channels" },
-          { name: "Daily mood check-ins on your dashboard" },
-          { name: "Add a 1:1 therapist session whenever you're ready" },
-        ],
-      },
-      {
         // REQUIRED — we use this to find the plan in the webhook (for instance if you want to update the user's credits based on the plan)
         currency: "INR",
         priceId: "price_starter",

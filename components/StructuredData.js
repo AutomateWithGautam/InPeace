@@ -4,7 +4,7 @@ import config from "@/config";
 // and the FAQ (kept in step with components/FAQ.js; plain text only).
 const SITE = `https://${config.domainName}`;
 const price = (name) => config.stripe.plans.find((p) => p.name === name)?.price;
-export const PRICING_ANSWER = `Community Care is ₹${price("Community Care")} a month. Starter Care is ₹${price("Starter Care")} for one 40-minute session. Advanced Care is ₹${price("Advanced Care")} a month for three 40-minute sessions with the same therapist, plus the community.`;
+export const PRICING_ANSWER = `Starter Care is ₹${price("Starter Care")} for one 40-minute session. Advanced Care is ₹${price("Advanced Care")} a month for three 40-minute sessions with the same therapist, plus the community.`;
 
 export const FAQ_TEXT = [
   [

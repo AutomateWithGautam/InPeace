@@ -6,7 +6,6 @@ Reliefy is not an emergency service. Anyone in danger or thinking about suicide 
 
 ## Plans
 
-- Community Care: ₹79 a month. Private moderated community, topic-based support channels, daily mood check-ins.
 - Starter Care: ₹1,200 one-time. One private 40-minute session on Google Meet, with a session summary and next steps from the therapist.
 - Advanced Care: ₹4,000 a month. Three private 40-minute sessions a month with the same therapist, session summaries, mood tracking and the community. Cancel anytime from the dashboard.
 

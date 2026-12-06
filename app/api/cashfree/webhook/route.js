@@ -98,7 +98,7 @@ export async function POST(req) {
       return NextResponse.json({ received: true });
     }
 
-    // ── Subscriptions (Community Care, Advanced Care) ──
+    // ── Subscriptions (Advanced Care) ──
     const subscriptionId = subIdOf(data);
     if (!subscriptionId) return NextResponse.json({ received: true });
 
