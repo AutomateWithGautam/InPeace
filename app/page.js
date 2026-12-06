@@ -2,6 +2,7 @@ import { getSEOTags } from "@/libs/seo";
 import { Suspense } from "react";
 import Header from "@/components/Header";
 import HomeHero from "@/components/home/HomeHero";
+import ProductShowcase from "@/components/home/ProductShowcase";
 import Familiar from "@/components/home/Familiar";
 import HowItWorks from "@/components/home/HowItWorks";
 import BetweenSessions from "@/components/home/BetweenSessions";
@@ -32,6 +33,7 @@ export default function Home() {
       <Header />
       <main className="min-h-screen">
         <HomeHero />
+        <ProductShowcase />
         <Familiar />
         <HowItWorks />
         <BetweenSessions />

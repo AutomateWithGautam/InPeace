@@ -1,6 +1,8 @@
 import { display, Eyebrow } from "./theme";
 import SpotlightCard from "@/components/motion/SpotlightCard";
 import Reveal from "@/components/motion/Reveal";
+import Grain from "@/components/motion/Grain";
+import ActivityFeed from "./ActivityFeed";
 
 const TOOLS = [
   {
@@ -61,7 +63,9 @@ export default function BetweenSessions() {
     <section className="relative overflow-hidden bg-[#1d382f] py-20 text-white sm:py-28">
       <div className="pointer-events-none absolute -right-40 -top-40 h-[30rem] w-[30rem] rounded-full bg-[#9cb88a]/15 blur-3xl" aria-hidden />
       <div className="pointer-events-none absolute -bottom-40 -left-32 h-[26rem] w-[26rem] rounded-full bg-[#f1ddb2]/10 blur-3xl" aria-hidden />
+      <Grain opacity={0.06} />
       <div className="relative mx-auto max-w-6xl px-6 sm:px-8">
+        <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
         <Reveal className="max-w-2xl">
           <Eyebrow light>Between sessions</Eyebrow>
           <h2 className={`${display.className} mt-4 text-3xl font-medium leading-tight sm:text-[2.6rem]`}>
@@ -71,9 +75,13 @@ export default function BetweenSessions() {
             Your Reliefy space keeps you steady between calls, with simple tools you&apos;ll actually use.
           </p>
         </Reveal>
+        <Reveal delay={150}>
+          <ActivityFeed />
+        </Reveal>
+        </div>
 
         {/* Bento layout: wide, narrow / narrow, wide. */}
-        <div className="mt-12 grid gap-4 md:grid-cols-5">
+        <div className="mt-16 grid gap-4 md:grid-cols-5">
           {TOOLS.map((t, idx) => (
             <Reveal key={t.title} delay={(idx % 2) * 120} className={idx === 0 || idx === 3 ? "md:col-span-3" : "md:col-span-2"}>
               <SpotlightCard className="h-full rounded-3xl bg-white/[0.06] ring-1 ring-white/10 transition hover:bg-white/[0.08]">

@@ -1,24 +1,7 @@
 import Link from "next/link";
 import { display, Eyebrow, Check } from "./theme";
 import Reveal from "@/components/motion/Reveal";
-
-const STEPS = [
-  {
-    n: "1",
-    title: "Tell us what's going on",
-    body: "Pick a plan, then answer a few short questions. There are no right or wrong answers.",
-  },
-  {
-    n: "2",
-    title: "Choose your therapist",
-    body: "Read real profiles: what they help with, their languages and experience. Pick who feels right.",
-  },
-  {
-    n: "3",
-    title: "Book a time that suits you",
-    body: "Pay securely, then pick a slot on your therapist's calendar. You get a private Google Meet link.",
-  },
-];
+import StickySteps from "./StickySteps";
 
 const FIRST_SESSION = [
   {
@@ -46,18 +29,7 @@ export default function HowItWorks() {
           </h2>
         </div>
 
-        <ol className="relative mt-14 grid gap-6 md:grid-cols-3">
-          <div className="pointer-events-none absolute left-[16%] right-[16%] top-7 hidden h-0.5 bg-gradient-to-r from-emerald-900/5 via-emerald-700/40 to-emerald-900/5 md:block" aria-hidden />
-          {STEPS.map((s, idx) => (
-            <Reveal as="li" key={s.n} delay={idx * 120} className="relative flex flex-col items-center text-center">
-              <span className={`${display.className} relative flex h-14 w-14 items-center justify-center rounded-full bg-[#1d382f] text-2xl text-white shadow-[0_10px_30px_-10px_rgba(29,56,47,0.6)] ring-8 ring-[#f8f4ec]`}>
-                {s.n}
-              </span>
-              <h3 className="mt-5 text-lg font-semibold text-[#1e2d2a]">{s.title}</h3>
-              <p className="mt-2 max-w-xs text-[15px] leading-relaxed text-[#46574f]">{s.body}</p>
-            </Reveal>
-          ))}
-        </ol>
+        <StickySteps />
 
         <Reveal className="mt-16 overflow-hidden rounded-[2rem] bg-white ring-1 ring-[#eadfca] lg:grid lg:grid-cols-[0.9fr_1.1fr]">
           <div className="bg-[#1d382f] p-8 text-white sm:p-10">

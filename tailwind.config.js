@@ -24,6 +24,9 @@ module.exports = {
         "float-late": "float 7s ease-in-out 1.5s infinite",
         shine: "shine 3.5s ease-in-out infinite",
         "spin-slow": "spin 7s linear infinite",
+        "blur-in": "blur-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both",
+        rise: "rise 1.8s cubic-bezier(0.22, 1, 0.36, 1) both",
+        ray: "ray 7s ease-in-out infinite",
       },
       keyframes: {
         opacity: {
@@ -65,6 +68,18 @@ module.exports = {
           "0%": { transform: "translate3d(0, 0, 0)" },
           "50%": { transform: "translate3d(6%, -4%, 0)" },
           "100%": { transform: "translate3d(-4%, 5%, 0)" },
+        },
+        "blur-in": {
+          "0%": { opacity: "0", filter: "blur(10px)", transform: "translateY(10px)" },
+          "100%": { opacity: "1", filter: "blur(0)", transform: "translateY(0)" },
+        },
+        rise: {
+          "0%": { opacity: "0", transform: "translateY(60px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        ray: {
+          "0%, 100%": { opacity: "0.35" },
+          "50%": { opacity: "0.8" },
         },
         float: {
           "0%, 100%": { transform: "translateY(0)" },
