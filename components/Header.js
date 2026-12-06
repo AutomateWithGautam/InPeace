@@ -12,6 +12,10 @@ const LOGO_SRC = "/logo.svg";
 
 const links = [
   {
+    href: "/#how-it-works",
+    label: "How it works",
+  },
+  {
     href: "/#pricing",
     label: "Pricing",
   },
@@ -21,7 +25,7 @@ const links = [
   },
   {
     href: "/application",
-    label: "Therapist SignUp",
+    label: "For therapists",
   },
 ];
 
@@ -36,6 +40,18 @@ const HeaderNav = () => {
   useEffect(() => {
     setIsOpen(false);
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e) => e.key === "Escape" && setIsOpen(false);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isOpen]);
 
   const cta =
     status === "authenticated" ? (
@@ -52,6 +68,7 @@ const HeaderNav = () => {
     );
 
   return (
+    <>
     <header className="sticky top-0 z-40 border-b border-emerald-900/5 bg-[#f7faf8]/90 backdrop-blur-md">
       <nav
         className="container mx-auto flex items-center justify-between px-6 py-3 sm:px-8"
@@ -82,6 +99,7 @@ const HeaderNav = () => {
             type="button"
             className="-m-2.5 inline-flex items-center justify-center rounded-full p-2.5 text-[#3d4f4c]"
             onClick={() => setIsOpen(true)}
+            aria-expanded={isOpen}
           >
             <span className="sr-only">Open main menu</span>
             <svg
@@ -121,10 +139,13 @@ const HeaderNav = () => {
           )}
         </div>
       </nav>
+    </header>
 
-      <div className={`relative z-50 ${isOpen ? "" : "hidden"}`}>
+      {/* Outside <header> on purpose: the header's backdrop blur would trap this fixed
+          drawer inside the header bar's height. */}
+      <div className={`relative z-50 lg:hidden ${isOpen ? "" : "hidden"}`} role="dialog" aria-modal="true" aria-label="Menu">
         <div
-          className="fixed inset-0 z-40 bg-emerald-950/20 backdrop-blur-sm sm:hidden"
+          className="fixed inset-0 z-40 bg-emerald-950/20 backdrop-blur-sm"
           aria-hidden
           onClick={() => setIsOpen(false)}
         />
@@ -195,7 +216,7 @@ const HeaderNav = () => {
           </div>
         </div>
       </div>
-    </header>
+    </>
   );
 };
 
