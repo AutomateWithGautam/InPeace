@@ -11,7 +11,7 @@ const CHECKS = [
 const PRIVACY = [
   { title: "Private, one-to-one", body: "Sessions are just you and your therapist, on a private Google Meet link." },
   { title: "Your answers stay with your therapist", body: "Your questionnaire goes to the therapist you book, so you don't repeat yourself." },
-  { title: "A nickname is fine", body: "In the community you can use a nickname instead of your real name." },
+  { title: "Your check-ins are yours", body: "Your therapist sees your mood check-ins only if you choose to share them." },
   { title: "We never sell your data", body: "Not to advertisers, not to anyone.", link: true },
 ];
 

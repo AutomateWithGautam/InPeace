@@ -31,7 +31,7 @@ const PrivacyPolicy = () => {
 
         <div className="leading-relaxed space-y-6">
           <p className="text-sm text-base-content/60">
-            Last Updated: December 2, 2026
+            Last Updated: December 6, 2026
           </p>
 
           <p>Welcome to {config.appName}.</p>
@@ -42,8 +42,7 @@ const PrivacyPolicy = () => {
           </p>
           <p>
             This Privacy Policy explains how we collect, use, store, and protect
-            your information when you use our website, services, and community
-            platforms.
+            your information when you use our website and services.
           </p>
           <p>
             By accessing or using {config.appName}, you agree to the practices
@@ -84,23 +83,6 @@ const PrivacyPolicy = () => {
               process this data according to their own privacy policies.
             </p>
 
-            <h3 className="font-semibold mt-3 mb-1">Community Content</h3>
-            <p>
-              If you participate in community features (such as chat rooms,
-              discussion groups, or forums), the information you share may be
-              visible to other users.
-            </p>
-            <ul className="list-disc list-inside mt-2">
-              <li>
-                You may choose to participate using anonymous usernames or
-                aliases.
-              </li>
-              <li>
-                Please avoid sharing sensitive personal information in public
-                community spaces.
-              </li>
-            </ul>
-
             <h3 className="font-semibold mt-3 mb-1">Usage Information</h3>
             <p>
               We may automatically collect certain information when you visit our
@@ -132,9 +114,6 @@ const PrivacyPolicy = () => {
               <li>Provide customer support</li>
               <li>Improve our services and user experience</li>
               <li>Send important service-related updates</li>
-              <li>
-                Maintain safety and moderation within the community
-              </li>
               <li>Prevent fraud, abuse, or misuse of the platform</li>
             </ul>
             <p className="mt-2 font-semibold">
@@ -182,7 +161,6 @@ const PrivacyPolicy = () => {
                 is off until you agree, and you can delete the conversation at any time.
               </li>
               <li>Analytics services</li>
-              <li>Community platforms</li>
             </ul>
             <p className="mt-2">
               These providers may process limited data necessary to perform

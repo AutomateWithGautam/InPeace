@@ -355,7 +355,6 @@ export async function sendWelcomeEmail(to, name, planName, therapistName, bookin
           ${bulletRow("3 private sessions per month on Google Meet")}
           ${bulletRow("Summary and next steps after every session")}
           ${bulletRow("Mood tracking on your dashboard")}
-          ${bulletRow("Access to the private support community")}
         </table>
       </td>
     </tr>
@@ -563,7 +562,6 @@ export async function sendRenewalEmail(to, name, planName, amount) {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 ${bulletRow("3 fresh sessions available to book")}
                 ${bulletRow("Your session notes stay on your dashboard")}
-                ${bulletRow("Continued community access")}
               </table>
               <div style="margin-top:16px;">
                 ${ctaButton(`${siteUrl}/signin?callbackUrl=/dashboard`, "Book a session")}
@@ -621,7 +619,7 @@ export async function sendPaymentFailureEmail(to, name) {
             <td style="padding:22px 24px;">
               <p style="margin:0 0 14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;font-weight:600;color:${C.text};">What this means</p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                ${bulletRow("Your sessions and community access pause until the payment goes through", { icon: "•", iconColor: C.danger })}
+                ${bulletRow("Your sessions pause until the payment goes through", { icon: "•", iconColor: C.danger })}
                 ${bulletRow("If you already updated your card, we’ll retry — no extra step needed", { icon: "•", iconColor: C.danger })}
               </table>
             </td>

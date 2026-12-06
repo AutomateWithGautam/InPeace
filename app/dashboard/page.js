@@ -46,7 +46,6 @@ const NAV = [
   { action: "companion", label: "Companion", icon: Icon.sparkle },
   { href: "#journey", label: "Journey", icon: Icon.chart },
   { href: "#sessions", label: "Sessions", icon: Icon.chat },
-  { href: "#community", label: "Community", icon: Icon.people },
   { href: "#plan", label: "Plan", icon: Icon.card },
 ];
 
@@ -891,29 +890,6 @@ function SessionsTile({ plan, sessionsCompleted }) {
   );
 }
 
-function CommunityTile({ hasCommunity, inviteUrl }) {
-  return (
-    <Tile
-      id="community"
-      bg="bg-[#4a3a2c]"
-      title="Community"
-      icon={Icon.people()}
-      value={hasCommunity ? "You're in" : "With Advanced Care"}
-      href={hasCommunity ? inviteUrl || null : "/#pricing"}
-      external={Boolean(hasCommunity && inviteUrl)}
-      arrowLabel={hasCommunity ? "Open the community" : "See Advanced Care"}
-    >
-      <p className={`${display.className} text-xl leading-snug text-white/95`}>
-        {hasCommunity ? "People who get it, whenever you need them." : "Talk to people going through the same thing."}
-      </p>
-      <ul className="mt-3 space-y-1.5 text-xs text-white/80">
-        <li className="flex items-center gap-2">{Icon.check("h-3.5 w-3.5")} Anonymous nicknames</li>
-        <li className="flex items-center gap-2">{Icon.check("h-3.5 w-3.5")} Moderated and kind</li>
-      </ul>
-    </Tile>
-  );
-}
-
 /* ─────────────────────── Mood curve ─────────────────────── */
 
 // Smooth path through points (Catmull-Rom → cubic Bézier).
@@ -1364,11 +1340,10 @@ function DashboardContent() {
                 <TherapistCard therapist={data.therapist} plan={data.plan} user={data.user} latestNote={data.notes[0]} onHomework={onHomework} />
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid gap-5 md:grid-cols-3">
                 <ShowedUpTile days={data.moods.days} activeDays={activeDays} />
                 <JourneyTile days={data.moods.days} activity={activity} />
                 <SessionsTile plan={data.plan} sessionsCompleted={data.sessionsCompleted} />
-                <CommunityTile hasCommunity={data.user.hasCommunity} inviteUrl={data.user.communityInviteUrl} />
               </div>
 
               <div className="grid gap-5 lg:grid-cols-3">

@@ -31,7 +31,7 @@ const MedicalDisclaimer = () => {
 
         <div className="leading-relaxed space-y-6">
           <p className="text-sm text-base-content/60">
-            Last Updated: March 6, 2026
+            Last Updated: December 6, 2026
           </p>
 
           <div>
@@ -39,8 +39,8 @@ const MedicalDisclaimer = () => {
               1. Not a Medical or Emergency Service
             </h2>
             <p>
-              {config.appName} provides access to mental health discussions,
-              community support, and coaching services.
+              {config.appName} provides access to online sessions with
+              therapists, coaching, and wellness tools.
             </p>
             <p className="mt-2">
               Our platform is not a medical service, crisis hotline, or
@@ -58,14 +58,14 @@ const MedicalDisclaimer = () => {
               2. No Doctor-Patient Relationship
             </h2>
             <p>
-              Using {config.appName} or communicating with coaches or community
-              members does not create a doctor-patient or therapist-patient
+              Using {config.appName} or communicating with coaches does not
+              create a doctor-patient or therapist-patient
               relationship unless you are explicitly engaging in a professional
               therapy session with a licensed therapist.
             </p>
             <p className="mt-2">
-              Community discussions and coach guidance are intended for support
-              and education only.
+              Coach guidance and wellness tools are intended for support and
+              education only.
             </p>
           </div>
 
@@ -103,29 +103,13 @@ const MedicalDisclaimer = () => {
             </p>
             <p className="mt-2">
               {config.appName} does not guarantee outcomes from coaching
-              sessions, community advice, or wellness resources.
-            </p>
-          </div>
-
-          <div>
-            <h2 className="font-bold text-lg mb-2">5. Community Content</h2>
-            <p>
-              Community discussions may include opinions and personal experiences
-              shared by other users.
-            </p>
-            <p className="mt-2">
-              These views do not represent professional advice or the views of{" "}
-              {config.appName}.
-            </p>
-            <p className="mt-2">
-              Users should exercise judgment when interacting with community
-              content.
+              sessions or wellness resources.
             </p>
           </div>
 
           <div>
             <h2 className="font-bold text-lg mb-2">
-              6. Limitation of Liability
+              5. Limitation of Liability
             </h2>
             <p>
               By using {config.appName}, you acknowledge that the platform is
@@ -133,12 +117,12 @@ const MedicalDisclaimer = () => {
             </p>
             <p className="mt-2">
               {config.appName} is not liable for decisions made based on
-              information shared through the platform or community discussions.
+              information shared through the platform.
             </p>
           </div>
 
           <div>
-            <h2 className="font-bold text-lg mb-2">7. Contact</h2>
+            <h2 className="font-bold text-lg mb-2">6. Contact</h2>
             <p>
               If you have questions regarding this disclaimer, please contact:
             </p>

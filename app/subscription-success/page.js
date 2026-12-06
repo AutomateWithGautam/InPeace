@@ -306,8 +306,6 @@ function SuccessContent() {
               transition={{ duration: 0.35 }}
               className="mt-5 flex items-center gap-2.5"
             >
-              {/* The Discord invite is only emailed to payers and shown on the signed-in
-                  dashboard; this page is public, so it never shows the link. */}
               <Link
                 href="/signin?callbackUrl=/dashboard"
                 className="btn btn-primary h-auto min-h-10 flex-1 rounded-full border-0 px-5 py-2 text-[13px] shadow-lg shadow-primary/20 transition hover:shadow-xl hover:shadow-primary/25"

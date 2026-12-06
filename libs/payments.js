@@ -19,8 +19,6 @@ export const planByPriceId = (priceId) => config.stripe.plans.find((p) => p.pric
 /** Plans that include sessions with a therapist (have a booking). */
 export const isTherapyPlan = (plan) => plan?.name === "Starter Care" || plan?.name === "Advanced Care";
 
-/** Plans whose active subscription unlocks the community. */
-export const includesCommunity = (plan) => plan?.name === "Advanced Care";
 
 const displayName = (user) => user.name || user.email.split("@")[0];
 
@@ -193,7 +191,7 @@ function subscriptionPlan(user, id, booking, planName) {
 
 /**
  * Cashfree reports the subscription ACTIVE (mandate authorised), or a charge on it succeeded.
- * Binds it to the user, grants community access if the plan includes it, and marks the
+ * Binds it to the user, marks them as a paying member, and marks the
  * booking this subscription was created for as paid.
  * `upfrontAmount`: the first month paid at authorisation (see create-checkout). When it covers
  * the plan's price, all of month 1 unlocks at once and the therapist's share is recorded.
@@ -269,7 +267,7 @@ export async function activateSubscription(user, subId, planName, { upfrontAmoun
     user.planName = plan.name;
     user.subscriptionPlanName = plan.name;
   }
-  if (includesCommunity(plan)) user.hasAccess = true;
+  if (plan?.isSubscription) user.hasAccess = true;
   await user.save();
 
   let firstActivation = false;

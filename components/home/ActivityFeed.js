@@ -9,7 +9,6 @@ const EVENTS = [
   { icon: "📝", title: "Your therapist added session notes", detail: "Summary and one step to try this week" },
   { icon: "🌿", title: "Habit done", detail: "Breathe for 2 minutes" },
   { icon: "🫧", title: "One calm minute finished", detail: "In for 4, hold for 4, out for 6" },
-  { icon: "💬", title: "New reply in your community", detail: "Someone replied to your post" },
   { icon: "📅", title: "Next session booked", detail: "Thursday · 7:00 PM · Google Meet" },
 ];
 

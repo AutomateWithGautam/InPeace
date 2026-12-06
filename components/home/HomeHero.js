@@ -57,7 +57,7 @@ export default function HomeHero() {
 
           <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-[#46574f] motion-safe:animate-blur-in [animation-delay:450ms] lg:mx-0">
             Private video sessions with a therapist you choose, from wherever you feel safe. Between sessions, daily
-            check-ins and a caring community keep you going.
+            check-ins and small habits keep you going.
           </p>
 
           <div className="mt-8 flex flex-col items-stretch gap-3 motion-safe:animate-blur-in [animation-delay:600ms] sm:flex-row sm:justify-center lg:justify-start">

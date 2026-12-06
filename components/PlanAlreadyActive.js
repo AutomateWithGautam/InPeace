@@ -17,7 +17,7 @@ export default function PlanAlreadyActive({ reason, currentPlan }) {
       </h2>
       <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#5c6e6a]">
         {currentPlan === "Advanced Care"
-          ? "It includes your therapy sessions and the community, so there's nothing more to buy. Everything is on your dashboard."
+          ? "It includes your therapy sessions, so there's nothing more to buy. Everything is on your dashboard."
           : reason}
       </p>
 

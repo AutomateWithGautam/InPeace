@@ -45,14 +45,12 @@ const TOOLS = [
     ),
   },
   {
-    title: "A community that gets it",
-    body: "A private, moderated space to talk with people going through similar things. Use a nickname if you prefer.",
+    title: "One calm minute",
+    body: "A guided breathing minute for when things feel like too much: in for 4, hold for 4, out for 6.",
     visual: (
-      <div className="flex -space-x-2" aria-hidden>
-        {["#f1ddb2", "#9cb88a", "#cfe0d3", "#e8b89a"].map((c) => (
-          <span key={c} className="h-9 w-9 rounded-full ring-2 ring-[#1d382f]" style={{ background: c }} />
-        ))}
-        <span className="flex h-9 items-center rounded-full bg-white/15 px-3 text-xs text-white ring-2 ring-[#1d382f]">+ you</span>
+      <div className="relative flex h-14 w-14 items-center justify-center" aria-hidden>
+        <span className="absolute inset-0 rounded-full bg-[#9cb88a]/25 motion-safe:animate-ping [animation-duration:4s]" />
+        <span className="h-9 w-9 rounded-full bg-[#9cb88a]/70 ring-2 ring-white/20" />
       </div>
     ),
   },

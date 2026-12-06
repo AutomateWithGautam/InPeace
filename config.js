@@ -5,7 +5,7 @@ const config = {
   appName: "Reliefy",
   // REQUIRED: a short description of your app for SEO tags (can be overwritten)
   appDescription:
-    "Affordable online therapy, wherever you are. Private 1:1 sessions with licensed therapists on Google Meet, plus daily check-ins and a caring community.",
+    "Affordable online therapy, wherever you are. Private 1:1 sessions with licensed therapists on Google Meet, plus daily check-ins and simple habits between sessions.",
   // REQUIRED (no https://, not trialing slash at the end, just the naked domain)
   domainName: "reliefy.life",
   crisp: {
@@ -57,7 +57,6 @@ const config = {
           { name: "Same therapist every month" },
           { name: "Summary & next steps after every session" },
           { name: "Mood tracking to spot patterns between sessions" },
-          { name: "Access to the private support community" },
           { name: "Cancel anytime from your dashboard" },
         ],
       },

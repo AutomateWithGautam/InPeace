@@ -45,7 +45,7 @@ export default function OpengraphImage() {
             A gentler way to feel supported, at your pace.
           </div>
           <div style={{ fontSize: 30, color: "#3d4f4c", maxWidth: 900 }}>
-            Private sessions with licensed therapists on Google Meet, daily check-ins and a caring community.
+            Private sessions with licensed therapists on Google Meet, daily check-ins and habits between sessions.
           </div>
         </div>
         <div style={{ fontSize: 26, color: "#24382e", fontWeight: 600 }}>reliefy.life</div>

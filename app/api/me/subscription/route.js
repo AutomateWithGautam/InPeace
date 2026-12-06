@@ -19,7 +19,7 @@ function parseCashfreeDate(v) {
 const CANCELLABLE = new Set(["ACTIVE", "PAYMENT_FAILED", "ON_HOLD", "PAUSED", "CUSTOMER_PAUSED"]);
 
 // The member cancels their monthly plan. No further charges; what they've paid for
-// (community, remaining sessions) stays available until the next billing date.
+// (remaining sessions) stays available until the next billing date.
 export async function DELETE() {
   const userId = await getClientUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
