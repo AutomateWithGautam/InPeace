@@ -34,7 +34,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
  */
 export async function recordEarning({ key, booking, amount }) {
   if (!booking?.therapist || !(Number(amount) > 0)) return null;
-  const pct = config.payouts?.platformFeePercent ?? 10;
+  const pct = config.payouts?.platformFeePercent ?? 15;
   const gross = round2(Number(amount));
   const platformFee = round2((gross * pct) / 100);
   try {

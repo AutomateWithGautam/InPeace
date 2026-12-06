@@ -8,6 +8,7 @@ import Image from "next/image";
 import { Fraunces } from "next/font/google";
 import config from "@/config";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
+import AuthScene from "@/components/AuthScene";
 
 const display = Fraunces({ subsets: ["latin"], display: "swap" });
 
@@ -71,15 +72,39 @@ function SignInContent() {
   };
 
   return (
-    <main className="flex min-h-[100dvh] flex-col bg-[#f6f9f7]">
-      <header className="mx-auto flex w-full max-w-5xl items-center px-4 py-5 sm:px-6">
-        <Link href="/" className="flex items-center gap-2" title={`${config.appName} home`}>
-          <Image src="/logo.svg" alt="" width={28} height={28} className="h-7 w-7" />
-          <span className={`${display.className} text-xl font-semibold text-[#1e2d2a]`}>{config.appName}</span>
-        </Link>
-      </header>
+    <main className="flex min-h-[100dvh] flex-col bg-[#f6f9f7] lg:flex-row">
+      {/* ─── The scene: a short strip on phones, the left half on large screens ─── */}
+      <aside className="relative h-44 shrink-0 overflow-hidden bg-[#1d382f] lg:h-auto lg:w-[46%]">
+        <AuthScene />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#10211b]/45 via-transparent to-transparent lg:bg-gradient-to-t lg:from-[#10211b]/85 lg:via-[#10211b]/10 lg:to-[#10211b]/25" aria-hidden />
+        <div className="relative z-10 flex h-full flex-col justify-between p-4 sm:p-6 lg:p-12">
+          <Link href="/" className="inline-flex max-w-fit items-center gap-2 rounded-xl bg-white/15 px-3 py-2 backdrop-blur-md ring-1 ring-white/20 transition hover:bg-white/25" title={`${config.appName} home`}>
+            <Image src="/logo.svg" alt="" width={24} height={24} className="h-6 w-6 rounded bg-white p-0.5" />
+            <span className={`${display.className} text-lg font-semibold text-white`}>{config.appName}</span>
+          </Link>
+          <div className="hidden max-w-md lg:block">
+            <p className={`${display.className} text-[1.9rem] leading-snug text-white`}>
+              A gentler way to feel supported, at your pace.
+            </p>
+            <ul className="mt-6 space-y-3 text-[15px] text-white/85">
+              {[
+                "Private 40-minute sessions on Google Meet",
+                "Therapists whose licence we check",
+                "A moderated community where you can use a nickname",
+              ].map((t) => (
+                <li key={t} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25" aria-hidden>
+                    <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </aside>
 
-      <div className="flex flex-1 items-start justify-center px-4 pb-16 pt-6 sm:items-center sm:pt-0">
+      <div className="relative z-10 -mt-10 flex flex-1 items-start justify-center px-4 pb-16 lg:mt-0 lg:items-center lg:px-10">
         <div className="w-full max-w-[26rem] rounded-3xl border border-emerald-900/[0.06] bg-white p-7 shadow-[0_12px_40px_-12px_rgba(26,43,40,0.15)] sm:p-9">
           {sentTo ? (
             <div className="text-center">
