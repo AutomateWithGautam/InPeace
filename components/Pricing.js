@@ -6,8 +6,7 @@ import { formatPlanPrice } from "@/lib/formatCurrency";
 import { PRICING_SECTION_ID } from "@/lib/pricingHighlight";
 import ButtonCashfreeCheckout from "./ButtonCashfreeCheckout";
 import { useMyPlans } from "@/lib/useMyPlans";
-
-const COMMUNITY_PLAN_NAME = "Community Care";
+import { display } from "@/components/home/theme";
 
 const cardFade = {
   hidden: { opacity: 0, y: 32 },
@@ -25,13 +24,13 @@ export default function Pricing() {
       id={PRICING_SECTION_ID}
     >
       {/* Background */}
-      <div className="absolute inset-0 bg-[#f8faf9]" aria-hidden />
+      <div className="absolute inset-0 bg-[#f8f4ec]" aria-hidden />
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
         <div className="absolute -left-60 -top-40 h-[600px] w-[600px] rounded-full bg-gradient-to-br from-emerald-100/50 via-teal-50/25 to-transparent blur-[100px]" />
-        <div className="absolute -right-40 bottom-20 h-[500px] w-[500px] rounded-full bg-gradient-to-tl from-indigo-100/30 via-blue-50/20 to-transparent blur-[100px]" />
+        <div className="absolute -right-40 bottom-20 h-[500px] w-[500px] rounded-full bg-gradient-to-tl from-[#f1ddb2]/40 via-amber-50/20 to-transparent blur-[100px]" />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-6xl px-6 py-28 sm:px-8 lg:py-36">
+      <div className="relative z-10 mx-auto max-w-6xl px-6 py-20 sm:px-8 lg:py-28">
 
         {/* ─── Header ─── */}
         <motion.div
@@ -45,11 +44,8 @@ export default function Pricing() {
             Therapy Plans
           </span>
 
-          <h2 className="mx-auto mt-8 max-w-2xl text-4xl font-extrabold leading-[1.08] tracking-tight text-[#1a2b28] sm:text-5xl lg:text-[3.5rem]">
-            Affordable plans for{" "}
-            <span className="bg-gradient-to-r from-emerald-700 to-teal-600 bg-clip-text text-transparent">
-              a healthier you
-            </span>
+          <h2 className={`${display.className} mx-auto mt-8 max-w-2xl text-4xl font-medium leading-[1.1] tracking-tight text-[#1e2d2a] sm:text-5xl`}>
+            Choose how you&apos;d like to start
           </h2>
 
           <p className="mx-auto mt-6 max-w-lg text-base leading-[1.7] text-[#3d4f4c]">
@@ -99,7 +95,7 @@ export default function Pricing() {
                 whileHover={isFeatured ? {} : { y: -6, transition: { duration: 0.35, ease: "easeOut" } }}
                 className={`relative flex w-full flex-1 flex-col overflow-hidden transition-shadow duration-500 ${
                   isFeatured
-                    ? "rounded-[1.75rem] bg-[#1a2b28] text-white shadow-[0_32px_72px_-16px_rgba(26,43,40,0.35)] lg:-my-6 lg:z-10"
+                    ? "order-first rounded-[1.75rem] bg-[#1a2b28] text-white shadow-[0_32px_72px_-16px_rgba(26,43,40,0.35)] lg:order-none lg:-my-6 lg:z-10"
                     : "rounded-2xl border border-[#e4e9e6] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_48px_-12px_rgba(26,43,40,0.1)] hover:border-[#d0d8d3]"
                 }`}
               >
@@ -130,7 +126,7 @@ export default function Pricing() {
                     {isFeatured && (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/60 ring-1 ring-white/10">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)] animate-pulse" />
-                        Popular
+                        {plan.featuredLabel || "Recommended"}
                       </span>
                     )}
                   </div>
