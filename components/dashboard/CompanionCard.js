@@ -42,7 +42,7 @@ export default function CompanionCard({ companion }) {
           </Link>
         )}
       </div>
-      <p className="mt-4 text-[11px] leading-snug text-white/70">An AI companion, not a therapist. In a crisis, call Tele-MANAS 14416.</p>
+      <p className="mt-4 text-[11px] leading-snug text-white/70">An AI companion, not a therapist. In a crisis, call your local emergency number (India: Tele-MANAS 14416).</p>
     </section>
   );
 }

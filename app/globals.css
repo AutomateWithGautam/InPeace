@@ -20,3 +20,34 @@ progress::-webkit-progress-value {
     @apply !capitalize;
   }
 }
+
+/* A thin light that travels around a card's border (used on the featured pricing plan).
+   The angle is a registered property so the conic gradient can rotate smoothly; browsers
+   without @property simply show a still gradient border. */
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.beam-border {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--beam-angle), transparent 0 62%, rgba(156, 184, 138, 0.9) 76%, rgba(241, 221, 178, 1) 86%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: beam-rotate 6s linear infinite;
+}
+@keyframes beam-rotate {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beam-border {
+    animation: none;
+  }
+}

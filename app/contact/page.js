@@ -152,9 +152,10 @@ export default function Contact() {
             <h2 className="font-bold text-lg mb-1">Important Note</h2>
             <p className="text-gray-600">
               {config.appName} does not provide emergency mental health
-              services. If you are in crisis or immediate danger, call Tele-MANAS{" "}
-              <a href="tel:14416" className="font-semibold underline">14416</a> (free, 24×7) or{" "}
-              <a href="tel:112" className="font-semibold underline">112</a>.
+              services. If you are in crisis or immediate danger, call your local emergency number. In India, call
+              Tele-MANAS <a href="tel:14416" className="font-semibold underline">14416</a> (free, 24×7) or{" "}
+              <a href="tel:112" className="font-semibold underline">112</a>. Elsewhere, find a free helpline at{" "}
+              <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer" className="font-semibold underline">findahelpline.com</a>.
             </p>
           </div>
         </div>

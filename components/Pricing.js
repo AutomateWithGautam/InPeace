@@ -99,10 +99,8 @@ export default function Pricing() {
                     : "rounded-2xl border border-[#e4e9e6] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_48px_-12px_rgba(26,43,40,0.1)] hover:border-[#d0d8d3]"
                 }`}
               >
-                {/* Animated border glow for featured card */}
-                {isFeatured && (
-                  <div className="pointer-events-none absolute -inset-px rounded-[1.75rem] bg-gradient-to-b from-emerald-400/20 via-transparent to-teal-400/10" aria-hidden />
-                )}
+                {/* A thin light travelling around the featured card's border. */}
+                {isFeatured && <div className="beam-border rounded-[1.75rem]" aria-hidden />}
 
                 {/* Inner glow for featured card */}
                 {isFeatured && (

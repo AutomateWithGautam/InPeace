@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 // The preview card shown when a Reliefy link is shared (WhatsApp, LinkedIn, X…).
-export const alt = "Reliefy: online therapy in India";
+export const alt = "Reliefy: online therapy, wherever you are";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

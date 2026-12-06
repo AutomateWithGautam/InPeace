@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { display, Eyebrow, Check } from "./theme";
+import Reveal from "@/components/motion/Reveal";
 
 const CHECKS = [
   "Their qualification and registration (for example RCI or a medical council)",
@@ -18,7 +19,7 @@ export default function TrustPrivacy() {
   return (
     <section className="bg-white py-20 sm:py-28">
       <div className="mx-auto grid max-w-6xl gap-12 px-6 sm:px-8 lg:grid-cols-2 lg:gap-16">
-        <div>
+        <Reveal>
           <Eyebrow>Who you&apos;ll talk to</Eyebrow>
           <h2 className={`${display.className} mt-4 text-3xl font-medium leading-tight text-[#1e2d2a] sm:text-[2.4rem]`}>
             Real, qualified therapists. We check every one.
@@ -39,9 +40,9 @@ export default function TrustPrivacy() {
           <p className="mt-6 text-[15px] leading-relaxed text-[#46574f]">
             Then you choose. Every profile shows what they help with, their languages and their experience.
           </p>
-        </div>
+        </Reveal>
 
-        <div className="rounded-[2rem] bg-[#f8f4ec] p-7 ring-1 ring-[#eadfca] sm:p-9">
+        <Reveal delay={120} className="rounded-[2rem] bg-[#f8f4ec] p-7 ring-1 ring-[#eadfca] sm:p-9">
           <Eyebrow>Your privacy</Eyebrow>
           <h3 className={`${display.className} mt-3 text-2xl text-[#1e2d2a] sm:text-[1.75rem]`}>What you share here stays safe.</h3>
           <dl className="mt-6 grid gap-5 sm:grid-cols-2">
@@ -62,7 +63,7 @@ export default function TrustPrivacy() {
               </div>
             ))}
           </dl>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

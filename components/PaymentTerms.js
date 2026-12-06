@@ -15,7 +15,7 @@ export default function PaymentTerms({ className = "", monthly = false }) {
       <Link href="/tos" target="_blank" className={link}>Terms</Link>,{" "}
       <Link href="/Refund-Policy" target="_blank" className={link}>Refund policy</Link> and{" "}
       <Link href="/privacy-policy" target="_blank" className={link}>Privacy policy</Link>. Reliefy isn&apos;t a crisis
-      service: in an emergency call 14416 or 112.
+      service: in an emergency call your local emergency number (in India, 14416 or 112).
     </p>
   );
 }

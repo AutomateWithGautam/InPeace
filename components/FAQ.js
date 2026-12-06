@@ -89,9 +89,12 @@ const faqList = [
     question: "What if I'm in crisis?",
     answer: (
       <div className="space-y-2 leading-relaxed">
-        Reliefy isn&apos;t an emergency service. If you&apos;re in danger or thinking about suicide, please call
-        Tele-MANAS on <a href="tel:14416" className="font-semibold text-emerald-800 underline">14416</a> (free, 24×7) or
-        the emergency number <a href="tel:112" className="font-semibold text-emerald-800 underline">112</a> right away.
+        Reliefy isn&apos;t an emergency service. If you&apos;re in danger or thinking about suicide, please call your
+        local emergency number right away. In India, call Tele-MANAS on{" "}
+        <a href="tel:14416" className="font-semibold text-emerald-800 underline">14416</a> (free, 24×7) or{" "}
+        <a href="tel:112" className="font-semibold text-emerald-800 underline">112</a>. Elsewhere, you can find a free
+        helpline in your country at{" "}
+        <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-800 underline">findahelpline.com</a>.
       </div>
     ),
   },

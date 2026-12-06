@@ -2,9 +2,9 @@ import { getSEOTags } from "@/libs/seo";
 
 export const metadata = getSEOTags({
   title: "Join Reliefy as a Therapist",
-  description: "Licensed therapists and counsellors: create your Reliefy account and see clients online across India.",
+  description: "Licensed therapists and counsellors: create your Reliefy account and see clients online.",
   canonicalUrlRelative: "/therapist-info",
-  openGraph: { title: "Join Reliefy as a Therapist", description: "Licensed therapists and counsellors: create your Reliefy account and see clients online across India." },
+  openGraph: { title: "Join Reliefy as a Therapist", description: "Licensed therapists and counsellors: create your Reliefy account and see clients online." },
 });
 
 export default function Layout({ children }) {

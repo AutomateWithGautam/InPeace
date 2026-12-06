@@ -35,7 +35,17 @@ const getSignInHref = () => "/signin";
 const HeaderNav = () => {
   const searchParams = useSearchParams();
   const [isOpen, setIsOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const { status } = useSession();
+
+  // Once the page scrolls, the bar floats in as a smaller rounded pill. Two thresholds so
+  // it doesn't flicker when you stop right at the edge.
+  useEffect(() => {
+    const onScroll = () => setScrolled((was) => (was ? window.scrollY > 8 : window.scrollY > 40));
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     setIsOpen(false);
@@ -69,9 +79,21 @@ const HeaderNav = () => {
 
   return (
     <>
-    <header className="sticky top-0 z-40 border-b border-emerald-900/5 bg-[#f7faf8]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40">
+      {/* The bar's background. It never changes the header's height (no layout jump):
+          on scroll it just shrinks into a floating pill behind the same content. */}
+      <div
+        aria-hidden
+        className={`absolute transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          scrolled
+            ? "inset-y-1.5 left-[max(0.75rem,calc(50%-28rem))] right-[max(0.75rem,calc(50%-28rem))] rounded-full bg-white/80 shadow-[0_12px_40px_-16px_rgba(16,33,27,0.35)] ring-1 ring-emerald-900/10 backdrop-blur-md"
+            : "inset-y-0 left-0 right-0 rounded-none border-b border-emerald-900/5 bg-[#f7faf8]/90 backdrop-blur-md"
+        }`}
+      />
       <nav
-        className="container mx-auto flex items-center justify-between px-6 py-3 sm:px-8"
+        className={`relative mx-auto flex w-full items-center justify-between py-3 transition-[max-width,padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          scrolled ? "max-w-[56rem] px-7 sm:px-9" : "max-w-7xl px-6 sm:px-8"
+        }`}
         aria-label="Global"
       >
         <div className="flex lg:flex-1">

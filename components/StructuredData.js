@@ -29,7 +29,7 @@ export const FAQ_TEXT = [
   ],
   [
     "What if I'm in crisis?",
-    "Reliefy isn't an emergency service. If you're in danger or thinking about suicide, call Tele-MANAS on 14416 (free, 24x7) or the emergency number 112 right away.",
+    "Reliefy isn't an emergency service. If you're in danger or thinking about suicide, call your local emergency number right away. In India, call Tele-MANAS on 14416 (free, 24x7) or 112. Elsewhere, you can find a free helpline at findahelpline.com.",
   ],
 ];
 
@@ -45,7 +45,6 @@ export default function StructuredData() {
         logo: `${SITE}/icon.png`,
         description: config.appDescription,
         email: config.resend.supportEmail,
-        areaServed: { "@type": "Country", name: "India" },
       },
       {
         "@type": "WebSite",
