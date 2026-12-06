@@ -19,10 +19,7 @@ export default function Pricing() {
   const plans = config.stripe.plans;
 
   return (
-    <section
-      className="relative overflow-hidden scroll-mt-20"
-      id={PRICING_SECTION_ID}
-    >
+    <section className="relative overflow-hidden" aria-label="Pricing">
       {/* Background */}
       <div className="absolute inset-0 bg-[#f8f4ec]" aria-hidden />
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
@@ -75,13 +72,17 @@ export default function Pricing() {
           ))}
         </motion.div>
 
-        {/* ─── Pricing cards ─── */}
+        {/* ─── Pricing cards ───
+            "/#pricing" links land here, on the plans themselves, rather than on the heading
+            above them. The scroll margin clears the sticky header and the featured card,
+            which sticks out above the row on large screens. */}
         <motion.div
+          id={PRICING_SECTION_ID}
           initial="hidden"
           whileInView="show"
           viewport={{ once: true, margin: "-40px" }}
           transition={{ staggerChildren: 0.12, delayChildren: 0.08 }}
-          className="mx-auto flex max-w-[58rem] flex-col items-stretch justify-center gap-6 lg:flex-row lg:items-center"
+          className="mx-auto flex max-w-[58rem] scroll-mt-24 flex-col items-stretch justify-center gap-6 lg:scroll-mt-32 lg:flex-row lg:items-center"
         >
           {plans.map((plan) => {
             const currency = plan.currency ?? "INR";
