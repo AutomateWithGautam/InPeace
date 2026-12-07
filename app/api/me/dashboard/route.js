@@ -14,6 +14,7 @@ import { serializeHabit } from "@/lib/habits";
 import { kindNoteForDay, promptForDay } from "@/lib/dailyRitual";
 import { expireAccessIfDue, retryReplacedCancels } from "@/libs/payments";
 import { lastNDays } from "@/lib/moodDay";
+import { pickSwitchableBooking } from "@/lib/therapistSwitch";
 
 // Plans the member can still cancel (the mandate is live at Cashfree).
 const CANCELLABLE = new Set(["ACTIVE", "PAYMENT_FAILED", "ON_HOLD", "PAUSED", "CUSTOMER_PAUSED"]);
@@ -45,6 +46,7 @@ export async function GET() {
           path: "therapist",
           select: "firstName lastName photo calendly specialties language",
         })
+        .populate({ path: "sessionNotes.therapist", select: "firstName lastName" })
         .lean(),
       MoodCheckin.find({ user: userId, day: { $gte: days[0] } })
         .select("day mood note sleep energy tags")
@@ -73,6 +75,7 @@ export async function GET() {
       bookings = await Booking.find({ user: userId, paymentStatus: "paid" })
         .sort({ createdAt: -1 })
         .populate({ path: "therapist", select: "firstName lastName photo calendly specialties language" })
+        .populate({ path: "sessionNotes.therapist", select: "firstName lastName" })
         .lean();
     }
 
@@ -84,9 +87,11 @@ export async function GET() {
           summary: n.summary || "",
           homework: n.homework || "",
           homeworkStatus: n.homeworkStatus || null,
-          therapistName: b.therapist
-            ? `${b.therapist.firstName} ${b.therapist.lastName}`.trim()
-            : null,
+          // The note's author (a switch moves the booking, not the notes).
+          therapistName: (() => {
+            const t = n.therapist?.firstName ? n.therapist : b.therapist;
+            return t ? `${t.firstName} ${t.lastName}`.trim() : null;
+          })(),
         }))
       )
       .sort((a, b) => new Date(b.sessionDate) - new Date(a.sessionDate));
@@ -100,6 +105,7 @@ export async function GET() {
       ) || null;
 
     const therapist = (activeBooking || bookings[0])?.therapist || null;
+    const switchable = pickSwitchableBooking(bookings);
 
     return NextResponse.json({
       user: {
@@ -129,6 +135,7 @@ export async function GET() {
                 ? therapist.calendly || null
                 : null,
             specialties: therapist.specialties || [],
+            canSwitch: Boolean(switchable && String(switchable.therapist?._id) === String(therapist._id)),
           }
         : null,
       plan: activeBooking

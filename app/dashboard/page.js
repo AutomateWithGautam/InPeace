@@ -726,6 +726,11 @@ function TherapistCard({ therapist, plan, user, latestNote, onHomework }) {
         <Link href={`/therapist-profile/${therapist.id}`} className="rounded-full px-4 py-2.5 text-sm font-medium text-[#24382e] hover:bg-[#f6f4ee]">
           View profile
         </Link>
+        {therapist.canSwitch && (
+          <Link href="/switch-therapist" className="rounded-full px-4 py-2.5 text-sm font-medium text-[#5f6f68] hover:bg-[#f6f4ee] hover:text-[#24382e]">
+            Switch therapist
+          </Link>
+        )}
       </div>
     </Panel>
   );

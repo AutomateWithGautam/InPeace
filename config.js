@@ -54,7 +54,7 @@ const config = {
           {
             name: "3 private sessions/month (40 min) on Google Meet",
           },
-          { name: "Same therapist every month" },
+          { name: "Same therapist each month, or switch for free" },
           { name: "Summary & next steps after every session" },
           { name: "Mood tracking to spot patterns between sessions" },
           { name: "Cancel anytime from your dashboard" },

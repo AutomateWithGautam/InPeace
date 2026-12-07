@@ -84,7 +84,7 @@ export async function POST(req, { params }) {
     const ownerFilter = { _id: id, therapist: therapistId };
     await Booking.updateOne(
       ownerFilter,
-      { $push: { sessionNotes: { sessionDate, summary, homework } } },
+      { $push: { sessionNotes: { sessionDate, summary, homework, therapist: therapistId } } },
       { runValidators: true }
     );
     // Sessions are counted when the client schedules them (PATCH /api/bookings/[id]),
@@ -107,7 +107,7 @@ export async function POST(req, { params }) {
       }
     }
 
-    return NextResponse.json({ booking: serializeBooking(updated) }, { status: 201 });
+    return NextResponse.json({ booking: serializeBooking(updated, therapistId) }, { status: 201 });
   } catch (error) {
     console.error("Error adding session note:", error);
     return NextResponse.json({ error: "Failed to save note" }, { status: 500 });

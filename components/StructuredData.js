@@ -20,6 +20,10 @@ export const FAQ_TEXT = [
     PRICING_ANSWER,
   ],
   [
+    "Can I switch therapist?",
+    "Yes, and it's free. On your dashboard, choose Switch therapist and pick someone new. Sessions you've paid for but haven't used move to them, and on Advanced Care every month after that is with them too. Your notes from your previous therapist stay on your dashboard, and your new therapist doesn't see them. If you already have a session booked, cancel it first using the link in your confirmation email.",
+  ],
+  [
     "Can I cancel my subscription?",
     "Yes, anytime from your dashboard. Your plan stays active until the end of the period you've paid for, and you won't be charged again.",
   ],

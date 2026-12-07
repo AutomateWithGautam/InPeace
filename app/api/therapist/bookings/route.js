@@ -51,7 +51,7 @@ export async function GET() {
 
     return NextResponse.json({
       bookings: bookings.map((b) => ({
-        ...serializeBooking(b),
+        ...serializeBooking(b, therapistId),
         checkins:
           inCare(b) && b.user && summaries[String(b.user._id)] ? summaries[String(b.user._id)] : null,
       })),
