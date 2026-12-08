@@ -44,6 +44,17 @@ const faqList = [
     ),
   },
   {
+    question: "Can I switch therapist?",
+    answer: (
+      <div className="space-y-2 leading-relaxed">
+        Yes, and it&apos;s free. On your dashboard, choose <strong>Switch therapist</strong> and pick someone new. Sessions
+        you&apos;ve paid for but haven&apos;t used move to them, and on Advanced Care every month after that is with them
+        too. Your notes from your previous therapist stay on your dashboard, and your new therapist doesn&apos;t see them.
+        If you already have a session booked, cancel it first using the link in your confirmation email.
+      </div>
+    ),
+  },
+  {
     question: "Is my information private?",
     answer: (
       <div className="space-y-2 leading-relaxed">

@@ -8,7 +8,7 @@
     "postbuild": "next-sitemap",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test lib/serializeTherapistAnswers.test.mjs"
+    "test": "node --test lib/serializeTherapistAnswers.test.mjs lib/therapistSwitch.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

@@ -6,7 +6,8 @@ export function clientLabel(user) {
   return first || user.email || "Member";
 }
 
-export function serializeBooking(b) {
+/** `viewerId`: the therapist asking. After a switch, notes by the previous therapist stay private. */
+export function serializeBooking(b, viewerId) {
   return {
     id: String(b._id),
     client: clientLabel(b.user),
@@ -16,6 +17,7 @@ export function serializeBooking(b) {
     sessionsUsed: b.sessionsUsed || 0,
     createdAt: b.createdAt,
     notes: (b.sessionNotes || [])
+      .filter((n) => !n.therapist || !viewerId || String(n.therapist) === String(viewerId))
       .map((n) => ({
         id: String(n._id),
         sessionDate: n.sessionDate || n.createdAt,

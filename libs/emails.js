@@ -252,6 +252,30 @@ export async function sendTherapistNewBookingEmail(to, firstName, planName) {
   });
 }
 
+/** A member moved their plan to this therapist (they chose to switch). */
+export async function sendTherapistSwitchedInEmail(to, firstName, planName) {
+  const send = await getSendEmail();
+  if (!send) return;
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+  const inner = `
+  ${emailHeader({ eyebrow: "New member", title: "A member has chosen to continue with you" })}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td style="padding:28px 32px;font-family:${font};font-size:15px;line-height:1.65;color:${C.text};">
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName || "there")}, a member on <strong>${escapeHtml(planName)}</strong> has switched to you from another therapist. Their remaining sessions are now with you, and they'll pick a time on your calendar.</p>
+        <p style="margin:0 0 20px;">Notes from their previous therapist stay private, so it's worth a gentle check-in on what they're hoping for this time.</p>
+        ${ctaButton(`${siteUrl}/therapist-dashboard`, "Open your dashboard")}
+      </td>
+    </tr>
+  </table>`;
+  await send({
+    to,
+    subject: `${config.appName}: a member has switched to you`,
+    html: emailShell({ preheader: `A ${planName} member has switched to you.`, children: inner }),
+    text: `Hi ${firstName || "there"},\n\nA member on ${planName} has switched to you from another therapist. Their remaining sessions are now with you, and they'll pick a time on your calendar.\nNotes from their previous therapist stay private.\n\nYour dashboard: ${siteUrl}/therapist-dashboard`,
+  });
+}
+
 export async function sendPaymentConfirmationEmail(to, name, planName, amount, therapistName) {
   const send = await getSendEmail();
   if (!send) return;

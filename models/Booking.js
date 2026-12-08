@@ -105,6 +105,9 @@ const bookingSchema = mongoose.Schema(
       type: [
         {
           sessionDate: { type: Date },
+          // Who wrote it. Only that therapist sees it after a switch (older notes have none
+          // and belong to the therapist the booking had then).
+          therapist: { type: mongoose.Schema.Types.ObjectId, ref: "Therapist" },
           summary: { type: String, trim: true, maxlength: 2000 },
           homework: { type: String, trim: true, maxlength: 1000 },
           // Set by the client: how the homework went. Shown to the therapist.
@@ -114,6 +117,19 @@ const bookingSchema = mongoose.Schema(
         },
       ],
       default: [],
+    },
+    // Each time the member moved this plan to another therapist (see libs/therapistSwitch.js).
+    switches: {
+      type: [
+        {
+          from: { type: mongoose.Schema.Types.ObjectId, ref: "Therapist" },
+          to: { type: mongoose.Schema.Types.ObjectId, ref: "Therapist" },
+          at: { type: Date, default: Date.now },
+          reason: { type: String, enum: ["not_understood", "different_focus", "scheduling", "language", "other"] },
+          note: { type: String, trim: true, maxlength: 500 },
+        },
+      ],
+      default: undefined,
     },
   },
   {

@@ -30,6 +30,10 @@ const earningSchema = mongoose.Schema(
     payoutReference: { type: String, trim: true, maxlength: 120 },
     // Where it was sent, as it stood when marked paid (account number masked).
     payoutTo: { type: String, trim: true, maxlength: 200 },
+    // A member switched therapist: part (or all) of this payment moved to the new one.
+    // originalGrossAmount is what this row held before the move.
+    originalGrossAmount: { type: Number, min: 0 },
+    note: { type: String, trim: true, maxlength: 200 },
   },
   { timestamps: true, toJSON: { virtuals: true } }
 );
